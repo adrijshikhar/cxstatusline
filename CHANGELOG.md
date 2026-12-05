@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.24.0](https://github.com/adrijshikhar/cxstatusline/compare/v0.23.0...v0.24.0) (2026-12-05)
+
+
+### Features
+
+* support Codex 0.174.0 ([c1f3968](https://github.com/adrijshikhar/cxstatusline/commit/c1f39683383cb15a4b7ee9d184ab5c945c413226))
+
 ## [0.23.0](https://github.com/adrijshikhar/cxstatusline/compare/v0.22.0...v0.23.0) (2026-12-03)
 
 
