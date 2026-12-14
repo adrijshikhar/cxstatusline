@@ -188,6 +188,12 @@
       "max": "0.177.0",
       "file": "codex-0.177.0.patch",
       "patchVersion": 2
+    },
+    {
+      "min": "0.176.0",
+      "max": "0.176.0",
+      "file": "codex-0.176.0.patch",
+      "patchVersion": 2
     }
   ]
 }
