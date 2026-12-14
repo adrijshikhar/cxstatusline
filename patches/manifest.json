@@ -194,6 +194,13 @@
       "max": "0.176.0",
       "file": "codex-0.176.0.patch",
       "patchVersion": 2
+    },
+    {
+      "min": "0.175.0",
+      "max": "0.175.0",
+      "file": "codex-0.175.0.patch",
+      "tag": "rust-v0.175.0",
+      "patchVersion": 1
     }
   ]
 }
