@@ -446,6 +446,24 @@ index 3867275..56984be 100644
      pub(super) side_conversation_context_label: Option<String>,
      pub(super) active_agent_label: Option<String>,
      pub(super) external_editor_key: Option<ShortcutHint>,
+diff --git a/codex-rs/tui/src/bottom_pane/chat_composer/snapshots/codex_tui__bottom_pane__chat_composer__warning_notice__tests__cxstatusline_three_rows_with_warnings.snap b/codex-rs/tui/src/bottom_pane/chat_composer/snapshots/codex_tui__bottom_pane__chat_composer__warning_notice__tests__cxstatusline_three_rows_with_warnings.snap
+new file mode 100644
+index 0000000..64a85de
+--- /dev/null
++++ b/codex-rs/tui/src/bottom_pane/chat_composer/snapshots/codex_tui__bottom_pane__chat_composer__warning_notice__tests__cxstatusline_three_rows_with_warnings.snap
+@@ -0,0 +1,12 @@
++---
++source: tui/src/bottom_pane/chat_composer/warning_notice_tests.rs
++expression: "text(&render(&composer, 100, 3))"
++---
++
++› Ask Codex
++
++  MODEL · ~/project
++  CX row one
++  CX row two
++  CX row three
++  ? for shortcuts                                                         ⚠ 3 warnings · f2 to view
 diff --git a/codex-rs/tui/src/bottom_pane/chat_composer/status_surface.rs b/codex-rs/tui/src/bottom_pane/chat_composer/status_surface.rs
 index 1f11189..3719c11 100644
 --- a/codex-rs/tui/src/bottom_pane/chat_composer/status_surface.rs
@@ -632,7 +650,7 @@ index cfe7dca..7c6a0df 100644
 +    assert!(text(&render(&composer, 80, 0)).contains("/mx"));
 +}
 diff --git a/codex-rs/tui/src/bottom_pane/footer.rs b/codex-rs/tui/src/bottom_pane/footer.rs
-index 9cca8cc..d84ab80 100644
+index 9cca8cc..1062971 100644
 --- a/codex-rs/tui/src/bottom_pane/footer.rs
 +++ b/codex-rs/tui/src/bottom_pane/footer.rs
 @@ -63,6 +63,9 @@ pub(crate) struct FooterProps {
@@ -681,7 +699,7 @@ index 9cca8cc..d84ab80 100644
  /// Render footer content directly from `FooterProps`.
  ///
  /// This is intentionally not part of the width-based collapse/fallback logic.
-@@ -1001,12 +1015,49 @@ mod tests {
+@@ -1001,12 +1015,48 @@ mod tests {
          );
      }
  
@@ -692,7 +710,6 @@ index 9cca8cc..d84ab80 100644
 +            is_task_running: false,
 +            queue_submissions: false,
 +            collaboration_modes_enabled: false,
-+            is_wsl: false,
 +            quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
 +            status_line_value: None,
 +            status_line_enabled: false,
@@ -731,7 +748,7 @@ index 9cca8cc..d84ab80 100644
      fn snapshot_footer_with_context(
          name: &str,
          props: FooterProps,
-@@ -1033,6 +1084,26 @@ mod tests {
+@@ -1033,6 +1083,26 @@ mod tests {
          terminal
              .draw(|f| {
                  let area = Rect::new(0, 0, f.area().width, height);
@@ -758,7 +775,7 @@ index 9cca8cc..d84ab80 100644
                  let show_cycle_hint = !props.is_task_running;
                  let show_shortcuts_hint = match props.mode {
                      FooterMode::ComposerEmpty => true,
-@@ -1287,6 +1358,7 @@ mod tests {
+@@ -1287,6 +1357,7 @@ mod tests {
                  quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
                  status_line_value: None,
                  status_line_enabled: false,
@@ -766,7 +783,7 @@ index 9cca8cc..d84ab80 100644
                  key_hints: FooterKeyHints::default_bindings(),
                  active_agent_label: None,
              },
-@@ -1303,6 +1375,7 @@ mod tests {
+@@ -1303,6 +1374,7 @@ mod tests {
                  quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
                  status_line_value: None,
                  status_line_enabled: false,
@@ -774,7 +791,7 @@ index 9cca8cc..d84ab80 100644
                  key_hints: FooterKeyHints {
                      insert_newline: Some(key_hint::shift(KeyCode::Enter).into()),
                      ..FooterKeyHints::default_bindings()
-@@ -1322,6 +1395,7 @@ mod tests {
+@@ -1322,6 +1394,7 @@ mod tests {
                  quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
                  status_line_value: None,
                  status_line_enabled: false,
@@ -782,7 +799,7 @@ index 9cca8cc..d84ab80 100644
                  key_hints: FooterKeyHints::default_bindings(),
                  active_agent_label: None,
              },
-@@ -1338,6 +1412,7 @@ mod tests {
+@@ -1338,6 +1411,7 @@ mod tests {
                  quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
                  status_line_value: None,
                  status_line_enabled: false,
@@ -790,7 +807,7 @@ index 9cca8cc..d84ab80 100644
                  key_hints: FooterKeyHints::default_bindings(),
                  active_agent_label: None,
              },
-@@ -1354,6 +1429,7 @@ mod tests {
+@@ -1354,6 +1428,7 @@ mod tests {
                  quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
                  status_line_value: None,
                  status_line_enabled: false,
@@ -798,7 +815,7 @@ index 9cca8cc..d84ab80 100644
                  key_hints: FooterKeyHints::default_bindings(),
                  active_agent_label: None,
              },
-@@ -1370,6 +1446,7 @@ mod tests {
+@@ -1370,6 +1445,7 @@ mod tests {
                  quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
                  status_line_value: None,
                  status_line_enabled: false,
@@ -806,7 +823,7 @@ index 9cca8cc..d84ab80 100644
                  key_hints: FooterKeyHints::default_bindings(),
                  active_agent_label: None,
              },
-@@ -1386,6 +1463,7 @@ mod tests {
+@@ -1386,6 +1462,7 @@ mod tests {
                  quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
                  status_line_value: None,
                  status_line_enabled: false,
@@ -814,7 +831,7 @@ index 9cca8cc..d84ab80 100644
                  key_hints: FooterKeyHints::default_bindings(),
                  active_agent_label: None,
              },
-@@ -1402,6 +1480,7 @@ mod tests {
+@@ -1402,6 +1479,7 @@ mod tests {
                  quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
                  status_line_value: None,
                  status_line_enabled: false,
@@ -822,7 +839,7 @@ index 9cca8cc..d84ab80 100644
                  key_hints: FooterKeyHints::default_bindings(),
                  active_agent_label: None,
              },
-@@ -1420,6 +1499,7 @@ mod tests {
+@@ -1420,6 +1498,7 @@ mod tests {
                  quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
                  status_line_value: None,
                  status_line_enabled: false,
@@ -830,7 +847,7 @@ index 9cca8cc..d84ab80 100644
                  key_hints: FooterKeyHints::default_bindings(),
                  active_agent_label: None,
              },
-@@ -1438,6 +1518,7 @@ mod tests {
+@@ -1438,6 +1517,7 @@ mod tests {
                  quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
                  status_line_value: None,
                  status_line_enabled: false,
@@ -838,7 +855,7 @@ index 9cca8cc..d84ab80 100644
                  key_hints: FooterKeyHints::default_bindings(),
                  active_agent_label: None,
              },
-@@ -1452,6 +1533,7 @@ mod tests {
+@@ -1452,6 +1532,7 @@ mod tests {
              quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
              status_line_value: None,
              status_line_enabled: false,
@@ -846,7 +863,7 @@ index 9cca8cc..d84ab80 100644
              key_hints: FooterKeyHints::default_bindings(),
              active_agent_label: None,
          };
-@@ -1479,6 +1561,7 @@ mod tests {
+@@ -1479,6 +1560,7 @@ mod tests {
              quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
              status_line_value: None,
              status_line_enabled: false,
@@ -854,7 +871,7 @@ index 9cca8cc..d84ab80 100644
              key_hints: FooterKeyHints::default_bindings(),
              active_agent_label: None,
          };
-@@ -1499,6 +1582,7 @@ mod tests {
+@@ -1499,6 +1581,7 @@ mod tests {
              quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
              status_line_value: Some(Line::from("Status line content".to_string()).into()),
              status_line_enabled: true,
@@ -862,7 +879,7 @@ index 9cca8cc..d84ab80 100644
              key_hints: FooterKeyHints::default_bindings(),
              active_agent_label: None,
          };
-@@ -1514,6 +1598,7 @@ mod tests {
+@@ -1514,6 +1597,7 @@ mod tests {
              quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
              status_line_value: Some(Line::from("Status line content".to_string()).into()),
              status_line_enabled: true,
@@ -870,7 +887,7 @@ index 9cca8cc..d84ab80 100644
              key_hints: FooterKeyHints::default_bindings(),
              active_agent_label: None,
          };
-@@ -1529,6 +1614,7 @@ mod tests {
+@@ -1529,6 +1613,7 @@ mod tests {
              quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
              status_line_value: Some(Line::from("Status line content".to_string()).into()),
              status_line_enabled: true,
@@ -878,7 +895,7 @@ index 9cca8cc..d84ab80 100644
              key_hints: FooterKeyHints::default_bindings(),
              active_agent_label: None,
          };
-@@ -1544,6 +1630,7 @@ mod tests {
+@@ -1544,6 +1629,7 @@ mod tests {
              quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
              status_line_value: None, // command timed out / empty
              status_line_enabled: true,
@@ -886,7 +903,7 @@ index 9cca8cc..d84ab80 100644
              key_hints: FooterKeyHints::default_bindings(),
              active_agent_label: None,
          };
-@@ -1573,6 +1660,7 @@ mod tests {
+@@ -1573,6 +1659,7 @@ mod tests {
              quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
              status_line_value: None,
              status_line_enabled: false,
@@ -894,7 +911,7 @@ index 9cca8cc..d84ab80 100644
              key_hints: FooterKeyHints::default_bindings(),
              active_agent_label: None,
          };
-@@ -1594,6 +1682,7 @@ mod tests {
+@@ -1594,6 +1681,7 @@ mod tests {
              quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
              status_line_value: None,
              status_line_enabled: true,
@@ -902,7 +919,7 @@ index 9cca8cc..d84ab80 100644
              key_hints: FooterKeyHints::default_bindings(),
              active_agent_label: None,
          };
-@@ -1622,6 +1711,7 @@ mod tests {
+@@ -1622,6 +1710,7 @@ mod tests {
                  .into(),
              ),
              status_line_enabled: true,
@@ -910,7 +927,7 @@ index 9cca8cc..d84ab80 100644
              key_hints: FooterKeyHints::default_bindings(),
              active_agent_label: None,
          };
-@@ -1643,6 +1733,7 @@ mod tests {
+@@ -1643,6 +1732,7 @@ mod tests {
              quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
              status_line_value: None,
              status_line_enabled: false,
@@ -918,7 +935,7 @@ index 9cca8cc..d84ab80 100644
              key_hints: FooterKeyHints::default_bindings(),
              active_agent_label: Some("Robie [explorer]".to_string()),
          };
-@@ -1658,6 +1749,7 @@ mod tests {
+@@ -1658,6 +1748,7 @@ mod tests {
              quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
              status_line_value: Some(Line::from("Status line content".to_string()).into()),
              status_line_enabled: true,
@@ -926,7 +943,7 @@ index 9cca8cc..d84ab80 100644
              key_hints: FooterKeyHints::default_bindings(),
              active_agent_label: Some("Robie [explorer]".to_string()),
          };
-@@ -1679,6 +1771,7 @@ mod tests {
+@@ -1679,6 +1770,7 @@ mod tests {
                      .to_string(),
              ).into()),
              status_line_enabled: true,
@@ -963,6 +980,20 @@ index 957812e..8d605bf 100644
          key_hints: FooterKeyHints {
              agents: Some(key_hint::plain(KeyCode::Left).into()),
              ..FooterKeyHints::default_bindings()
+diff --git a/codex-rs/tui/src/bottom_pane/snapshots/codex_tui__bottom_pane__footer__tests__cxstatusline_block_preserves_instruction_footer.snap b/codex-rs/tui/src/bottom_pane/snapshots/codex_tui__bottom_pane__footer__tests__cxstatusline_block_preserves_instruction_footer.snap
+new file mode 100644
+index 0000000..abf66c5
+--- /dev/null
++++ b/codex-rs/tui/src/bottom_pane/snapshots/codex_tui__bottom_pane__footer__tests__cxstatusline_block_preserves_instruction_footer.snap
+@@ -0,0 +1,8 @@
++---
++source: tui/src/bottom_pane/footer.rs
++expression: terminal.backend()
++---
++"  status-0                                                                      "
++"  status-1                                                                      "
++"  status-2                                                                      "
++"  esc esc to edit previous message                                              "
 diff --git a/codex-rs/tui/src/chatwidget.rs b/codex-rs/tui/src/chatwidget.rs
 index f3fb239..b611022 100644
 --- a/codex-rs/tui/src/chatwidget.rs
@@ -1333,7 +1364,7 @@ index b8fe8a4..a9a2fbb 100644
 +    })
 +}
 diff --git a/codex-rs/tui/src/chatwidget/tests/status_and_layout.rs b/codex-rs/tui/src/chatwidget/tests/status_and_layout.rs
-index 1011692..be187a7 100644
+index 1011692..e6da89a 100644
 --- a/codex-rs/tui/src/chatwidget/tests/status_and_layout.rs
 +++ b/codex-rs/tui/src/chatwidget/tests/status_and_layout.rs
 @@ -1,5 +1,9 @@
@@ -1346,7 +1377,7 @@ index 1011692..be187a7 100644
  use crate::bottom_pane::goal_status_indicator_line;
  use crate::chatwidget::ThreadUsageOutcome;
  use crate::chatwidget::rate_limits::NUDGE_MODEL_SLUG;
-@@ -41,6 +45,243 @@ async fn finalized_voice_transcript_renders_beside_the_streamed_cell() {
+@@ -41,6 +45,242 @@ async fn finalized_voice_transcript_renders_beside_the_streamed_cell() {
      }
  }
  
@@ -1450,15 +1481,15 @@ index 1011692..be187a7 100644
 +            ]);
 +        }
 +        handle_turn_completed(&mut chat, "turn-1", /*duration_ms*/ None);
-+        assert!(chat.status_line_branch_pending && chat.status_line_git_summary_pending);
++        assert!(chat.status_line_branch_pending && chat.status_line_git_summary_pending.is_some());
 +        tokio::time::timeout(Duration::from_secs(/*secs*/ 10), async {
-+            while chat.status_line_branch_pending || chat.status_line_git_summary_pending {
++            while chat.status_line_branch_pending || chat.status_line_git_summary_pending.is_some() {
 +                match rx.recv().await.expect("completion event") {
 +                    AppEvent::StatusLineBranchUpdated { cwd, branch } => {
 +                        chat.set_status_line_branch(cwd, branch)
 +                    }
-+                    AppEvent::StatusLineGitSummaryUpdated { cwd, summary } => {
-+                        chat.set_status_line_git_summary(cwd, summary)
++                    AppEvent::StatusLineGitSummaryUpdated { task, summary } => {
++                        chat.set_status_line_git_summary(task, summary)
 +                    }
 +                    _ => {}
 +                }
@@ -1478,7 +1509,7 @@ index 1011692..be187a7 100644
 +async fn cxstatusline_git_refresh_does_not_require_native_items() {
 +    for mode in ["disabled", "cx", "native"] {
 +        let (mut chat, _rx, _ops) = make_chatwidget_manual(/*model_override*/ None).await;
-+        install_noop_workspace_command_runner(&mut chat);
++        chat.workspace_command_runner = Some(std::sync::Arc::new(CxLocalGitRunner));
 +        chat.local_settings.tui.status_line = Some(if mode == "native" {
 +            vec!["git-branch".into(), "branch-changes".into()]
 +        } else {
@@ -1487,8 +1518,7 @@ index 1011692..be187a7 100644
 +        chat.local_settings.tui.terminal_title = Some(vec![]);
 +        chat.cxstatusline_command = (mode == "cx").then(|| vec!["unused-renderer".into()]);
 +        let cwd = chat.config.cwd.to_path_buf();
-+        chat.status_line_branch_cwd = Some(cwd.clone());
-+        chat.status_line_git_summary_cwd = Some(cwd);
++        chat.status_line_branch_cwd = Some(cwd);
 +        chat.status_line_branch_lookup_complete = true;
 +        chat.status_line_git_summary_lookup_complete = true;
 +        chat.request_status_line_branch_refresh();
@@ -1496,7 +1526,7 @@ index 1011692..be187a7 100644
 +        assert_eq!(
 +            (
 +                chat.status_line_branch_pending,
-+                chat.status_line_git_summary_pending
++                chat.status_line_git_summary_pending.is_some()
 +            ),
 +            (mode != "disabled", mode != "disabled"),
 +            "refresh mode {mode}"
@@ -1590,35 +1620,3 @@ index 1011692..be187a7 100644
  fn enable_test_ambient_pet(chat: &mut ChatWidget) {
      chat.set_pet_image_support_for_tests(crate::pets::PetImageSupport::Supported(
          crate::pets::ImageProtocol::Kitty,
-diff --git a/codex-rs/tui/src/bottom_pane/chat_composer/snapshots/codex_tui__bottom_pane__chat_composer__warning_notice__tests__cxstatusline_three_rows_with_warnings.snap b/codex-rs/tui/src/bottom_pane/chat_composer/snapshots/codex_tui__bottom_pane__chat_composer__warning_notice__tests__cxstatusline_three_rows_with_warnings.snap
-new file mode 100644
-index 0000000..64a85de
---- /dev/null
-+++ b/codex-rs/tui/src/bottom_pane/chat_composer/snapshots/codex_tui__bottom_pane__chat_composer__warning_notice__tests__cxstatusline_three_rows_with_warnings.snap
-@@ -0,0 +1,12 @@
-+---
-+source: tui/src/bottom_pane/chat_composer/warning_notice_tests.rs
-+expression: "text(&render(&composer, 100, 3))"
-+---
-+
-+› Ask Codex
-+
-+  MODEL · ~/project
-+  CX row one
-+  CX row two
-+  CX row three
-+  ? for shortcuts                                                         ⚠ 3 warnings · f2 to view
-diff --git a/codex-rs/tui/src/bottom_pane/snapshots/codex_tui__bottom_pane__footer__tests__cxstatusline_block_preserves_instruction_footer.snap b/codex-rs/tui/src/bottom_pane/snapshots/codex_tui__bottom_pane__footer__tests__cxstatusline_block_preserves_instruction_footer.snap
-new file mode 100644
-index 0000000..abf66c5
---- /dev/null
-+++ b/codex-rs/tui/src/bottom_pane/snapshots/codex_tui__bottom_pane__footer__tests__cxstatusline_block_preserves_instruction_footer.snap
-@@ -0,0 +1,8 @@
-+---
-+source: tui/src/bottom_pane/footer.rs
-+expression: terminal.backend()
-+---
-+"  status-0                                                                      "
-+"  status-1                                                                      "
-+"  status-2                                                                      "
-+"  esc esc to edit previous message                                              "
