@@ -1,5 +1,5 @@
 diff --git a/codex-rs/tui/src/app/background_requests.rs b/codex-rs/tui/src/app/background_requests.rs
-index ecf88f1..7ece4cf 100644
+index ecf88f1..258c528 100644
 --- a/codex-rs/tui/src/app/background_requests.rs
 +++ b/codex-rs/tui/src/app/background_requests.rs
 @@ -149,9 +149,9 @@ impl App {
@@ -107,7 +107,7 @@ index ecf88f1..7ece4cf 100644
 +            app_events.try_recv(),
 +            Ok(AppEvent::RateLimitsLoaded {
 +                origin: RateLimitRefreshOrigin::CxStatusLine,
-+                result: Err(ref error),
++                result: Err(RateLimitReadError::Failed(ref error)),
 +                ..
 +            }) if error == "account/rateLimits/read timed out in TUI"
 +        ));
@@ -149,7 +149,7 @@ index d37d71d..0f7ddce 100644
                  }
                  }
 diff --git a/codex-rs/tui/src/app/tests/rate_limits.rs b/codex-rs/tui/src/app/tests/rate_limits.rs
-index ef00eee..a1888ef 100644
+index ef00eee..eeb80ea 100644
 --- a/codex-rs/tui/src/app/tests/rate_limits.rs
 +++ b/codex-rs/tui/src/app/tests/rate_limits.rs
 @@ -722,6 +722,7 @@ async fn stale_rate_limit_reads_preserve_newer_workspace_hard_stop_for_every_ori
@@ -177,7 +177,7 @@ index ef00eee..a1888ef 100644
              _ => unreachable!("unknown refresh origin"),
          }
  
-@@ -1003,6 +1005,97 @@ async fn failed_rate_limit_read_preserves_visible_backend_banner() -> Result<()>
+@@ -1003,6 +1005,99 @@ async fn failed_rate_limit_read_preserves_visible_backend_banner() -> Result<()>
      Ok(())
  }
  
@@ -204,6 +204,7 @@ index ef00eee..a1888ef 100644
 +        AppEvent::RateLimitsLoaded {
 +            request_id,
 +            origin: RateLimitRefreshOrigin::CxStatusLine,
++            source: RateLimitSource::Account,
 +            hard_stop_generation,
 +            result: Ok(account_rate_limits_response(rate_limit_snapshot(
 +                /*used_percent*/ 89, /*rate_limit_reached_type*/ None,
@@ -256,8 +257,9 @@ index ef00eee..a1888ef 100644
 +        AppEvent::RateLimitsLoaded {
 +            request_id,
 +            origin: RateLimitRefreshOrigin::CxStatusLine,
++            source: RateLimitSource::Account,
 +            hard_stop_generation,
-+            result: Err("offline".to_string()),
++            result: Err(crate::app_event::RateLimitReadError::Failed("offline".to_string())),
 +        },
 +    )
 +    .await?;
