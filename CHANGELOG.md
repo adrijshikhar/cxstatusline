@@ -3,6 +3,27 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.24.0](https://github.com/adrijshikhar/cxstatusline/compare/v0.23.0...v0.24.0) (2026-12-17)
+
+
+### Features
+
+* support Codex 0.174.0 ([c1f3968](https://github.com/adrijshikhar/cxstatusline/commit/c1f39683383cb15a4b7ee9d184ab5c945c413226))
+* support Codex 0.175.0 ([#250](https://github.com/adrijshikhar/cxstatusline/issues/250)) ([c724456](https://github.com/adrijshikhar/cxstatusline/commit/c724456023c10320922f7de9b68dd7246945a8a0))
+* support Codex 0.176.0 ([#249](https://github.com/adrijshikhar/cxstatusline/issues/249)) ([edba3c3](https://github.com/adrijshikhar/cxstatusline/commit/edba3c30f2dac0c6e7d463f73d7e1d565f5dd21c))
+* support Codex 0.177.0 ([#248](https://github.com/adrijshikhar/cxstatusline/issues/248)) ([47fde39](https://github.com/adrijshikhar/cxstatusline/commit/47fde3979aef689dce53bea67fc74bab5d061f80))
+* support Codex 0.177.4 ([f8c7ce5](https://github.com/adrijshikhar/cxstatusline/commit/f8c7ce5b3f2630fa949dd55c00a5cc2821364f6d))
+* support Codex 0.178.0 ([#254](https://github.com/adrijshikhar/cxstatusline/issues/254)) ([219ed33](https://github.com/adrijshikhar/cxstatusline/commit/219ed3336d14ed27b1cd9a24adae20ab51e09f51))
+
+
+### Bug Fixes
+
+* check has_codex_backend_auth and RateLimitSource::Account for CxStatusLine ([#258](https://github.com/adrijshikhar/cxstatusline/issues/258)) ([f290c4e](https://github.com/adrijshikhar/cxstatusline/commit/f290c4edccda46fd80be93f13e1843ea5c0cec39))
+* include missing insta snapshot files in 0.174.0 and 0.177.4 patches ([43eac5c](https://github.com/adrijshikhar/cxstatusline/commit/43eac5cbd26ab548ffee24e88e7b87cc72ce2b1a))
+* update Codex 0.177.4 patch for upstream TUI test refactors ([da0b478](https://github.com/adrijshikhar/cxstatusline/commit/da0b478ea34489d300c882e6ec1a067f8b3d73af))
+* update Codex 0.178.0 patch for rate limit refresh refactor ([#256](https://github.com/adrijshikhar/cxstatusline/issues/256)) ([d5ae6d5](https://github.com/adrijshikhar/cxstatusline/commit/d5ae6d50c2383faa0e83fa55778b68e11b132370))
+* update Codex 0.178.0 patch for RateLimitsLoaded test types ([#257](https://github.com/adrijshikhar/cxstatusline/issues/257)) ([a5b7800](https://github.com/adrijshikhar/cxstatusline/commit/a5b7800bccdcc61a0fdcba3c0c934a0cb02e1175))
+
 ## [0.23.0](https://github.com/adrijshikhar/cxstatusline/compare/v0.22.0...v0.23.0) (2026-12-03)
 
 
