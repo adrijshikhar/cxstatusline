@@ -1,21 +1,18 @@
 diff --git a/codex-rs/tui/src/app/background_requests.rs b/codex-rs/tui/src/app/background_requests.rs
-index ecf88f1..258c528 100644
+index ecf88f1..15635d0 100644
 --- a/codex-rs/tui/src/app/background_requests.rs
 +++ b/codex-rs/tui/src/app/background_requests.rs
-@@ -149,9 +149,9 @@ impl App {
+@@ -148,7 +148,8 @@ impl App {
+             | RateLimitRefreshOrigin::UsageMenu { .. }
              | RateLimitRefreshOrigin::ResetPicker { .. }
              | RateLimitRefreshOrigin::ResetConsume { .. }
-             | RateLimitRefreshOrigin::Recovery => Some(RateLimitSource::Account),
--            RateLimitRefreshOrigin::Periodic | RateLimitRefreshOrigin::StatusCommand { .. } => {
--                active_source
--            }
-+            RateLimitRefreshOrigin::Periodic
-+            | RateLimitRefreshOrigin::StatusCommand { .. }
-+            | RateLimitRefreshOrigin::CxStatusLine => active_source,
-         };
-         let Some(source) = source else {
-             if let RateLimitRefreshOrigin::StatusCommand { request_id } = origin {
-@@ -195,7 +195,8 @@ impl App {
+-            | RateLimitRefreshOrigin::Recovery => Some(RateLimitSource::Account),
++            | RateLimitRefreshOrigin::Recovery
++            | RateLimitRefreshOrigin::CxStatusLine => Some(RateLimitSource::Account),
+             RateLimitRefreshOrigin::Periodic | RateLimitRefreshOrigin::StatusCommand { .. } => {
+                 active_source
+             }
+@@ -195,7 +196,8 @@ impl App {
                  RateLimitRefreshOrigin::Recovery
                  | RateLimitRefreshOrigin::Periodic
                  | RateLimitRefreshOrigin::ResetConsume { .. }
@@ -25,7 +22,7 @@ index ecf88f1..258c528 100644
                      tokio::time::timeout(RATE_LIMIT_RESET_REQUEST_TIMEOUT, request)
                          .await
                          .unwrap_or_else(|_| {
-@@ -1486,7 +1487,93 @@ mod tests {
+@@ -1486,7 +1488,93 @@ mod tests {
      use codex_app_server_protocol::ThreadUsage;
      use codex_config::types::AuthCredentialsStoreMode;
      use codex_utils_absolute_path::AbsolutePathBuf;
@@ -1071,7 +1068,7 @@ index bcde43f..373bfa9 100644
              current_goal_status_indicator: None,
              current_goal_status: None,
 diff --git a/codex-rs/tui/src/chatwidget/status_surfaces.rs b/codex-rs/tui/src/chatwidget/status_surfaces.rs
-index 4a3e08a..4dcde87 100644
+index 4a3e08a..0468495 100644
 --- a/codex-rs/tui/src/chatwidget/status_surfaces.rs
 +++ b/codex-rs/tui/src/chatwidget/status_surfaces.rs
 @@ -42,6 +42,16 @@ const TERMINAL_TITLE_ACTION_REQUIRED_INTERVAL: Duration = Duration::from_secs(1)
@@ -1140,7 +1137,7 @@ index 4a3e08a..4dcde87 100644
              return;
          }
          let cwd = self.session_cwd().to_path_buf();
-@@ -699,6 +715,187 @@ impl ChatWidget {
+@@ -699,6 +715,188 @@ impl ChatWidget {
      ///
      /// The resulting `StatusLineBranchUpdated` event carries the lookup cwd so callers can reject
      /// stale completions after directory changes.
@@ -1168,6 +1165,7 @@ index 4a3e08a..4dcde87 100644
 +    /// Requests fresh account limits for renderer payloads at most once per minute.
 +    pub(super) fn cxstatusline_rate_limit_tick(&mut self, now: Instant) {
 +        if self.cxstatusline_command.is_none()
++            || !self.has_codex_backend_auth
 +            || self.cxstatusline_rate_limit_pending
 +        {
 +            return;
@@ -1328,7 +1326,7 @@ index 4a3e08a..4dcde87 100644
      fn request_status_line_branch(&mut self, cwd: PathBuf) {
          if self.status_line_branch_pending {
              return;
-@@ -1393,3 +1590,48 @@ where
+@@ -1393,3 +1591,48 @@ where
      }
      (items, invalid)
  }
