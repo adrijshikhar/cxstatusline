@@ -662,7 +662,7 @@ index cfe7dca..7c6a0df 100644
 +    assert!(text(&render(&composer, 80, 0)).contains("/mx"));
 +}
 diff --git a/codex-rs/tui/src/bottom_pane/footer.rs b/codex-rs/tui/src/bottom_pane/footer.rs
-index 58340ac..c646636 100644
+index 58340ac..6317e98 100644
 --- a/codex-rs/tui/src/bottom_pane/footer.rs
 +++ b/codex-rs/tui/src/bottom_pane/footer.rs
 @@ -64,6 +64,9 @@ pub(crate) struct FooterProps {
@@ -711,13 +711,14 @@ index 58340ac..c646636 100644
  /// Render footer content directly from `FooterProps`.
  ///
  /// This is intentionally not part of the width-based collapse/fallback logic.
-@@ -1013,12 +1027,48 @@ mod tests {
+@@ -1013,12 +1027,49 @@ mod tests {
          );
      }
  
 +    fn props_with_status_block(rows: usize, mode: FooterMode) -> FooterProps {
 +        FooterProps {
 +            mode,
++            supports_modifier_key_reporting: false,
 +            esc_backtrack_hint: false,
 +            is_task_running: false,
 +            queue_submissions: false,
@@ -760,7 +761,7 @@ index 58340ac..c646636 100644
      fn snapshot_footer_with_context(
          name: &str,
          props: FooterProps,
-@@ -1045,6 +1095,26 @@ mod tests {
+@@ -1045,6 +1096,26 @@ mod tests {
          terminal
              .draw(|f| {
                  let area = Rect::new(0, 0, f.area().width, height);
@@ -787,7 +788,7 @@ index 58340ac..c646636 100644
                  let show_cycle_hint = !props.is_task_running;
                  let show_shortcuts_hint = match props.mode {
                      FooterMode::ComposerEmpty => true,
-@@ -1300,6 +1370,7 @@ mod tests {
+@@ -1300,6 +1371,7 @@ mod tests {
                  quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
                  status_line_value: None,
                  status_line_enabled: false,
@@ -795,7 +796,7 @@ index 58340ac..c646636 100644
                  key_hints: FooterKeyHints::default_bindings(),
                  active_agent_label: None,
              },
-@@ -1317,6 +1388,7 @@ mod tests {
+@@ -1317,6 +1389,7 @@ mod tests {
                  quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
                  status_line_value: None,
                  status_line_enabled: false,
@@ -803,7 +804,7 @@ index 58340ac..c646636 100644
                  key_hints: FooterKeyHints {
                      insert_newline: Some(key_hint::shift(KeyCode::Enter).into()),
                      ..FooterKeyHints::default_bindings()
-@@ -1337,6 +1409,7 @@ mod tests {
+@@ -1337,6 +1410,7 @@ mod tests {
                  quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
                  status_line_value: None,
                  status_line_enabled: false,
@@ -811,7 +812,7 @@ index 58340ac..c646636 100644
                  key_hints: FooterKeyHints::default_bindings(),
                  active_agent_label: None,
              },
-@@ -1354,6 +1427,7 @@ mod tests {
+@@ -1354,6 +1428,7 @@ mod tests {
                  quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
                  status_line_value: None,
                  status_line_enabled: false,
@@ -819,7 +820,7 @@ index 58340ac..c646636 100644
                  key_hints: FooterKeyHints::default_bindings(),
                  active_agent_label: None,
              },
-@@ -1371,6 +1445,7 @@ mod tests {
+@@ -1371,6 +1446,7 @@ mod tests {
                  quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
                  status_line_value: None,
                  status_line_enabled: false,
@@ -827,7 +828,7 @@ index 58340ac..c646636 100644
                  key_hints: FooterKeyHints::default_bindings(),
                  active_agent_label: None,
              },
-@@ -1388,6 +1463,7 @@ mod tests {
+@@ -1388,6 +1464,7 @@ mod tests {
                  quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
                  status_line_value: None,
                  status_line_enabled: false,
@@ -835,7 +836,7 @@ index 58340ac..c646636 100644
                  key_hints: FooterKeyHints::default_bindings(),
                  active_agent_label: None,
              },
-@@ -1405,6 +1481,7 @@ mod tests {
+@@ -1405,6 +1482,7 @@ mod tests {
                  quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
                  status_line_value: None,
                  status_line_enabled: false,
@@ -843,7 +844,7 @@ index 58340ac..c646636 100644
                  key_hints: FooterKeyHints::default_bindings(),
                  active_agent_label: None,
              },
-@@ -1422,6 +1499,7 @@ mod tests {
+@@ -1422,6 +1500,7 @@ mod tests {
                  quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
                  status_line_value: None,
                  status_line_enabled: false,
@@ -851,7 +852,7 @@ index 58340ac..c646636 100644
                  key_hints: FooterKeyHints::default_bindings(),
                  active_agent_label: None,
              },
-@@ -1441,6 +1519,7 @@ mod tests {
+@@ -1441,6 +1520,7 @@ mod tests {
                  quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
                  status_line_value: None,
                  status_line_enabled: false,
@@ -859,7 +860,7 @@ index 58340ac..c646636 100644
                  key_hints: FooterKeyHints::default_bindings(),
                  active_agent_label: None,
              },
-@@ -1460,6 +1539,7 @@ mod tests {
+@@ -1460,6 +1540,7 @@ mod tests {
                  quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
                  status_line_value: None,
                  status_line_enabled: false,
@@ -867,7 +868,7 @@ index 58340ac..c646636 100644
                  key_hints: FooterKeyHints::default_bindings(),
                  active_agent_label: None,
              },
-@@ -1475,6 +1555,7 @@ mod tests {
+@@ -1475,6 +1556,7 @@ mod tests {
              quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
              status_line_value: None,
              status_line_enabled: false,
@@ -875,7 +876,7 @@ index 58340ac..c646636 100644
              key_hints: FooterKeyHints::default_bindings(),
              active_agent_label: None,
          };
-@@ -1503,6 +1584,7 @@ mod tests {
+@@ -1503,6 +1585,7 @@ mod tests {
              quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
              status_line_value: None,
              status_line_enabled: false,
@@ -883,7 +884,7 @@ index 58340ac..c646636 100644
              key_hints: FooterKeyHints::default_bindings(),
              active_agent_label: None,
          };
-@@ -1524,6 +1606,7 @@ mod tests {
+@@ -1524,6 +1607,7 @@ mod tests {
              quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
              status_line_value: Some(Line::from("Status line content".to_string()).into()),
              status_line_enabled: true,
@@ -891,7 +892,7 @@ index 58340ac..c646636 100644
              key_hints: FooterKeyHints::default_bindings(),
              active_agent_label: None,
          };
-@@ -1540,6 +1623,7 @@ mod tests {
+@@ -1540,6 +1624,7 @@ mod tests {
              quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
              status_line_value: Some(Line::from("Status line content".to_string()).into()),
              status_line_enabled: true,
@@ -899,7 +900,7 @@ index 58340ac..c646636 100644
              key_hints: FooterKeyHints::default_bindings(),
              active_agent_label: None,
          };
-@@ -1556,6 +1640,7 @@ mod tests {
+@@ -1556,6 +1641,7 @@ mod tests {
              quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
              status_line_value: Some(Line::from("Status line content".to_string()).into()),
              status_line_enabled: true,
@@ -907,7 +908,7 @@ index 58340ac..c646636 100644
              key_hints: FooterKeyHints::default_bindings(),
              active_agent_label: None,
          };
-@@ -1572,6 +1657,7 @@ mod tests {
+@@ -1572,6 +1658,7 @@ mod tests {
              quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
              status_line_value: None, // command timed out / empty
              status_line_enabled: true,
@@ -915,7 +916,7 @@ index 58340ac..c646636 100644
              key_hints: FooterKeyHints::default_bindings(),
              active_agent_label: None,
          };
-@@ -1602,6 +1688,7 @@ mod tests {
+@@ -1602,6 +1689,7 @@ mod tests {
              quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
              status_line_value: None,
              status_line_enabled: false,
@@ -923,7 +924,7 @@ index 58340ac..c646636 100644
              key_hints: FooterKeyHints::default_bindings(),
              active_agent_label: None,
          };
-@@ -1624,6 +1711,7 @@ mod tests {
+@@ -1624,6 +1712,7 @@ mod tests {
              quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
              status_line_value: None,
              status_line_enabled: true,
@@ -931,7 +932,7 @@ index 58340ac..c646636 100644
              key_hints: FooterKeyHints::default_bindings(),
              active_agent_label: None,
          };
-@@ -1653,6 +1741,7 @@ mod tests {
+@@ -1653,6 +1742,7 @@ mod tests {
                  .into(),
              ),
              status_line_enabled: true,
@@ -939,7 +940,7 @@ index 58340ac..c646636 100644
              key_hints: FooterKeyHints::default_bindings(),
              active_agent_label: None,
          };
-@@ -1675,6 +1764,7 @@ mod tests {
+@@ -1675,6 +1765,7 @@ mod tests {
              quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
              status_line_value: None,
              status_line_enabled: false,
@@ -947,7 +948,7 @@ index 58340ac..c646636 100644
              key_hints: FooterKeyHints::default_bindings(),
              active_agent_label: Some("Robie [explorer]".to_string()),
          };
-@@ -1691,6 +1781,7 @@ mod tests {
+@@ -1691,6 +1782,7 @@ mod tests {
              quit_shortcut_key: key_hint::ctrl(KeyCode::Char('c')),
              status_line_value: Some(Line::from("Status line content".to_string()).into()),
              status_line_enabled: true,
@@ -955,7 +956,7 @@ index 58340ac..c646636 100644
              key_hints: FooterKeyHints::default_bindings(),
              active_agent_label: Some("Robie [explorer]".to_string()),
          };
-@@ -1713,6 +1804,7 @@ mod tests {
+@@ -1713,6 +1805,7 @@ mod tests {
                      .to_string(),
              ).into()),
              status_line_enabled: true,
