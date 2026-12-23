@@ -399,7 +399,7 @@ describe("packArchive", () => {
     const entries: { path: string; mode: number; mtime: Date | undefined }[] = [];
     await list({
       file: archivePath,
-      onReadEntry: (e) => entries.push({ path: e.path, mode: e.mode ?? 0, mtime: e.mtime }),
+      onEntry: (e) => entries.push({ path: e.path, mode: e.mode ?? 0, mtime: e.mtime }),
     });
     expect(entries.map((e) => e.path)).toEqual([
       "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "bin/codex", "bin/codex-code-mode-host",

@@ -1,7 +1,7 @@
 import { createReadStream, createWriteStream, mkdirSync, type WriteStream } from "node:fs";
 import { dirname, join } from "node:path";
 import { createGunzip } from "node:zlib";
-import { Parser, type ReadEntry } from "tar";
+import { Parser, type EntryData } from "tar";
 import type { ArchiveEntry } from "../distribution";
 import { modeFor } from "../distribution";
 
@@ -44,7 +44,7 @@ interface Budget {
  * Everything decided from the header alone. Returns the reason to reject, or null to accept.
  * Sizes here are *declared* - the write below still refuses an entry whose body does not match.
  */
-function rejectionReason(entry: ReadEntry, seen: Set<string>, budget: Budget, expected: Expected): string | null {
+function rejectionReason(entry: EntryData, seen: Set<string>, budget: Budget, expected: Expected): string | null {
   const name = entry.path;
   if (entry.type !== "File") {
     return `archive entry ${quoteName(name)} is a ${entry.type}, not a regular file`;
@@ -79,13 +79,18 @@ function rejectionReason(entry: ReadEntry, seen: Set<string>, budget: Budget, ex
 }
 
 /** One accepted entry being streamed to disk, with the handle needed to tear it down on failure. */
-interface Write {
+interface ActiveWrite {
+  readonly sink: WriteStream;
+  readonly name: string;
+  readonly expectedSize: number;
   readonly done: Promise<void>;
+  error: Error | null;
   abort(cause: Error): void;
 }
 
-function writeEntry(entry: ReadEntry, staging: string, expected: Expected): Write {
+function openWrite(entry: EntryData, staging: string): ActiveWrite {
   const name = entry.path;
+  const expectedSize = entry.size;
   const mode = isExecutable(name) ? EXECUTABLE_MODE : LEGAL_MODE;
   // Nested members (`bin/codex`) need their directory; the name already passed the manifest's
   // path rules, so this can only create directories inside `staging`.
@@ -94,75 +99,142 @@ function writeEntry(entry: ReadEntry, staging: string, expected: Expected): Writ
   // "wx": a name is only ever written once, so a duplicate slipping past the check still cannot
   // overwrite bytes that were already verified.
   const sink: WriteStream = createWriteStream(target, { mode, flags: "wx" });
-  const done = new Promise<void>((resolve, reject) => {
-    sink.on("error", reject);
-    entry.on("error", reject);
-    sink.on("finish", () => {
-      if (sink.bytesWritten !== entry.size) {
-        reject(new Error(`archive entry ${quoteName(name)} ended after ${sink.bytesWritten} of ${entry.size} bytes`));
-        return;
-      }
-      resolve();
-    });
-    entry.pipe(sink);
-  });
-  return {
-    done,
+  const write: ActiveWrite = {
+    sink,
+    name,
+    expectedSize,
+    error: null,
+    done: Promise.resolve(),
     abort: (cause) => {
-      entry.destroy();
+      write.error ??= cause;
       sink.destroy(cause);
     },
   };
-}
-
-/** Drive the gunzip -> parse pipeline, accepting or rejecting each entry from its header alone. */
-function parseArchive(archivePath: string, staging: string, writes: Write[], expected: Expected): Promise<void> {
-  const seen = new Set<string>();
-  const budget: Budget = { total: 0, legal: 0 };
-  return new Promise<void>((resolve, reject) => {
-    const source = createReadStream(archivePath);
-    const gunzip = createGunzip();
-    let settled = false;
-    const fail = (cause: unknown): void => {
-      if (settled) return;
-      settled = true;
-      const error = toError(cause);
-      source.destroy();
-      gunzip.destroy();
-      for (const write of writes) write.abort(error);
+  const done = new Promise<void>((resolve, reject) => {
+    sink.on("error", (err) => {
+      const error = toError(err);
+      write.error ??= error;
       reject(error);
-    };
-    // strict: node-tar warnings (bad checksum, truncated archive, unknown header) become errors.
-    const parser = new Parser({ strict: true });
-    parser.on("entry", (entry: ReadEntry) => {
-      if (settled) {
-        entry.resume();
-        return;
-      }
-      const reason = rejectionReason(entry, seen, budget, expected);
-      if (reason !== null) {
-        fail(new Error(reason));
-        entry.resume();
-        return;
-      }
-      seen.add(entry.path);
-      writes.push(writeEntry(entry, staging, expected));
     });
-    parser.on("error", fail);
-    gunzip.on("error", fail);
-    source.on("error", fail);
-    parser.on("end", () => {
-      if (settled) return;
-      settled = true;
-      const missing = Object.keys(expected).filter((name) => !seen.has(name));
-      if (missing.length > 0) {
-        reject(new Error(`archive is missing ${missing.join(", ")}`));
+    sink.on("finish", () => {
+      if (sink.bytesWritten !== expectedSize) {
+        const error = new Error(`archive entry ${quoteName(name)} ended after ${sink.bytesWritten} of ${expectedSize} bytes`);
+        write.error ??= error;
+        reject(error);
         return;
       }
       resolve();
     });
-    source.pipe(gunzip).pipe(parser as unknown as NodeJS.WritableStream);
   });
+  // Attach a no-op handler so errors that fire while the parser is moving are observed when
+  // `finishWrite` or the `catch` block awaits `done`, never as an unhandled rejection.
+  done.catch(() => {});
+  (write as { done: Promise<void> }).done = done;
+  return write;
+}
+
+function writeChunk(write: ActiveWrite, chunk: Uint8Array): Promise<void> {
+  if (write.error !== null) return Promise.reject(write.error);
+  const ok = write.sink.write(chunk);
+  if (ok) return Promise.resolve();
+  return new Promise<void>((resolve, reject) => {
+    const cleanup = (): void => {
+      write.sink.off("drain", onDrain);
+      write.sink.off("error", onError);
+      write.sink.off("close", onClose);
+    };
+    const onDrain = (): void => {
+      cleanup();
+      resolve();
+    };
+    const onError = (err: unknown): void => {
+      cleanup();
+      reject(toError(err));
+    };
+    const onClose = (): void => {
+      cleanup();
+      if (write.error !== null) reject(write.error);
+      else resolve();
+    };
+    write.sink.once("drain", onDrain);
+    write.sink.once("error", onError);
+    write.sink.once("close", onClose);
+  });
+}
+
+async function finishWrite(write: ActiveWrite): Promise<void> {
+  if (write.error !== null) throw write.error;
+  write.sink.end();
+  await write.done;
+}
+
+/** Drive the gunzip -> pull parser pipeline, accepting or rejecting each entry from its header alone. */
+async function parseArchive(archivePath: string, staging: string, expected: Expected): Promise<void> {
+  const seen = new Set<string>();
+  const budget: Budget = { total: 0, legal: 0 };
+  const source = createReadStream(archivePath);
+  const gunzip = createGunzip();
+  source.on("error", (err) => gunzip.destroy(err));
+  source.pipe(gunzip);
+
+  // strict: node-tar warnings (bad checksum, truncated archive, unknown header) throw from next().
+  const parser = new Parser({ strict: true });
+  const state: { active: ActiveWrite | null; sawEnd: boolean } = { active: null, sawEnd: false };
+
+  const drain = async (): Promise<void> => {
+    for (;;) {
+      const event = parser.next();
+      if (event === undefined) return;
+      if (event.type === "entry") {
+        const reason = rejectionReason(event.entry, seen, budget, expected);
+        if (reason !== null) throw new Error(reason);
+        seen.add(event.entry.path);
+        state.active = openWrite(event.entry, staging);
+      } else if (event.type === "body") {
+        if (state.active === null) throw new Error("archive produced entry data without a header");
+        await writeChunk(state.active, event.data);
+      } else if (event.type === "entryEnd") {
+        if (state.active !== null) {
+          const done = state.active;
+          state.active = null;
+          await finishWrite(done);
+        }
+      } else if (event.type === "end") {
+        state.sawEnd = true;
+      }
+    }
+  };
+
+  try {
+    for await (const chunk of gunzip) {
+      parser.push(chunk as Uint8Array);
+      await drain();
+    }
+    parser.end();
+    await drain();
+    if (state.active !== null) {
+      const done = state.active;
+      state.active = null;
+      await finishWrite(done);
+    }
+    if (!state.sawEnd) {
+      throw new Error("archive ended unexpectedly");
+    }
+    const missing = Object.keys(expected).filter((name) => !seen.has(name));
+    if (missing.length > 0) {
+      throw new Error(`archive is missing ${missing.join(", ")}`);
+    }
+  } catch (e) {
+    const error = toError(e);
+    if (state.active !== null) {
+      state.active.abort(error);
+      await state.active.done.catch(() => {});
+    }
+    throw error;
+  } finally {
+    source.destroy();
+    gunzip.destroy();
+  }
 }
 
 /**
@@ -172,13 +244,5 @@ function parseArchive(archivePath: string, staging: string, writes: Write[], exp
  * `staging` afterwards.
  */
 export async function extractArchive(archivePath: string, staging: string, files: Readonly<Record<string, ArchiveEntry>>): Promise<void> {
-  const expected: Expected = files;
-  const writes: Write[] = [];
-  try {
-    await parseArchive(archivePath, staging, writes, expected);
-  } catch (e) {
-    await Promise.allSettled(writes.map((w) => w.done));
-    throw e;
-  }
-  await Promise.all(writes.map((w) => w.done));
+  await parseArchive(archivePath, staging, files);
 }

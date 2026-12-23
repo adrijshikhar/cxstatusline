@@ -95,6 +95,16 @@ describe("extractArchive with a manifest file map", () => {
       message: /not listed in the release manifest/,
     },
     {
+      name: "a local PAX path override",
+      entries: () => {
+        const record = "path=bin/../../evil\n";
+        const pax = `${record.length + 3} ${record}`;
+        return [{ name: "PaxHeaders/evil", type: "x", mode: 0o644, data: pax }, ...packageEntries()];
+      },
+      files: () => filesFor(packageEntries()),
+      message: /not listed in the release manifest/,
+    },
+    {
       name: "an executable without its bit",
       entries: () => packageEntries().map((e) => (e.name === "bin/codex" ? { ...e, mode: 0o644 } : e)),
       message: /no executable mode bit/,
@@ -117,5 +127,16 @@ describe("extractArchive with a manifest file map", () => {
       expect(existsSync(join(root, "evil"))).toBe(false);
     });
   }
+
+  test("rejects global PAX linkpath injection", async () => {
+    const { root, staging } = scratch();
+    const record = "linkpath=/etc/passwd\n";
+    const pax = `${record.length + 3} ${record}`;
+    const entries: TarEntry[] = [
+      { name: "pax_global_header", type: "g", mode: 0o644, data: pax },
+      ...packageEntries(),
+    ];
+    await expect(extractArchive(archiveOf(entries, root), staging, filesFor(packageEntries()))).rejects.toThrow(/global PAX header/);
+  });
 
 });
