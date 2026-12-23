@@ -52,8 +52,8 @@ function normalizeStaging(stagingDir: string): string[] {
  * without ever holding the archive in memory (staged binaries are hundreds of megabytes).
  *
  * node-tar streams entry bytes straight into its own gzip stream and that stream straight into a
- * file descriptor (`file` + `sync: true`), so nothing here reads the archive back into memory
- * before it is hashed; `sha256File` streams the written file instead.
+ * file descriptor (`file`), so nothing here reads the archive back into memory before it is
+ * hashed; `sha256File` streams the written file instead.
  *
  * Determinism comes from: an explicit, sorted file list (never `.`, which would add the `./` entry
  * the installer rejects; never a directory entry), `portable: true` (drops uid/gid/uname/atime/
@@ -71,7 +71,6 @@ export async function packArchive(stagingDir: string, outPath: string): Promise<
       portable: true,
       mtime: ARCHIVE_MTIME,
       follow: false,
-      sync: true,
     },
     members,
   );
