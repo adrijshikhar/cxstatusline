@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.25.0](https://github.com/adrijshikhar/cxstatusline/compare/v0.24.0...v0.25.0) (2026-12-23)
+
+
+### Features
+
+* support Codex 0.179.0 ([#260](https://github.com/adrijshikhar/cxstatusline/issues/260)) ([2df1a64](https://github.com/adrijshikhar/cxstatusline/commit/2df1a6468363a84ea01d709312e3d6d43bd332b7))
+
+
+### Bug Fixes
+
+* add supports_modifier_key_reporting to 0.179.0 footer test ([#263](https://github.com/adrijshikhar/cxstatusline/issues/263)) ([6cc90f2](https://github.com/adrijshikhar/cxstatusline/commit/6cc90f2d7a619df3710de0c8a5edfb9111992c86))
+* upgrade tar to 8.1.12 to resolve 23 Dependabot alerts ([#267](https://github.com/adrijshikhar/cxstatusline/issues/267)) ([c29d30d](https://github.com/adrijshikhar/cxstatusline/commit/c29d30d7defbc99fe5fa8148e4e4a6ce647fe731))
+
 ## [0.24.0](https://github.com/adrijshikhar/cxstatusline/compare/v0.23.0...v0.24.0) (2026-12-17)
 
 
