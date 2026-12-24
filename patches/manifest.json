@@ -1,7 +1,7 @@
 {
   "version": 2,
   "tag_prefix": "rust-v",
-  "candidate": "0.179.0",
+  "candidate": "0.180.0",
   "patches": [
     {
       "patchVersion": 1,
@@ -215,6 +215,12 @@
       "file": "codex-0.179.0.patch",
       "tag": "rust-v0.179.0",
       "patchVersion": 1
+    },
+    {
+      "min": "0.180.0",
+      "max": "0.180.0",
+      "file": "codex-0.180.0.patch",
+      "patchVersion": 2
     }
   ]
 }
