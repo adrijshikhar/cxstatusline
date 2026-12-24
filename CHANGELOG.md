@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.26.0](https://github.com/adrijshikhar/cxstatusline/compare/v0.25.0...v0.26.0) (2026-12-24)
+
+
+### Features
+
+* support Codex 0.180.0 ([#268](https://github.com/adrijshikhar/cxstatusline/issues/268)) ([6967aee](https://github.com/adrijshikhar/cxstatusline/commit/6967aee1f1efaa35b5bc06b66728f7472e83da9f))
+
+
+### Bug Fixes
+
+* drop sccache wrapper in assembleEnv when TMPDIR risks SUN_LEN ([#272](https://github.com/adrijshikhar/cxstatusline/issues/272)) ([cb93769](https://github.com/adrijshikhar/cxstatusline/commit/cb9376992f250bf808b00a5d0cd3105c46006f1d))
+* remove state_db arg from 0.180.0 background_requests test ([#271](https://github.com/adrijshikhar/cxstatusline/issues/271)) ([1205d1c](https://github.com/adrijshikhar/cxstatusline/commit/1205d1cb12cbb5798e12d85823060e12510cd474))
+
 ## [0.25.0](https://github.com/adrijshikhar/cxstatusline/compare/v0.24.0...v0.25.0) (2026-12-23)
 
 
