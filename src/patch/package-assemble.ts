@@ -80,6 +80,15 @@ export function assembleEnv(input: AssembleInput, base: NodeJS.ProcessEnv = proc
   for (const key of keep) if (base[key] !== undefined) env[key] = base[key];
   env.CODEX_REPO_ROOT = input.upstream;
   env.TMPDIR = input.tmpDir;
+  // sccache creates its Unix domain socket under TMPDIR, which exceeds SUN_LEN (104 bytes on
+  // macOS) under long self-hosted RUNNER_TEMP paths when build_codex_package.py invokes cargo.
+  if (env.RUSTC_WRAPPER !== undefined && /(?:^|\/)sccache$/.test(env.RUSTC_WRAPPER)) {
+    if (base.SCCACHE_SERVER_UDS !== undefined) {
+      env.SCCACHE_SERVER_UDS = base.SCCACHE_SERVER_UDS;
+    } else if (input.tmpDir.length > 64) {
+      delete env.RUSTC_WRAPPER;
+    }
+  }
   return env;
 }
 
