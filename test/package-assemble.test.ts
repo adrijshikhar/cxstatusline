@@ -36,6 +36,16 @@ describe("assemblePackage", () => {
     expect(env).toEqual({ PATH: "/usr/bin", HOME: "/Users/me", HTTPS_PROXY: "http://proxy:3128", SCCACHE_DIR: "/cache", CARGO_BUILD_JOBS: "4", CODEX_REPO_ROOT: "/src/codex", TMPDIR: "/tmp/cache" });
   });
 
+  test("drops sccache wrapper when TMPDIR is long enough to risk SUN_LEN, unless SCCACHE_SERVER_UDS is set", () => {
+    const longTmp = "/Users/runner/.actr/repos/cxstatusline/_work/_temp/00000000-0000-0000-0000-000000000000/codex-package-cache";
+    const dropped = assembleEnv({ ...input, tmpDir: longTmp }, { PATH: "/usr/bin", RUSTC_WRAPPER: "sccache", SCCACHE_DIR: "/cache" });
+    expect(dropped.RUSTC_WRAPPER).toBeUndefined();
+    expect(dropped.SCCACHE_DIR).toBe("/cache");
+    const customUds = assembleEnv({ ...input, tmpDir: longTmp }, { PATH: "/usr/bin", RUSTC_WRAPPER: "sccache", SCCACHE_SERVER_UDS: "/tmp/sc.sock" });
+    expect(customUds.RUSTC_WRAPPER).toBe("sccache");
+    expect(customUds.SCCACHE_SERVER_UDS).toBe("/tmp/sc.sock");
+  });
+
   test("invokes the interpreter in the upstream checkout and surfaces the script's stderr on failure", () => {
     const ok = fakeExec(() => ({}));
     const logged: string[] = [];
