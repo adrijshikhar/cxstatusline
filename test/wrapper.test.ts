@@ -75,7 +75,7 @@ describe("wrapper", () => {
     const real = join(root, "real");
     writeFileSync(real, "UPSTREAM-ELF");
     symlinkSync(real, p.wrapperPath);
-    expect(installWrapper(p, "/cx")).toEqual({ kind: "replaced" });
+    expect(installWrapper(p, "/cx")).toEqual({ kind: "replaced", reason: "symlink" });
     expect(isOurWrapper(p.wrapperPath)).toBe(true);
     expect(statSync(p.wrapperPath).mode & 0o777).toBe(0o755);
     expect(readdirSync(p.binDir)).toEqual(["codex"]);
@@ -106,7 +106,7 @@ describe("wrapper", () => {
     writeFileSync(upstream, "UPSTREAM-ELF");
     rmSync(p.wrapperPath);
     symlinkSync(upstream, p.wrapperPath);
-    expect(ensureWrapper(p, "/cx", true)).toEqual({ kind: "replaced" });
+    expect(ensureWrapper(p, "/cx", true)).toEqual({ kind: "replaced", reason: "symlink" });
     expect(readFileSync(p.wrapperPath, "utf8")).toContain(WRAPPER_MARKER);
     expect(readFileSync(upstream, "utf8")).toBe("UPSTREAM-ELF");
   });
@@ -414,7 +414,7 @@ describe("generation activation", () => {
     rmSync(paths.wrapperPath, { force: true });
     symlinkSync(join(root, "stock codex"), paths.wrapperPath);
 
-    expect(ensureWrapper(paths, "/cx", true)).toEqual({ kind: "replaced" });
+    expect(ensureWrapper(paths, "/cx", true)).toEqual({ kind: "replaced", reason: "symlink" });
 
     expect(readFileSync(paths.wrapperPath, "utf8")).toBe(generationWrapperScript(paths.currentGeneration, "/cx"));
   });
@@ -424,9 +424,18 @@ describe("generation activation", () => {
     const paths = resolvePaths(env);
     makePatchedBin(paths.patchedBin);
 
-    expect(ensureWrapper(paths, "/cx", true)).toEqual({ kind: "replaced" });
+    expect(ensureWrapper(paths, "/cx", true)).toEqual({ kind: "replaced", reason: "symlink" });
 
     expect(readFileSync(paths.wrapperPath, "utf8")).toBe(wrapperScript(paths.patchedBin, "/cx"));
+  });
+
+  test("ensureWrapper reports missing when the launcher file does not exist", () => {
+    const { env } = tmpEnv();
+    const p = resolvePaths(env);
+    makePatchedBin(p.patchedBin);
+
+    expect(ensureWrapper(p, "/cx", true)).toEqual({ kind: "replaced", reason: "missing" });
+    expect(isOurWrapper(p.wrapperPath)).toBe(true);
   });
 
   test("a valid embedded release manifest survives readInstallation intact", () => {

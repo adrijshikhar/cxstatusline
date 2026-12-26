@@ -95,9 +95,11 @@ export function isOurWrapper(path: string): boolean {
  * `refused` is a first-class result, not an exception: the caller (`runPatch`, the hook, `doctor`)
  * has to tell the operator *why* nothing was written.
  */
+export type WrapperReplaceReason = "missing" | "symlink" | "outdated";
+
 export type WrapperResult =
   | { readonly kind: "present" }
-  | { readonly kind: "replaced" }
+  | { readonly kind: "replaced"; readonly reason: WrapperReplaceReason }
   | { readonly kind: "refused"; readonly reason: string };
 
 function isSymlink(p: string): boolean {
@@ -153,12 +155,19 @@ export function assertLauncherReplaceable(paths: Paths): void {
   if (reason) throw new Error(reason);
 }
 
+function classifyReplaceReason(target: string): WrapperReplaceReason {
+  if (isSymlink(target)) return "symlink";
+  if (!existsSync(target)) return "missing";
+  return "outdated";
+}
+
 function placeWrapperScript(paths: Paths, script: string): WrapperResult {
   const target = paths.wrapperPath;
   const foreign = foreignLauncher(target);
   if (foreign) return { kind: "refused", reason: foreign };
+  const reason = classifyReplaceReason(target);
   placeExecutable(target, (tmp) => writeFileSync(tmp, script));
-  return { kind: "replaced" };
+  return { kind: "replaced", reason };
 }
 
 /**
