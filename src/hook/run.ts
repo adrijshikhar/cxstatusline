@@ -5,7 +5,7 @@ import type { Context } from "../context";
 import { acquireLock } from "../lock";
 import { describeLookup, preserveLauncherRestore, readUpstreamVersion, resolveUpstream } from "../codex/upstream";
 import { activeGeneration as activeGenerationDir, isPackageLayout } from "../patch/generation";
-import { ensureWrapper, isOurWrapper, readInstallation } from "../patch/wrapper";
+import { ensureWrapper, isOurWrapper, readInstallation, type WrapperReplaceReason } from "../patch/wrapper";
 import { probeRemoteCandidate, type RemoteCandidate } from "../patch/run";
 import { readState, writeState, RELEASE_RETRY_AFTER_MS, RELEASE_UNAVAILABLE, type State } from "../state";
 import { needsRepatch, parseSemver, type SemVer } from "../version";
@@ -64,6 +64,12 @@ function locateUpstream(ctx: Context, state: State): Located | string {
   return { state: next, upstream: v };
 }
 
+const WRAPPER_REPLACE_DETAILS: Record<WrapperReplaceReason, string> = {
+  missing: "it was missing",
+  symlink: "it had been replaced with a symlink, likely by Codex's installer",
+  outdated: "its script did not match the current cxstatusline setup",
+};
+
 /**
  * Re-place the wrapper only when the patched binary still satisfies the update policy AND is
  * actually on disk (spec L222-224, L330-331).
@@ -87,7 +93,7 @@ function maintainWrapper(ctx: Context, messages: string[]): void {
   }
   const w = ensureWrapper(ctx.paths, ctx.cxBin, true);
   if (w.kind === "replaced") {
-    messages.push("cxstatusline: restored the cxstatusline wrapper (upstream's installer had replaced it).");
+    messages.push(`cxstatusline: updated launcher ${ctx.paths.wrapperPath} (${WRAPPER_REPLACE_DETAILS[w.reason]}). No action needed.`);
   } else if (w.kind === "refused") {
     messages.push(`cxstatusline: ${w.reason}`);
   }

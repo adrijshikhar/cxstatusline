@@ -155,7 +155,7 @@ describe("runHook", () => {
     symlinkSync(upstream, paths.wrapperPath); // upstream's installer took the path back
     const r = await runHook(ctx, startup, deps);
     expect(readlinkSync(paths.wrapperPath)).toBe(upstream); // left alone during the install window
-    expect(msg(r.stdout)).not.toMatch(/restored the cxstatusline wrapper/);
+    expect(msg(r.stdout)).not.toMatch(/updated launcher/);
   });
   test("patch release within the minor: acquires under default policy 'every'", async () => {
     const { ctx, deps, spawned } = setup({}, "0.152.2");
@@ -186,7 +186,7 @@ describe("runHook", () => {
     rmSync(paths.wrapperPath);
     symlinkSync(upstream, paths.wrapperPath);
     const r = await runHook(ctx, startup, deps);
-    expect(msg(r.stdout)).toMatch(/restored the cxstatusline wrapper/);
+    expect(msg(r.stdout)).toMatch(/updated launcher .*replaced with a symlink, likely by Codex's installer.*No action needed\./);
     expect(isOurWrapper(paths.wrapperPath)).toBe(true);
   });
   test("patched binary missing: says so and writes NO wrapper", async () => {
@@ -284,7 +284,7 @@ describe("runHook", () => {
     rmSync(paths.patchedCodeModeHost);
     installGeneration(paths);
     // The first pass upgrades the v1 wrapper an older install left behind...
-    expect(msg((await runHook(ctx, startup, deps)).stdout)).toMatch(/restored the cxstatusline wrapper/);
+    expect(msg((await runHook(ctx, startup, deps)).stdout)).toMatch(/updated launcher .*did not match the current cxstatusline setup.*No action needed\./);
     expect(readFileSync(paths.wrapperPath, "utf8")).toContain(WRAPPER_MARKER_V2);
     // ...and from then on a healthy generation install is silent.
     expect(msg((await runHook(ctx, startup, deps)).stdout)).toBe("");
