@@ -1,6 +1,6 @@
 /** Edit Lines: the rows, and the widgets in one of them. */
 import { test } from "bun:test";
-import { BACKSPACE, bar, check, complaints, DOWN, edit, ENTER, ESC, expectKnownBug, LEFT, NEW, open, press, RIGHT, ROW, text, TOO_DEEP, typing, UP, usePrograms, widget } from "./scenarios";
+import { BACKSPACE, bar, check, DOWN, edit, ENTER, ESC, expectKnownBug, LEFT, NEW, open, press, RIGHT, ROW, text, typing, UP, usePrograms, widget } from "./scenarios";
 
 usePrograms();
 
@@ -14,7 +14,7 @@ check("Edit Lines", [
     start: { lines: [[text("alpha")]] },
     steps: [
       ...LINES,
-      ["a", "Line 2 (empty)"],
+      ["a", "▶  Line 2 (empty)"],
       [ESC, "Main Menu (unsaved changes)"],
       [ENTER, "Edit Lines"],
       [DOWN, "▶  Line 2 (empty)"],
@@ -28,7 +28,6 @@ check("Edit Lines", [
     ],
     saved: { lines: [[text("alpha")], [{ id: NEW, type: "custom-text", customText: "beta" }]] },
     footer: ["alpha", "beta"],
-    complains: true,
   },
   {
     feature: "a refuses a fourth row",
@@ -73,19 +72,6 @@ check("Edit Lines", [
     footer: ["alpha", "beta", "gamma"],
   },
 ]);
-
-test.concurrent("Known bug: a selects the row it added, and then the selection jumps between the rows for ever", () =>
-  edit({ lines: [[text("alpha")]] }, async (editor) => {
-    await press(editor, [...LINES, ["a", "▶  Line 2 (empty)"]]);
-    const selected = new Set<string>();
-    for (const end = Date.now() + 5_000; Date.now() < end && !(selected.size > 1 && complaints(editor).length > 0); await Bun.sleep(5)) {
-      selected.add(/▶ {2}(.*)/.exec(editor.screen())?.[1] ?? "nothing");
-    }
-    expectKnownBug({ selected: [...selected].sort(), complaints: complaints(editor) }, {
-      now: { selected: ["Line 1 (1 widget)", "Line 2 (empty)"], complaints: [TOO_DEEP] },
-      wanted: { selected: ["Line 2 (empty)"], complaints: [] },
-    });
-  }));
 
 // A key held down over a slow connection arrives like this.
 test.concurrent("Known bug: of keys that arrive together only one counts", () =>

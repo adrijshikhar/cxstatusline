@@ -31,8 +31,6 @@ export interface Scenario {
   readonly terminal?: { readonly columns: number; readonly rows: number };
   /** Checks what else the run left in the home. */
   readonly after?: (home: Home) => void;
-  /** Passes the screen that makes React complain of `TOO_DEEP`: a known bug, which has a test of its own. */
-  readonly complains?: true;
 }
 
 export const UP = "\x1b[A";
@@ -210,7 +208,7 @@ async function play(scenario: Scenario): Promise<void> {
     await withEditor(home, { ...terminal }, async (editor) => {
       await press(editor, steps);
       await editor.press(CTRL_S, "Configuration saved.");
-      expect(complaints(editor).filter((complaint) => !scenario.complains || complaint !== TOO_DEEP)).toEqual([]);
+      expect(complaints(editor)).toEqual([]);
     });
     expect(readSettings(home)).toEqual({ ...BASE, ...start, ...saved });
     await expectFooter(home, scenario);
