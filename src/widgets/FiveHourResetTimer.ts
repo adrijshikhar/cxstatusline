@@ -65,7 +65,6 @@ import {
 
 const FIVE_HOUR_PREVIEW_DURATION_MS = 2.5 * 60 * 60 * 1000;
 const FIVE_HOUR_RESET_PREVIEW_AT = '2026-03-15T08:30:00.000Z';
-const USAGE_TIMER_LOADING_MESSAGE = '[Loading]';
 
 function isFiveHourResetHoursOnly(item: WidgetItem): boolean {
     return isMetadataFlagEnabled(item, 'hours');
@@ -228,11 +227,7 @@ export class FiveHourResetTimerWidget implements Widget {
                 return null;
             }
 
-            if (usageData.error) {
-                return getUsageErrorMessage(usageData.error);
-            }
-
-            return formatRawOrLabeledValue(item, '5h Reset: ', USAGE_TIMER_LOADING_MESSAGE);
+            return usageData.error ? getUsageErrorMessage(usageData.error) : null;
         }
 
         if (isUsageProgressMode(displayMode)) {
