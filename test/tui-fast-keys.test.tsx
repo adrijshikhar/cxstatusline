@@ -57,3 +57,15 @@ test("an arrow and → change the widget the arrow chose", async () => {
 test("a key after Escape changes nothing any more", async () => {
   expect(await row([text("one"), text("two")], async (_, fast) => { await fast("\x1b", "d"); })).toEqual([text("one"), text("two")]);
 });
+
+test("a key after the choice of a widget does not open the list again", async () => {
+  await row([text("one")], async (app, fast) => {
+    await app.write("a");
+    await app.shows("[ADD WIDGET]");
+    await app.write("\r");
+    await fast("\r", DOWN);
+    await app.shows("Edit Line 1");
+    await Bun.sleep(100);
+    expect(app.lastFrame()).not.toContain("[ADD WIDGET]");
+  });
+});

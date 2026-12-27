@@ -246,6 +246,7 @@ export function ItemsEditor({
       onUpdate(placement.widgets);
       setSelectedIndex(placement.selectedIndex);
     }
+    latestPicker.current = null;
     setWidgetPicker(null);
     setPickerNewWidget(null);
   };
