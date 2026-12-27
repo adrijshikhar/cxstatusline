@@ -163,6 +163,7 @@ test("every widget has a name of its own, a description, a category and a color 
     expect(widget.getDisplayName(), type).toBeTruthy();
     expect(widget.getEditorDisplay({ id: "x", type }).displayText, type).toStartWith(widget.getDisplayName());
     expect([widget.getDescription(), widget.getCategory()].every(Boolean), type).toBe(true);
+    expect(widget.getDisplayName(), type).not.toContain("Claude");
     expect(widget.supportsColors(item(type)), type).toBe(type !== "separator");
     const color = widget.getDefaultColor();
     expect(/^hex:[0-9A-Fa-f]{6}$/.test(color) || COLOR_MAP.some(({ name }) => name === color), `${type} is ${color}`).toBe(true);
@@ -172,12 +173,16 @@ test("every widget has a name of its own, a description, a category and a color 
 
 test("the editor offers raw values and number styles for the widgets that they change", () => {
   const preview: RenderContext = { ...fullContext, isPreview: true };
+  const styled: string[] = [];
   for (const { type } of WIDGET_MANIFEST) {
     const widget = getWidget(type);
     const show = (change: Partial<WidgetItem>) => widget.render({ ...item(type), ...change }, preview, DEFAULT_SETTINGS);
     expect(widget.supportsRawValue(), type).toBe(show({ rawValue: true }) !== show({}));
-    if (show({ numberFormat: { decimals: 3 } }) !== show({})) expect(widget.supportsNumberFormat?.(), type).toBe(true);
+    if (show({ numberFormat: { decimals: 3 } }) === show({})) continue;
+    styled.push(type);
+    expect(widget.supportsNumberFormat?.(), type).toBe(true);
   }
+  expect(styled).toEqual(expect.arrayContaining(["context-percentage", "tokens-input", "output-speed", "free-memory"]));
 });
 
 test("no widget binds a key that the items editor adds for it", () => {

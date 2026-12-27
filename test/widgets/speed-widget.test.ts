@@ -84,6 +84,11 @@ describe("Speed widgets", () => {
     expect(all(at(602, 1600, 500))).toEqual(["In: 150.0 t/s", "Out: 100.0 t/s", "Total: 250.0 t/s"]);
   });
 
+  test("a live speed takes the widget's number style", () => {
+    show("output-speed", at(0, 5000, 500));
+    expect(show("output-speed", at(2, 5000, 600), { numberFormat: { style: "compact" } })).toBe("Out: 50 t/s");
+  });
+
   test("persists speed metrics across commandCacheDir file IO", () => {
     expect(show("output-speed", at(0, 5000, 500))).toBe("Out: —");
     // Clear memory cache to force reading from disk

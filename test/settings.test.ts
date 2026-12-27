@@ -22,6 +22,10 @@ describe("settings", () => {
     expect(item({ refreshMs: 2.5 })).toBe(false);
   });
 
+  test("a footer without a chosen width mode uses the whole row", () => {
+    expect([SettingsSchema.parse({}).flexMode, DEFAULT_SETTINGS.flexMode]).toEqual(["full", "full"]);
+  });
+
   test("settings enforce one to three rows and the closed widget enum", () => {
     expect(SettingsSchema.safeParse({ version: CURRENT_VERSION, lines: [] }).success).toBe(false);
     expect(SettingsSchema.safeParse({ version: CURRENT_VERSION, lines: [[], [], [], []] }).success).toBe(false);

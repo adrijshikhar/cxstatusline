@@ -55,7 +55,7 @@ export function buildTerminalWidthItems(
       value: "full",
       label: "Full width always",
       sublabel: getSublabel("full"),
-      description: "Uses the whole row, or all but its last 6 columns when the layout has the Terminal Width widget. What does not fit ends in an ellipsis.",
+      description: "Uses the whole row. With the Terminal Width widget in the layout, long rows are cut 6 columns early.",
     },
     {
       value: "full-minus-40",

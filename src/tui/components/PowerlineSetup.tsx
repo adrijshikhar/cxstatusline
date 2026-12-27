@@ -2,7 +2,7 @@ import { Box, Text, useInput } from "ink";
 import React, { useEffect, useState } from "react";
 import type { PowerlineConfig } from "../../types/PowerlineConfig";
 import type { Settings } from "../../types/Settings";
-import { checkPowerlineFonts, checkPowerlineFontsAsync, getPowerlineStatusMessage, installPowerlineFonts, type PowerlineFontStatus } from "../../utils/powerline";
+import { FONTS_URL, hasPowerlineFont, installPowerlineFonts } from "../../utils/powerline";
 import { buildEnabledPowerlineSettings } from "../../utils/powerline-settings";
 import { getPlainInput } from "../../utils/input-guards";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -71,23 +71,16 @@ export function PowerlineSetup({ settings, onUpdate, onBack }: PowerlineSetupPro
   const [selected, setSelected] = useState(0);
   const [confirmEnable, setConfirmEnable] = useState(false);
   const browserRuntime = process.env.CXSTATUSLINE_WEB === "1";
-  const [font, setFont] = useState<PowerlineFontStatus>(() => browserRuntime ? { installed: false } : checkPowerlineFonts());
+  const [fontFound, setFontFound] = useState<boolean | null>(null);
   const [fontInstall, setFontInstall] = useState<"ask" | "running" | { success: boolean; message: string } | null>(null);
   const powerline = settings.powerline;
   const manualSeparators = settings.lines.some((line) => line.some((item) => item.type === "separator"));
 
   useEffect(() => {
     let current = true;
-    if (!browserRuntime) void checkPowerlineFontsAsync().then((status) => { if (current) setFont(status); });
+    if (!browserRuntime) void hasPowerlineFont().then((found) => { if (current) setFontFound(found); });
     return () => { current = false; };
   }, [browserRuntime, fontInstall]);
-
-  useEffect(() => {
-    if (fontInstall !== "running") return;
-    // The installation blocks, so the screen has to say so first.
-    const timer = setTimeout(() => void installPowerlineFonts().then(setFontInstall), 50);
-    return () => clearTimeout(timer);
-  }, [fontInstall]);
 
   useInput((input, key) => {
     if (fontInstall) {
@@ -128,10 +121,10 @@ export function PowerlineSetup({ settings, onUpdate, onBack }: PowerlineSetupPro
     return (
       <Box flexDirection="column">
         <Text bold>Install Powerline fonts?</Text>
-        <Text>Downloads the 136 font files of https://github.com/powerline/fonts with Git (28 MB), and runs its install.sh. That copies them to your own font folder.</Text>
+        <Text>Downloads the 136 font files of {FONTS_URL} with Git (28 MB), and runs its install.sh. That copies them to your own font folder.</Text>
         <Text dimColor>Afterwards, restart your terminal and choose one of them in its settings, such as "Meslo LG S for Powerline".</Text>
         <Text dimColor>They have the triangle shapes. Round and diagonal ones need a Nerd Font: https://www.nerdfonts.com</Text>
-        <ConfirmDialog inline onConfirm={() => setFontInstall("running")} onCancel={() => setFontInstall(null)} />
+        <ConfirmDialog inline onConfirm={() => { setFontInstall("running"); void installPowerlineFonts().then(setFontInstall); }} onCancel={() => setFontInstall(null)} />
       </Box>
     );
   }
@@ -150,7 +143,7 @@ export function PowerlineSetup({ settings, onUpdate, onBack }: PowerlineSetupPro
       <Text bold>Powerline Setup</Text>
       {browserRuntime
         ? <Text dimColor>Font detection: unavailable in browser (the browser terminal decides glyph rendering)</Text>
-        : <Text color={font.installed ? "green" : "yellow"}>{getPowerlineStatusMessage(font)}<Text dimColor> — press (i) to install{font.installed ? " more" : ""}; choose the font in your terminal's settings</Text></Text>}
+        : <Text>Powerline Font: <Text color={fontFound ? "green" : "yellow"}>{fontFound === null ? "…" : fontFound ? "Found" : "Not found"}</Text><Text dimColor> — press (i) to install; your terminal's settings decide which font it uses</Text></Text>}
       <Text>Powerline Mode: <Text color={powerline.enabled ? "green" : "red"}>{powerline.enabled ? "Enabled" : "Disabled"}</Text><Text dimColor> — press (t) to toggle</Text></Text>
       {powerline.enabled && <>
         <Text>Align Widgets: <Text color={powerline.autoAlign ? "green" : "red"}>{powerline.autoAlign ? "Enabled" : "Disabled"}</Text><Text dimColor> — press (a) to toggle</Text></Text>

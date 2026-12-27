@@ -55,8 +55,8 @@ afterEach(() => {
 });
 
 test("installs the fonts of one fixed commit, and removes the download", async () => {
-  fakeGit(`[ "$3" = checkout ] && printf '#!/bin/sh\\ntouch "$HOME/fonts-installed"\\n' > "$2/install.sh"; exit 0`);
-  await install("installed successfully");
+  fakeGit(`[ "$3" = checkout ] && echo 'touch "$HOME/fonts-installed"' > "$2/install.sh"; exit 0`);
+  await install("Powerline fonts installed.");
   expect(readFileSync(log, "utf8")).toMatch(/ fetch .*https:\/\/github\.com\/powerline\/fonts\.git [0-9a-f]{40}\n/);
   expect(existsSync(join(home, "fonts-installed"))).toBe(true);
   expect(existsSync(dirname(downloadedTo()))).toBe(true);
@@ -66,17 +66,19 @@ test("installs the fonts of one fixed commit, and removes the download", async (
 // Git sets both for a hook; the download would then replace the files of the user's project.
 test("never downloads into the repository it was started from", async () => {
   Object.assign(process.env, { GIT_DIR: join(home, "project/.git"), GIT_WORK_TREE: join(home, "project") });
-  fakeGit(`[ -z "$GIT_DIR$GIT_WORK_TREE" ] || { echo "in the project" >&2; exit 1; }; printf '#!/bin/sh\\n' > "$2/install.sh"`);
-  await install("installed successfully");
+  fakeGit(`[ -z "$GIT_DIR$GIT_WORK_TREE" ] || { echo "in the project" >&2; exit 1; }; echo : > "$2/install.sh"`);
+  await install("Powerline fonts installed.");
 });
 
 test("a failed download says why, and leaves nothing", async () => {
-  fakeGit(`[ "$3" = fetch ] && { echo "no network" >&2; exit 1; }; exit 0`);
-  expect(await install("Failed to install Powerline fonts")).toContain("no network");
+  fakeGit(`[ "$3" = fetch ] && { printf '\\033[2Jno network' >&2; exit 1; }; exit 0`);
+  const frame = await install("Could not install the fonts");
+  expect(frame).toContain("no network");
+  expect(frame).not.toContain("\x1b[2J");
   expect(existsSync(downloadedTo())).toBe(false);
 });
 
 test("says so when Git is missing", async () => {
   process.env.PATH = home;
-  await install("Git is required");
+  await install("needs Git");
 });
