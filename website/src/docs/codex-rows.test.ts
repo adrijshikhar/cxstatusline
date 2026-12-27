@@ -38,6 +38,10 @@ describe("a row that is too long ends as in Codex", () => {
       .toBe("Model: GPT-5.6 Terra | Context: [█░░░░░░░░░░░░░░░] …     <->…");
   });
 
+  test("more segments than columns: the last ones go", () => {
+    expect(cut("\x1b[41mAA\x1b[42mBB\x1b[43mCC\x1b[0m", 2)).toBe("……");
+  });
+
   test("wide characters count twice, and nothing is wider than the room", () => {
     expect(cut("⚡⚡⚡⚡", 5)).toBe("⚡⚡…");
     expect(cut("⚡⚡⚡⚡", 6)).toBe("⚡⚡… ");
@@ -48,6 +52,8 @@ describe("a row that is too long ends as in Codex", () => {
 test("the pieces keep their colours, and an ellipsis takes the one before it", () => {
   const [part] = fit(partsOf("\x1b[38;2;1;2;3mModel: \x1b[31mGPT-5.6 Terra\x1b[0m"), 10);
   expect(part).toEqual({ runs: [{ text: "Model: ", style: { fg: "#010203" } }, { text: "…  ", style: { fg: "red" } }] });
+  const [inside] = fit(partsOf("\x1b[32mModel: GPT-5.6 Terra\x1b[31m | Version\x1b[0m"), 12);
+  expect(inside).toEqual({ runs: [{ text: "Model: GPT-", style: { fg: "green" } }, { text: "…", style: { fg: "green" } }] });
 });
 
 test("a link keeps its text and loses its address", () => {

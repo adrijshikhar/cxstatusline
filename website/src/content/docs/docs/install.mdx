@@ -13,7 +13,7 @@ Then start a new Codex conversation. The footer is there; you do not have to ope
 
 - If another footer is chosen in Codex, `install` asks before it replaces it.
 - Before it changes anything, it copies Codex's settings and your own to a dated folder under
-  `~/.local/state/cxstatusline/backup/`, and says where.
+  `~/.local/state/cxstatusline/backup/` (or under `$XDG_STATE_HOME`), and says where.
 - Install it globally, not with `npx`: Codex starts the footer from the installed files.
 - With several Codex homes (`CODEX_HOME`), run `cxstatusline install` once in each.
 

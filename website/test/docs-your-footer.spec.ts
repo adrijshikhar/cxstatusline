@@ -176,6 +176,7 @@ test("a flex separator pushes to the right edge, and the width widget knows the 
   const edges = await footer(page).first().evaluate((row) => [row.getBoundingClientRect().right, row.lastElementChild!.getBoundingClientRect().right]);
   const letter = await page.locator(".fr-ruler").first().evaluate((ruler) => ruler.getBoundingClientRect().width / 50);
   // The width widget makes cxstatusline lay the row out itself, six columns early.
+  expect(edges[0]! - edges[1]!).toBeGreaterThanOrEqual(0);
   expect(edges[0]! - edges[1]!).toBeLessThan(8 * letter);
   await expect(footer(page).nth(1)).toHaveText(/^Term: (9\d|1[01]\d)$/);
 });

@@ -47,7 +47,7 @@ function startOf(text: string, columns: number): string {
     start += segment;
   }
   if (words) return words;
-  const characters = Array.from(segmenter.segment(text), ({ segment }) => segment);
+  const characters = Array.from(segmenter.segment(start), ({ segment }) => segment);
   while (characters.length > 0 && getVisibleWidth(characters.join("")) > columns) characters.pop();
   return characters.join("");
 }
@@ -62,6 +62,7 @@ function cutTo(block: Block, columns: number): Block {
     const text = run.text.slice(0, left);
     runs.push({ ...run, text });
     left -= text.length;
+    if (text.length < run.text.length) break;
   }
   // The part keeps the room it was given, also where a word did not fit any more.
   const cut = { ...block, runs: [...runs, { text: ELLIPSIS, style }] };
@@ -72,12 +73,13 @@ export function fit(parts: readonly Part[], columns: number): Part[] {
   if (parts.reduce((sum, part) => sum + widthOf(part), 0) <= columns) return [...parts];
   let room = columns;
   let later = parts.filter((part) => part !== "spacer").length;
-  return parts.map((part) => {
-    if (part === "spacer") return part;
+  return parts.flatMap((part): Part[] => {
+    if (part === "spacer") return [part];
     later--;
+    if (room < 1) return [];
     // One column stays free for each part after this one.
     const width = Math.max(1, Math.min(widthOf(part), room - later));
     room -= width;
-    return width < widthOf(part) ? cutTo(part, width) : part;
+    return [width < widthOf(part) ? cutTo(part, width) : part];
   });
 }

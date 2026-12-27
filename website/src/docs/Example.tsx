@@ -33,14 +33,16 @@ function RowButtons({ item, row }: { item: WidgetItem; row: number | undefined }
 /** One widget: how it looks, its keys as in the editor, and its place in the reader's footer. */
 export function Example({ type }: { type: WidgetType }): ReactNode {
   const yours = useYourFooter();
-  const placed = yours.lines.flat().find((item) => item.type === type);
+  // The default layout has the Session ID under its former name, which presets use.
+  const names: readonly WidgetType[] = type === "codex-session-id" ? [type, "claude-session-id"] : [type];
+  const placed = yours.lines.flat().find((item) => names.includes(item.type));
   const [own, setOwn] = useState(() => fresh(DEFAULT_SETTINGS, type));
   const [missing, setMissing] = useState(false);
   const item = placed ?? own;
   const situation = situationOf(type);
   const context = sample(missing ? situation : undefined);
   // The renderer writes "codex" when no widget has anything to show.
-  const hidden = renderStatusLines(only(item), context).join("") === "codex";
+  const hidden = renderStatusLines(only(item), { ...context, terminalWidth: 120 }).join("") === "codex";
 
   return (
     <div className="ex not-content">

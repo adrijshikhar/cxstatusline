@@ -5,7 +5,7 @@ description: Every cxstatusline command, and what it changes.
 | Command | Does |
 |---|---|
 | `cxstatusline` | Opens the [editor](/docs/editor/) |
-| `cxstatusline install` | Turns the footer on in Codex. `-y` answers yes to its questions: it replaces another footer, and updates a Codex that is too old. |
+| `cxstatusline install` | Turns the footer on in Codex. With `-y` it replaces another footer and updates a Codex that is too old without asking. |
 | `cxstatusline update` | Updates cxstatusline. `--check` only says whether there is a new version. |
 | `cxstatusline doctor` | Says why the footer does not show. It changes nothing. |
 | `cxstatusline revert` | Removes the footer and puts Codex back as it was. Your settings stay. |
@@ -15,7 +15,7 @@ description: Every cxstatusline command, and what it changes.
 ## render
 
 `render` prints the footer once and then ends, so it waits for [custom commands](/docs/widgets/custom/#custom-command):
-300 ms for each, 600 ms for all of them together, then it shows `[Budget]`. Commands with an interval of their own run in
+300 ms for each, or its own `timeout`, and 600 ms for all of them together. Then it shows `[Budget]`. Commands with an interval of their own run in
 the background, and their output is kept under `~/.cache/cxstatusline/commands/`.
 
 ## What goes over the network

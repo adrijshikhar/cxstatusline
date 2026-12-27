@@ -39,6 +39,32 @@ test("the keys work as in the editor, by keyboard and by mouse, and the footer f
   expect(SettingsSchema.safeParse(await saved(page)).success).toBe(true);
 });
 
+test("Escape gives up what was typed, Enter keeps it, and the usual label comes back", async ({ page }) => {
+  await open(page, "/docs/widgets/model/");
+  const model = example(page, "Model");
+  await model.getByRole("button", { name: /Label$/ }).first().click();
+  await expect(model.getByLabel("Label", { exact: true })).toHaveValue("Model: ");
+  await model.getByLabel("Label", { exact: true }).fill("AI: ");
+  await expect(model.locator(".fr")).toHaveText("AI: GPT-5.6 Terra");
+  await page.keyboard.press("Escape");
+  await expect(model.locator(".fr")).toHaveText("Model: GPT-5.6 Terra");
+  await page.keyboard.press("e");
+  await model.getByLabel("Label", { exact: true }).fill("");
+  await expect(model.locator(".fr")).toHaveText("GPT-5.6 Terra");
+  await model.getByRole("button", { name: "Usual" }).click();
+  await expect(model.locator(".fr")).toHaveText("Model: GPT-5.6 Terra");
+});
+
+test("examples that were wrong once: terminal width, home folder, session ID of the default layout", async ({ page }) => {
+  await open(page, "/docs/widgets/environment/");
+  await expect(example(page, "Terminal Width").locator(".fr")).toHaveText(/^Term: \d+$/);
+  const folder = example(page, "Current Working Dir");
+  await folder.getByRole("button", { name: "Home as ~" }).click();
+  await expect(folder.locator(".fr")).toHaveText("cwd: ~/code/shop");
+  await open(page, "/docs/widgets/session/");
+  await expect(example(page, "Codex Session ID").locator(".ex-foot")).toContainText("In your footer, row");
+});
+
 test("a held key stays down until it is let go", async ({ page }) => {
   await open(page);
   const branch = example(page, "Git Branch");
@@ -86,7 +112,8 @@ test("the landing page's editor starts from the footer of the docs", async ({ pa
   await expect(page.locator("#playground-skeleton")).toBeHidden();
   await page.locator("#edit").click();
   await expect(page.locator("#terminal")).toContainText("Main Menu", { timeout: 15_000 });
-  expect((await saved(page)).lines[1].map((item: { type: string }) => item.type)).toEqual(types);
+  // The editor's own sample value of Git Root Dir, in the second row.
+  await expect(page.locator("#terminal")).toContainText(/Thinking: high.*my-repo/);
 });
 
 test("reading alone changes nothing that was saved", async ({ page }) => {
@@ -148,7 +175,7 @@ for (const width of [320, 390, 768, 1280]) {
     const box = (await bar(page).boundingBox())!;
     expect(box.x).toBe(0);
     expect(box.width).toBe(width);
-    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest(".yf-bar") !== null, { x: 5, y: box.y + box.height / 2 })).toBe(true);
+    expect(await page.evaluate(({ x, y }) => Boolean(document.elementFromPoint(x, y)?.closest(".yf-bar")), { x: 5, y: box.y + box.height / 2 })).toBe(true);
   });
 }
 

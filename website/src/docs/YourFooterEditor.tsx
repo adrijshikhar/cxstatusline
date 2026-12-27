@@ -55,7 +55,7 @@ function Take({ settings }: { settings: Settings }): ReactNode {
     <div className="yf-take not-content">
       <button type="button" className="yf-download" onClick={download}>Download settings</button>
       <button type="button" className="ex-link" onClick={() => void copy()}>Copy settings</button>
-      <a className="ex-link" href="/#playground">Open in the full editor</a>
+      <a className="ex-link yf-full" href="/#playground">Open in the full editor</a>
       <span role="status">{copied}</span>
     </div>
   );
@@ -67,9 +67,9 @@ export function YourFooterEditor({ children }: { children?: ReactNode }): ReactN
   const canUndo = useCanUndo();
   const all = settings.lines.flatMap(widgetsOf);
   const [chosen, setChosen] = useState<string>();
-  const selected = chosen && find(settings, chosen) ? chosen : all[0]?.id;
-  const at = selected ? find(settings, selected) : undefined;
-  const theme = settings.powerline.enabled ? settings.powerline.theme ?? "" : "";
+  const selected = chosen !== undefined && find(settings, chosen) ? chosen : all[0]?.id;
+  const at = selected !== undefined ? find(settings, selected) : undefined;
+  const theme = settings.powerline.enabled ? settings.powerline.theme || "custom" : "";
   const themes = getPowerlineThemes().filter((name) => name !== "custom" || theme === "custom");
 
   function add(type: WidgetType): void {

@@ -4,6 +4,7 @@
  */
 import type { WidgetItem } from "../../../src/types/Widget";
 import { customKeybindsFor } from "../../../src/tui/components/items-editor/input-handlers";
+import { getGraphemes } from "../../../src/widgets/shared/text-cursor";
 import { getLocaleOptions } from "../../../src/utils/locales";
 import { cycleNumberStyle } from "../../../src/utils/number-format";
 import { getWidgetSpeedWindowSeconds, withWidgetSpeedWindowSeconds } from "../../../src/utils/speed-window";
@@ -11,7 +12,7 @@ import { getTimezoneOptions } from "../../../src/utils/timezones";
 import { getWidget } from "../../../src/utils/widgets";
 import { getEnabledHideStates, setEnabledHideStates } from "../../../src/widgets/shared/hideable";
 import { removeMetadataKeys } from "../../../src/widgets/shared/metadata";
-import { clearLabel, setLabel } from "../../../src/widgets/shared/raw-or-labeled";
+import { clearLabel, getLabel, setLabel } from "../../../src/widgets/shared/raw-or-labeled";
 import { getUsageLocale, getUsageTimezone, setUsageLocale, setUsageTimezone } from "../../../src/widgets/shared/usage-display";
 
 const RAW = "toggle-raw-value";
@@ -69,7 +70,11 @@ export interface Key {
 
 export interface Field {
   kind: "text" | "number" | "select" | "checks";
+  /** When a key opens several fields. */
+  name?: string;
   value: string;
+  /** What the widget has on its own. Emptying the field is a choice too: then it shows none. */
+  usual?: string;
   hint: string;
   options?: { value: string; label: string }[];
   set(value: string): WidgetItem;
@@ -77,7 +82,8 @@ export interface Field {
 
 function isOn(item: WidgetItem, { metadata, field }: Option): boolean {
   const value = metadata ? item.metadata?.[metadata] : field && item[field];
-  return value !== undefined && value !== false && value !== "false";
+  // Going once through the kinds of bar ends at "time", which is no bar.
+  return value !== undefined && value !== false && value !== "false" && !(metadata === "display" && value === "time");
 }
 
 export function keysOf(item: WidgetItem): Key[] {
@@ -108,24 +114,61 @@ function withField(item: WidgetItem, field: "maxWidth" | "refreshMs" | "characte
 
 const positive = (value: string): number | undefined => {
   const number = Number.parseInt(value, 10);
-  return number > 0 ? number : undefined;
+  return Number.isSafeInteger(number) && number > 0 ? number : undefined;
 };
+
+/** One character, as in the editor: what is typed behind the old one takes its place. */
+function oneSymbol(value: string, old: string): string {
+  return getGraphemes(value !== old && value.startsWith(old) ? value.slice(old.length) : value)[0] ?? "";
+}
+
+/** The symbols of a widget with their usual character: a field of the item, or keys of its metadata. */
+const SYMBOLS: Partial<Record<WidgetItem["type"], { id: string; name?: string; usual: string }[]>> = {
+  "git-branch": [{ id: "character", usual: "⎇" }],
+  "current-working-dir": [{ id: "character", usual: "" }],
+  "git-changes": [{ id: "symbolInsertions", name: "Added lines", usual: "+" }, { id: "symbolDeletions", name: "Removed lines", usual: "-" }],
+};
+
+function symbolField(item: WidgetItem, { id, name, usual }: { id: string; name?: string; usual: string }): Field {
+  const own = id === "character" ? item.character : item.metadata?.[id];
+  const value = own ?? usual;
+  return {
+    kind: "text", name, value, usual, hint: "A character or emoji. Empty for none.",
+    set: (typed) => {
+      const symbol = oneSymbol(typed, value);
+      if (id === "character") {
+        const { character: _, ...rest } = item;
+        return symbol === usual ? rest : { ...rest, character: symbol };
+      }
+      const rest = dropEmpty(removeMetadataKeys(item, [id]));
+      return symbol === usual ? rest : { ...rest, metadata: { ...rest.metadata, [id]: symbol } };
+    },
+  };
+}
 
 const named = (options: { value: string; displayName: string }[]) => options.map(({ value, displayName }) => ({ value, label: displayName }));
 
-/** The field a key opens, or undefined when the key changes the widget at once. */
-export function fieldFor(item: WidgetItem, action: string): Field | undefined {
+/** The fields a key opens. None when the key changes the widget at once. */
+export function fieldsFor(item: WidgetItem, action: string): Field[] {
+  if (action === "edit-symbol-override") return (SYMBOLS[item.type] ?? []).map((symbol) => symbolField(item, symbol));
+  const field = fieldFor(item, action);
+  return field ? [field] : [];
+}
+
+function fieldFor(item: WidgetItem, action: string): Field | undefined {
   const text = (value: string | undefined, hint: string, set: Field["set"]): Field => ({ kind: "text", value: value ?? "", hint, set });
   const number = (value: number | string | undefined, hint: string, set: Field["set"]): Field => ({ kind: "number", value: String(value ?? ""), hint, set });
   switch (action) {
-    case "edit-label": return text(item.metadata?.label, "Your own label. Empty for the usual one.", (value) => (value ? setLabel(item, value) : clearLabel(item)));
-    case "edit-symbol-override": return text(item.character, "A character or emoji. Empty for the usual one.", (value) => withField(item, "character", value));
-    case "edit-symbol": return text(item.customSymbol, "A character or emoji.", (value) => withField(item, "customSymbol", value));
+    case "edit-label": {
+      const usual = getWidget(item.type)?.getLabelPrefix?.(item) ?? "";
+      return { kind: "text", value: getLabel(item, usual), usual, hint: "Your own label. Empty for none.", set: (value) => (value === usual ? dropEmpty(clearLabel(item)) : setLabel(item, value)) };
+    }
+    case "edit-symbol": return text(item.customSymbol, "A character or emoji.", (value) => withField(item, "customSymbol", oneSymbol(value, item.customSymbol ?? "")));
     case "edit-text": return text(item.customText, "Any text.", (value) => withField(item, "customText", value));
     case "edit-command": return text(item.commandPath, "This page runs no commands. Your terminal does.", (value) => withField(item, "commandPath", value));
     case "edit-max-width": return number(item.maxWidth, "Characters. Empty for no limit.", (value) => withField(item, "maxWidth", positive(value)));
-    case "edit-refresh": return number(item.refreshMs, "Milliseconds. Empty to run it for every update.", (value) => withField(item, "refreshMs", positive(value)));
-    case "edit-window": return number(getWidgetSpeedWindowSeconds(item) || "", "The last seconds that count, up to 3600. Empty for the whole session.", (value) => {
+    case "edit-refresh": return number(item.refreshMs, "Milliseconds, at least 1000. Empty: when the session changes, or once a minute.", (value) => withField(item, "refreshMs", positive(value)));
+    case "edit-window": return number(getWidgetSpeedWindowSeconds(item) || "", "The last seconds that count, up to 3600. Empty for the whole session. This page always shows the session.", (value) => {
       const seconds = positive(value);
       return seconds ? withWidgetSpeedWindowSeconds(item, seconds) : removeMetadataKeys(item, ["windowSeconds"]);
     });

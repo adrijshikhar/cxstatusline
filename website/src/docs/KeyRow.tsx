@@ -8,7 +8,7 @@ import { getHideModifierText } from "../../../src/widgets/shared/hideable";
 import { getLabelModifierText } from "../../../src/widgets/shared/raw-or-labeled";
 import { PickFrom } from "./Picker";
 import { playKey } from "./sound";
-import { fieldFor, keysOf, press, type Field, type Key } from "./widget-keys";
+import { fieldsFor, keysOf, press, type Field, type Key } from "./widget-keys";
 
 /** A key that was only clicked still has to be seen going down. */
 const SHORTEST_PRESS_MS = 120;
@@ -43,11 +43,13 @@ function useKeyDown(): { down: string | null; push(key: string): void; release()
   };
 }
 
-function FieldInput({ name, field, onChange, onClose }: { name: string; field: Field; onChange(value: string): void; onClose(): void }): ReactNode {
+/** Escape gives up what was typed since the field was opened. */
+function FieldInput({ name, field, focus, onChange, onClose }: { name: string; field: Field; focus: boolean; onChange(value: string): void; onClose(keep: boolean): void }): ReactNode {
   const hint = useId();
+  const input = useId();
   const close = (event: KeyboardEvent): void => {
     event.stopPropagation();
-    if (event.key === "Enter" || event.key === "Escape") onClose();
+    if (event.key === "Enter" || event.key === "Escape") onClose(event.key === "Enter");
   };
   if (field.kind === "checks") {
     const on = field.value.split(",").filter(Boolean);
@@ -56,7 +58,7 @@ function FieldInput({ name, field, onChange, onClose }: { name: string; field: F
         <legend>{name}</legend>
         {field.options!.map(({ value, label }, i) => (
           <label key={value}>
-            <Checkbox.Root className="kr-check" autoFocus={i === 0} checked={on.includes(value)} onCheckedChange={() => onChange((on.includes(value) ? on.filter((other) => other !== value) : [...on, value]).join(","))}>
+            <Checkbox.Root className="kr-check" autoFocus={focus && i === 0} checked={on.includes(value)} onCheckedChange={() => onChange((on.includes(value) ? on.filter((other) => other !== value) : [...on, value]).join(","))}>
               <Checkbox.Indicator><Check size={13} strokeWidth={3} aria-hidden /></Checkbox.Indicator>
             </Checkbox.Root>
             {label}
@@ -74,11 +76,12 @@ function FieldInput({ name, field, onChange, onClose }: { name: string; field: F
     );
   }
   return (
-    <label className="kr-field" onKeyDown={close}>
-      <span>{name}</span>
-      <input autoFocus type="text" inputMode={field.kind === "number" ? "numeric" : undefined} value={field.value} aria-describedby={hint} onChange={(event) => onChange(field.kind === "number" ? event.target.value.replace(/\D/g, "") : event.target.value)} />
+    <div className="kr-field" onKeyDown={close}>
+      <label htmlFor={input}>{name}</label>
+      <input id={input} autoFocus={focus} type="text" inputMode={field.kind === "number" ? "numeric" : undefined} value={field.value} aria-describedby={hint} onChange={(event) => onChange(field.kind === "number" ? event.target.value.replace(/\D/g, "") : event.target.value)} />
+      {field.usual && field.value !== field.usual && <button type="button" className="ex-link" onClick={() => onChange(field.usual!)}>Usual</button>}
       {field.hint && <small id={hint}>{field.hint}</small>}
-    </label>
+    </div>
   );
 }
 
@@ -86,17 +89,21 @@ function FieldInput({ name, field, onChange, onClose }: { name: string; field: F
 export function KeyRow({ item, onChange, children }: { item: WidgetItem; onChange(item: WidgetItem): void; children?: ReactNode }): ReactNode {
   const root = useRef<HTMLDivElement>(null);
   const [asking, setAsking] = useState<string | null>(null);
+  const before = useRef(item);
   const { down, push, release } = useKeyDown();
   const widget = getWidget(item.type)!;
   const { displayText, modifierText } = widget.getEditorDisplay(item);
   const modifiers = [modifierText, getNumberFormatModifierText(item), getLabelModifierText(item), getHideModifierText(item, widget.getHideableStates?.() ?? [])].filter(Boolean).join(" ");
   const keys = keysOf(item);
   const asked = keys.find(({ action }) => action === asking);
-  const field = asked && fieldFor(item, asked.action);
+  const fields = asked ? fieldsFor(item, asked.action) : [];
 
   function use({ key, action }: Key): void {
     push(key);
-    if (fieldFor(item, action)) setAsking(asking === action ? null : action);
+    if (fieldsFor(item, action).length > 0) {
+      before.current = item;
+      setAsking(asking === action ? null : action);
+    }
     else {
       setAsking(null);
       onChange(press(item, action));
@@ -121,13 +128,20 @@ export function KeyRow({ item, onChange, children }: { item: WidgetItem; onChang
       {keys.length > 0 && (
         <div className="kr-keys">
           {keys.map((key) => (
-            <button key={key.key} type="button" className={down === key.key ? "kr-key down" : "kr-key"} aria-pressed={fieldFor(item, key.action) ? undefined : key.on} aria-expanded={fieldFor(item, key.action) ? asking === key.action : undefined} data-on={key.on || undefined} onClick={() => { use(key); release(); }}>
+            <button key={key.key} type="button" className={down === key.key ? "kr-key down" : "kr-key"} aria-pressed={fieldsFor(item, key.action).length > 0 ? undefined : key.on} aria-expanded={fieldsFor(item, key.action).length > 0 ? asking === key.action : undefined} data-on={key.on || undefined} onClick={() => { use(key); release(); }}>
               <kbd>{key.key}</kbd>{key.name}
             </button>
           ))}
         </div>
       )}
-      {asked && field && <FieldInput key={asked.action} name={asked.name} field={field} onChange={(value) => onChange(field.set(value))} onClose={() => { setAsking(null); root.current?.focus(); }} />}
+      {asked && fields.map((field, i) => (
+        <FieldInput key={`${asked.action}${i}`} name={field.name ?? asked.name} field={field} focus={i === 0} onChange={(value) => onChange(field.set(value))}
+          onClose={(keep) => {
+            if (!keep) onChange(before.current);
+            setAsking(null);
+            root.current?.focus();
+          }} />
+      ))}
       {children}
     </div>
   );

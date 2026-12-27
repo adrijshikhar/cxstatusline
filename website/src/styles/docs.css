@@ -88,7 +88,7 @@
 @media (prefers-reduced-motion: reduce) { .kr-key kbd { transition: none; } }
 .kr-field { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.7rem; margin: 0.85rem 0 0; padding: 0; border: 0; font-size: 0.875rem; }
 .kr-field legend { padding: 0; margin-bottom: 0.35rem; }
-.kr-field > label { display: inline-flex; align-items: center; gap: 0.45rem; }
+.kr-field label { display: inline-flex; align-items: center; gap: 0.45rem; }
 .kr-field input[type="text"] { max-width: 100%; padding: 0.3rem 0.55rem; border: 1px solid #33425a; border-radius: 0.35rem; background: var(--sl-color-bg); color: var(--sl-color-white); font: inherit; }
 .kr-field small { color: var(--sl-color-gray-3); font-size: inherit; }
 
@@ -101,6 +101,8 @@
 @media (min-width: 72rem) { .right-sidebar { padding-bottom: var(--bar-height, 0px); } }
 /* The header has it on wide screens. */
 .yf-actions .sound-toggle { display: none; }
+/* The landing page has its editor from this width on. */
+@media (max-width: 768px) { .yf-full { display: none; } }
 @media (max-width: 50rem) {
   .yf-actions .sound-toggle { display: inline-grid; margin-inline-start: auto; }
   .yf-bar { display: block; }

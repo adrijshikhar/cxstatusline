@@ -151,7 +151,7 @@ article + article .widget-sample { border-left: 1px solid var(--line); }
   .lede { margin: 10px 0 18px; font-size: 13px; line-height: 1.6; }
   #mobile-statusline-example { display: block; min-width: 0; padding: 12px 0; border-block: 1px solid var(--line-soft); color: var(--text); font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
   .mobile-editor-note { margin: 10px 0 16px; color: var(--muted); font: 12px/1.5 var(--font-mono); }
-  .intro-actions { width: 100%; gap: 12px; flex-wrap: nowrap; }
+  .intro-actions { width: 100%; gap: 12px; flex-wrap: wrap; }
   .intro-actions .hero-action { font-size: 12px; }
   .intro-actions a { min-height: 44px; }
   .content-section { padding-block: 64px; }

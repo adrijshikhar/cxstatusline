@@ -3,6 +3,8 @@ import { useSyncExternalStore } from "react";
 import { DEFAULT_SETTINGS, type Settings } from "../../../src/types/Settings";
 import { loadSavedSettings, persistSettings, STORAGE_KEY } from "../settings-store";
 
+const UNDO_STEPS = 100;
+
 let current: Settings | undefined;
 let past: readonly Settings[] = [];
 const listeners = new Set<() => void>();
@@ -42,7 +44,7 @@ export function changeFooter(change: (settings: Settings) => Settings): void {
   const before = (current ??= read());
   const next = change(before);
   if (next === before) return;
-  past = [...past, before];
+  past = [...past.slice(1 - UNDO_STEPS), before];
   write(next);
 }
 

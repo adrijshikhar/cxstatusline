@@ -18,8 +18,10 @@ export function find({ lines }: Settings, id: string): { row: number; index: num
 }
 
 function newId({ lines }: Settings, ...more: WidgetItem[]): string {
-  const taken = [...lines.flat(), ...more].map(({ id }) => Number(id)).filter(Number.isFinite);
-  return String(Math.max(0, ...taken) + 1);
+  const taken = new Set([...lines.flat(), ...more].map(({ id }) => id));
+  let id = 1;
+  while (taken.has(String(id))) id++;
+  return String(id);
 }
 
 function without(row: Row, id: string): WidgetItem[] {
@@ -27,7 +29,8 @@ function without(row: Row, id: string): WidgetItem[] {
   if (at < 0) return [...row];
   // The plain separator before it goes too, or the one after it when it was the first.
   const separator = row[at - 1]?.type === "separator" ? at - 1 : at === 0 && row[1]?.type === "separator" ? 1 : -1;
-  return row.filter((_, index) => index !== at && index !== separator);
+  const rest = row.filter((_, index) => index !== at && index !== separator);
+  return widgetsOf(rest).length > 0 ? rest : [];
 }
 
 function insert(row: Row, item: WidgetItem, index: number, separatorId: string): WidgetItem[] {
@@ -75,7 +78,8 @@ export function withTheme(settings: Settings, theme: string): Settings {
     // The space around each widget came with the theme.
     return { ...(defaultPadding === " " ? rest : settings), powerline: { ...settings.powerline, enabled: false } };
   }
-  const enabled = buildEnabledPowerlineSettings(settings);
+  // Going from one theme to another keeps the padding the reader may have set.
+  const enabled = settings.powerline.enabled ? settings : buildEnabledPowerlineSettings(settings);
   return { ...enabled, powerline: { ...enabled.powerline, theme } };
 }
 

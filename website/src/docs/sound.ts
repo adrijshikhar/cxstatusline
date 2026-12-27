@@ -41,7 +41,12 @@ export async function playKey(kind: "press" | "release", key: string): Promise<v
   if (!soundIsOn()) return;
   audio ??= new AudioContext({ latencyHint: "interactive" });
   if (audio.state === "suspended") void audio.resume();
-  const sounds = await (takes ??= load(audio));
+  const sounds = await (takes ??= load(audio)).catch(() => {
+    takes = undefined;
+    return undefined;
+  });
+  // It may have been muted while the sounds were on their way.
+  if (!sounds || !soundIsOn()) return;
   const take = sounds[kind][sounds.near[key] ?? "Space"]!;
   const source = new AudioBufferSourceNode(audio, { buffer: take.buffer, playbackRate: 0.985 + Math.random() * 0.03 });
   source.connect(new GainNode(audio, { gain: sounds.gain })).connect(audio.destination);

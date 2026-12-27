@@ -44,7 +44,7 @@ describe("the documentation is complete", () => {
   });
 
   test("every entry of the main menu, every theme and every width is explained", () => {
-    const menu = textOf(page("/docs/editor/"));
+    const menu = textOf(/<div class="sl-markdown-content">.*<\/main>/s.exec(page("/docs/editor/"))![0]);
     for (const item of buildMainMenuItems()) if (typeof item !== "string" && item.label) expect(menu).toContain(item.label);
     for (const theme of getPowerlineThemes()) if (theme !== "custom") expect(textOf(page("/docs/editor/powerline/"))).toContain(themeName(theme));
     expect(codes("/docs/editor/terminal-width/")).toEqual(expect.arrayContaining([...TERMINAL_WIDTH_OPTIONS]));

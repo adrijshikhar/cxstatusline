@@ -43,6 +43,21 @@ describe("the one footer of the docs", () => {
     expect(types(place(start, { id: "n", type: "session-name" }, 0))[0]).toEqual(["model", "flex-separator", "git-branch", "separator", "version", "separator", "session-name"]);
   });
 
+  test("a row without widgets is empty, whatever stood between them", () => {
+    expect(types(remove(settings(["flex-separator", "model"]), "01model"))).toEqual([[]]);
+  });
+
+  test("an imported id beyond every number does not take over a new widget", () => {
+    const start = settings(["model"]);
+    start.lines[0]![0]!.id = "99999999999999999999";
+    expect(types(place(start, fresh(start, "version"), 0))).toEqual([["model", "separator", "version"]]);
+  });
+
+  test("the next theme keeps the padding", () => {
+    const own = { ...withTheme(settings(["model"]), "nord"), defaultPadding: "  " };
+    expect(withTheme(own, "dracula")).toMatchObject({ defaultPadding: "  ", powerline: { theme: "dracula" } });
+  });
+
   test("nothing changes the settings it was given, and every result is valid", () => {
     const before = structuredClone(DEFAULT_SETTINGS);
     const id = widgetsOf(DEFAULT_SETTINGS.lines[0]!)[0]!.id;

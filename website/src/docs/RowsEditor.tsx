@@ -11,7 +11,7 @@ const DRAG_STARTS_AFTER_PX = 5;
 const ARROWS: Record<string, readonly [row: number, column: number]> = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] };
 
 interface Place { row: number; index: number }
-interface Drag { id: string; from: { x: number; y: number }; by: { x: number; y: number }; box: DOMRect; to: Place | null }
+interface Drag { id: string; pointer: number; from: { x: number; y: number }; by: { x: number; y: number }; box: DOMRect; to: Place | null }
 
 export const nameOf = (item: WidgetItem): string => getWidget(item.type)?.getDisplayName() ?? item.type;
 
@@ -56,7 +56,9 @@ export function RowsEditor({ settings, selected, onSelect }: { settings: Setting
   function moveTo(id: string, { row, index }: Place): void {
     changeFooter((now) => {
       const next = move(now, id, row, index);
-      const at = find(next, id)!;
+      // Another tab may have removed it while it was dragged.
+      const at = find(next, id);
+      if (!at) return now;
       setSaid(`${nameOf(at.item)}: row ${at.row + 1}, place ${at.index + 1} of ${widgetsOf(next.lines[at.row]!).length}`);
       return next;
     });
@@ -64,18 +66,20 @@ export function RowsEditor({ settings, selected, onSelect }: { settings: Setting
   }
 
   function onPointerDown(event: PointerEvent<HTMLButtonElement>, id: string): void {
-    if (event.button !== 0) return;
+    // One finger at a time.
+    if (event.button !== 0 || drag) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    setDrag({ id, from: { x: event.clientX, y: event.clientY }, by: { x: 0, y: 0 }, box: event.currentTarget.getBoundingClientRect(), to: null });
+    setDrag({ id, pointer: event.pointerId, from: { x: event.clientX, y: event.clientY }, by: { x: 0, y: 0 }, box: event.currentTarget.getBoundingClientRect(), to: null });
   }
-  function onPointerMove({ clientX, clientY }: PointerEvent): void {
-    if (!drag) return;
+  function onPointerMove({ clientX, clientY, pointerId }: PointerEvent): void {
+    if (drag?.pointer !== pointerId) return;
     const by = { x: clientX - drag.from.x, y: clientY - drag.from.y };
     if (!drag.to && Math.hypot(by.x, by.y) < DRAG_STARTS_AFTER_PX) return;
     setDrag({ ...drag, by, to: placeAt(board.current!, clientX, clientY) });
   }
-  function onPointerUp(): void {
-    if (drag?.to) {
+  function onPointerUp({ pointerId }: PointerEvent): void {
+    if (drag?.pointer !== pointerId) return;
+    if (drag.to) {
       moveTo(drag.id, drag.to);
       void playKey("press", " ");
     }
@@ -92,6 +96,7 @@ export function RowsEditor({ settings, selected, onSelect }: { settings: Setting
       const next = all[all.findIndex((item) => item.id === id) + 1] ?? all.at(-2);
       changeFooter((now) => remove(now, id));
       setSaid(`${nameOf(at.item)} removed`);
+      setMoving(false);
       select(next?.id);
     } else if (arrow && moving) {
       const row = Math.min(ROWS - 1, Math.max(0, at.row + arrow[0]));
