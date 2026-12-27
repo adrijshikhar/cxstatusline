@@ -1,17 +1,53 @@
 import { defineConfig } from "astro/config";
 import react from "@astrojs/react";
 import sitemap from "@astrojs/sitemap";
+import starlight from "@astrojs/starlight";
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
+import { sidebar } from "./src/docs/sidebar.mjs";
 
 const local = (path) => fileURLToPath(new URL(path, import.meta.url));
+
+/** The aliases below are for the editor in the browser. Starlight runs while the site is built and needs the real modules. */
+const REAL_MODULES = new Map([
+  [local("./src/fs-promises.ts"), "node:fs/promises"],
+  [local("./src/fs.ts"), "node:fs"],
+  [local("./src/path-shim.ts"), "node:path"],
+]);
+const realModulesForPackages = {
+  name: "real-modules-for-packages",
+  enforce: "pre",
+  applyToEnvironment: (environment) => environment.name !== "client",
+  resolveId(id, importer) {
+    const real = REAL_MODULES.get(id);
+    return real && importer?.includes("/node_modules/") ? `\0real:${real}` : undefined;
+  },
+  load(id) {
+    if (!id.startsWith("\0real:")) return undefined;
+    const name = id.slice("\0real:".length);
+    const names = Object.keys(process.getBuiltinModule(name)).filter((key) => key !== "default");
+    return `const real = process.getBuiltinModule(${JSON.stringify(name)});\nexport default real;\nexport const { ${names.join(", ")} } = real;`;
+  },
+};
 export default defineConfig({
   site: process.env.SITE_URL || "https://cxstatusline.adrijshikhar.dev",
   output: "static",
-  integrations: [react(), sitemap()],
+  integrations: [react(), sitemap(), starlight({
+    title: "cxstatusline docs",
+    favicon: "/favicon.svg",
+    disable404Route: true,
+    sidebar,
+    customCss: ["./src/styles/docs.css"],
+    social: [{ icon: "github", label: "GitHub", href: "https://github.com/adrijshikhar/cxstatusline" }],
+    components: {
+      SiteTitle: "./src/docs/SiteTitle.astro",
+      ThemeProvider: "./src/docs/DarkTheme.astro",
+      ThemeSelect: "./src/docs/SoundSwitch.astro",
+    },
+  })],
   devToolbar: { enabled: false },
   vite: {
-    plugins: [tailwindcss()],
+    plugins: [realModulesForPackages, tailwindcss()],
     resolve: {
       dedupe: ["react", "react-dom", "react-reconciler", "scheduler"],
       alias: [

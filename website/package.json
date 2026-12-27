@@ -12,7 +12,9 @@
     "test:e2e": "bun run test:e2e:dev && bun run test:e2e:prod"
   },
   "dependencies": {
+    "@astrojs/markdown-remark": "^7.3.0",
     "@astrojs/react": "^7.1.1",
+    "@astrojs/starlight": "^0.43.4",
     "@base-ui/react": "^1.9.0",
     "@tailwindcss/vite": "^4.3.3",
     "@types/react": "19.3.0",

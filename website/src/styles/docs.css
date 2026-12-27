@@ -1,0 +1,37 @@
+@font-face {
+  font-family: Inter;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/InterVariable.woff2") format("woff2");
+}
+
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --sl-font: Inter, ui-sans-serif, system-ui, sans-serif;
+  --sl-font-mono: "SFMono-Regular", Menlo, Consolas, monospace;
+  --sl-content-width: 57rem;
+  --sl-line-height: 1.65;
+  --sl-color-bg: #0b0f14;
+  --sl-color-bg-nav: #0b0f14;
+  --sl-color-bg-sidebar: #0b0f14;
+  --sl-color-bg-inline-code: #141b25;
+  --sl-color-hairline-light: #212c3d;
+  --sl-color-hairline: #212c3d;
+  --sl-color-hairline-shade: #212c3d;
+  --sl-color-white: #f0f6fc;
+  --sl-color-text: #c3ccd8;
+  --sl-color-gray-1: #e2e9f1;
+  --sl-color-gray-2: #c3ccd8;
+  --sl-color-gray-3: #8b949e;
+  --sl-color-gray-4: #55606e;
+  --sl-color-gray-5: #212c3d;
+  --sl-color-gray-6: #10151d;
+  --sl-color-black: #0b0f14;
+  --sl-color-accent-low: #12304a;
+  --sl-color-accent: #38bdf8;
+  --sl-color-accent-high: #7dd3fc;
+  --sl-color-text-accent: #7dd3fc;
+}
+
+.docs-title { margin-inline-start: 0.4rem; color: var(--sl-color-gray-3) !important; font-weight: 400 !important; }
