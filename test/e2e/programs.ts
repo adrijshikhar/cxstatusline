@@ -223,7 +223,7 @@ export async function readFooter(home: Home, change: ChangeSnapshot, done: (tree
       if (!line) throw new Error("the provider does not answer");
       if (line.done) throw new Error(`the provider ended: ${await new Response(child.stderr as ReadableStream).text()}`);
       tree = JSON.parse(JSON.parse(line.value).result.contents[0].text) as UiNode;
-      if (done(tree)) return tree;
+      if (done(tree) || Date.now() >= end) return tree;
       await Bun.sleep(50);
     }
   } finally {

@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { useState } from "react";
 import { List } from "../src/tui/components/List";
+import { PowerlineThemeSelector } from "../src/tui/components/PowerlineThemeSelector";
+import { DEFAULT_SETTINGS, type Settings } from "../src/types/Settings";
 import { createTui } from "./tui-harness";
 
 const ITEMS = ["one", "two", "three", "four"].map((label) => ({ label, value: label }));
@@ -50,6 +52,26 @@ test("a shorter list keeps a row selected", async () => {
     await app.shows("▶  four");
     await app.write("\r");
     await app.shows("▶  two");
+  } finally {
+    app.cleanup();
+  }
+});
+
+test("Enter right after an arrow applies the theme the arrow chose", async () => {
+  let saved: Settings = { ...DEFAULT_SETTINGS, powerline: { ...DEFAULT_SETTINGS.powerline, enabled: true, theme: "nord" } };
+  let left = false;
+  function Themes() {
+    const [settings, setSettings] = useState(saved);
+    const [open, setOpen] = useState(true);
+    if (!open) return null;
+    return <PowerlineThemeSelector settings={settings} onUpdate={(next) => { saved = next; setSettings(next); }} onBack={() => { left = true; setOpen(false); }} />;
+  }
+  const app = createTui(<Themes />);
+  try {
+    await app.shows("▶  Nord");
+    await Promise.all([app.write(DOWN), app.write("\r")]);
+    expect(left).toBe(true);
+    expect(saved.powerline.theme).toBe("nord-aurora");
   } finally {
     app.cleanup();
   }
