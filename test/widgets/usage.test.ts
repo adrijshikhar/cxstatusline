@@ -34,9 +34,10 @@ describe.each([
 
   test("preview", () => {
     const context = { ...base, isPreview: true };
+    const percent = preview.replace(".", "\\.");
     expect(show({}, context)).toBe(`${label}: ${preview}`);
-    expect(show({ display: "progress" }, context)).toMatch(new RegExp(`^${label}: \\[.{32}\\] ${preview}$`));
-    expect(show({ display: "slider" }, context)).toMatch(new RegExp(`^${label}: .{10} ${preview}$`));
+    expect(show({ display: "progress" }, context)).toMatch(new RegExp(`^${label}: \\[.{32}\\] ${percent}$`));
+    expect(show({ display: "slider" }, context)).toMatch(new RegExp(`^${label}: .{10} ${percent}$`));
   });
 
   test("shows what is used, or what is left", () => {

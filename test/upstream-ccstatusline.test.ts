@@ -8,6 +8,7 @@ import {
   type UpstreamConfig,
 } from "../scripts/upstream-ccstatusline";
 import type { GhRunner } from "../scripts/gh";
+import config from "../scripts/upstream-ccstatusline.json";
 
 describe("upstream-ccstatusline", () => {
   const sampleConfig: UpstreamConfig = {
@@ -65,20 +66,28 @@ describe("upstream-ccstatusline", () => {
     expect(found.url).toBe("https://github.com/owner/repo/issues/42");
   });
 
-  /** `gh` with one release, `compare` and no open issue; `created` counts the issues made. */
+  /** `gh` with one release, `compare` since the baseline and no open issue; `created` counts the issues made. */
   function watch(compare: Partial<CcCompare>, dryRun = false) {
     const made = { created: 0 };
-    const answers: readonly [string, unknown][] = [["/releases/latest", sampleRelease], ["/compare/", compare], ["list", []]];
+    const answers: readonly [string, unknown][] = [
+      ["repos/sirmalloc/ccstatusline/releases/latest", sampleRelease],
+      [`repos/sirmalloc/ccstatusline/compare/${config.baseCommit}...v2.2.29`, compare],
+      ["list", []],
+    ];
     const ghRunner: GhRunner = (args) => {
       if (args[0] === "issue" && args[1] === "create") {
         made.created += 1;
         return { status: 0, stdout: "https://github.com/owner/repo/issues/43", stderr: "" };
       }
-      const answer = answers.find(([part]) => args[1]?.includes(part))?.[1];
+      const answer = answers.find(([asked]) => args[1] === asked)?.[1];
       return { status: 0, stdout: answer === undefined ? "" : JSON.stringify(answer), stderr: "" };
     };
     return { made, result: runCcstatuslineWatch({ ghRunner, dryRun }) };
   }
+
+  it("has a whole commit as its baseline", () => {
+    expect(config.baseCommit).toMatch(/^[0-9a-f]{40}$/);
+  });
 
   it("does nothing when there are no new commits, or in a dry run", async () => {
     const upToDate = watch({ total_commits: 0, commits: [], html_url: "" });

@@ -93,7 +93,7 @@ describe("cycleNumberStyle", () => {
 
     expect(compact.numberFormat).toEqual({ style: "compact" });
     expect(whole.numberFormat).toEqual({ style: "whole" });
-    expect(off).toEqual(item);
+    expect(off).toEqual({ id: "1", type: "tokens-input", color: "blue" });
   });
 
   test("preserves an explicit decimals across the cycle", () => {

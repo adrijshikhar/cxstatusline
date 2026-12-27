@@ -54,11 +54,11 @@ describe("runRefreshCommand", () => {
   });
 
   test("absent, unparseable, or wrong-version document -> exit 0, nothing run", () => {
-    const { env, key, file } = cached();
+    const { env, key, file, initial } = cached();
     const { runner, getCalls } = fakeRunner();
     rmSync(file);
     expect(runRefreshCommand(key, { env, runner })).toBe(0);
-    for (const content of ["{ invalid json", JSON.stringify({ version: 99, command: "date", cwd: "/repo", input: "{}", requestedAt: 100 })]) {
+    for (const content of ["{ invalid json", JSON.stringify({ ...initial, version: 99 })]) {
       writeFileSync(file, content);
       expect(runRefreshCommand(key, { env, runner })).toBe(0);
     }
@@ -93,7 +93,8 @@ describe("runRefreshCommand", () => {
     const { env, key } = cached({ cwd: "" });
     const { runner, getCalls } = fakeRunner();
     expect(runRefreshCommand(key, { env, runner })).toBe(0);
-    expect(getCalls()[0]?.cwd).toBeUndefined();
+    expect(getCalls()).toHaveLength(1);
+    expect(getCalls()[0].cwd).toBeUndefined();
   });
 
   test("exits non-zero when the result cannot be written", () => {

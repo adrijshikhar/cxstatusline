@@ -104,9 +104,14 @@ describe('CurrentWorkingDirWidget', () => {
         it.each([
             ['file', 'file:///'], ['vscode', 'vscode://file/'], ['cursor', 'cursor://file/'], ['zed', 'zed://file/']
         ])('%s mode links the shortened label to the full path', (linkTo, start) => {
-            const item = createItem({ abbreviateHome: 'true', segments: '1', linkTo }, true);
-            const encoded = `${home.slice(1)}/a/b%23`;
-            expect(widget.render(item, createContext(`${home}/a/b#`), DEFAULT_SETTINGS)).toBe(link(start + encoded, '~/.../b#'));
+            const spy = spyOn(os, 'homedir').mockReturnValue('/Users/ex ample');
+            try {
+                const item = createItem({ abbreviateHome: 'true', segments: '1', linkTo }, true);
+                expect(widget.render(item, createContext('/Users/ex ample/a/b#'), DEFAULT_SETTINGS))
+                    .toBe(link(`${start}Users/ex%20ample/a/b%23`, '~/.../b#'));
+            } finally {
+                spy.mockRestore();
+            }
         });
 
         it('keeps the text without a link when the path has none, and shows nothing without a path', () => {

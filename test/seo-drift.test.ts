@@ -28,7 +28,7 @@ describe("seo-drift CLI helper", () => {
   ])("%j exits with %d", (args, status, said) => {
     const result = spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
     expect(result.status).toBe(status);
-    expect(result.stdout + result.stderr).toContain(said);
+    expect(status === 0 ? result.stdout : result.stderr).toContain(said);
   });
 
   test("finds the tool by CLAUDE_SEO_PATH, else in the .claude skills folder", () => {

@@ -10,6 +10,26 @@ import { getWidget } from "../../src/utils/widgets";
 const show = (type: WidgetType, data: object, metadata?: WidgetItem["metadata"]) =>
   getWidget(type).render({ id: type, type, metadata }, { data, now: new Date(), terminalWidth: 80, isPreview: false } as RenderContext, DEFAULT_SETTINGS);
 
+// Every variable that src/utils/model-context.ts reads, so that no test depends on the shell it runs in
+const NAMES = [
+  "CXSTATUSLINE_CONTEXT_WINDOW_SIZE", "CCSTATUSLINE_CONTEXT_WINDOW_SIZE", "CXSTATUSLINE_CONTEXT_SIZE_FALLBACK", "CCSTATUSLINE_CONTEXT_SIZE_FALLBACK",
+  "DISABLE_AUTO_COMPACT", "DISABLE_COMPACT", "CODEX_AUTO_COMPACT_WINDOW", "CLAUDE_CODE_AUTO_COMPACT_WINDOW",
+  "CODEX_AUTOCOMPACT_PCT_OVERRIDE", "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE",
+];
+let saved: (string | undefined)[] = [];
+beforeEach(() => {
+  saved = NAMES.map((name) => process.env[name]);
+  for (const name of NAMES) delete process.env[name];
+  resetContextWindowEnvCache();
+});
+afterEach(() => {
+  NAMES.forEach((name, i) => {
+    if (saved[i] === undefined) delete process.env[name];
+    else process.env[name] = saved[i];
+  });
+  resetContextWindowEnvCache();
+});
+
 // Output tokens aren't in the context until the next turn reads them back as input
 describe("output tokens are left out of the context percentage", () => {
   it("worked out from Codex's usage payload", () => {
@@ -36,21 +56,6 @@ describe("output tokens are left out of the context percentage", () => {
 });
 
 describe("context window environment overrides", () => {
-  const NAMES = ["CXSTATUSLINE_CONTEXT_WINDOW_SIZE", "CCSTATUSLINE_CONTEXT_WINDOW_SIZE", "CXSTATUSLINE_CONTEXT_SIZE_FALLBACK", "CCSTATUSLINE_CONTEXT_SIZE_FALLBACK"];
-  let saved: (string | undefined)[] = [];
-  beforeEach(() => {
-    saved = NAMES.map((name) => process.env[name]);
-    for (const name of NAMES) delete process.env[name];
-    resetContextWindowEnvCache();
-  });
-  afterEach(() => {
-    NAMES.forEach((name, i) => {
-      if (saved[i] === undefined) delete process.env[name];
-      else process.env[name] = saved[i];
-    });
-    resetContextWindowEnvCache();
-  });
-
   it.each([
     ["1000000", 1_000_000], ["1M", 1_000_000], ["500k", 500_000], ["  1_500,000  ", 1_500_000], ["1.5M", 1_500_000],
     ["invalid", 200_000], ["0", 200_000], ["   ", 200_000], ["1.5", 200_000],

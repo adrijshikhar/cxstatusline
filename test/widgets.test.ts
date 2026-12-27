@@ -165,7 +165,7 @@ test("every widget has a name of its own, a description, a category and a color 
     expect([widget.getDescription(), widget.getCategory()].every(Boolean), type).toBe(true);
     expect(widget.supportsColors(item(type)), type).toBe(type !== "separator");
     const color = widget.getDefaultColor();
-    expect(color.startsWith("hex:") || COLOR_MAP.some(({ name }) => name === color), `${type} is ${color}`).toBe(true);
+    expect(/^hex:[0-9A-Fa-f]{6}$/.test(color) || COLOR_MAP.some(({ name }) => name === color), `${type} is ${color}`).toBe(true);
   }
   expect(new Set(types.map((type) => getWidget(type).getDisplayName())).size).toBe(types.length);
 });

@@ -16,7 +16,7 @@ it.each([
 
 it("takes the memory from where it is known", () => {
   expect(show({ memoryUsage: { total: 2 * G, used: G } }, false)).toBe("Mem: 1.0G/2.0G");
-  expect(show({ data: { memory: { totalBytes: 2 * G, freeBytes: G } } })).toBe("1.0G/2.0G");
+  expect(show({ data: { memory: { totalBytes: 3 * G, freeBytes: G } } })).toBe("2.0G/3.0G");
   expect(show({ freeMemoryBytes: G })).toBe("1.0G");
   expect(show({ data: { memory: { totalBytes: Number.NaN, freeBytes: Number.NaN } } })).toBeNull();
 });
