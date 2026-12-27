@@ -14,7 +14,8 @@ const FAKE_CODEX = resolve(import.meta.dir, "../fixtures/fake-codex.mjs");
 const FAKE_PROVIDER = resolve(import.meta.dir, "../fixtures/fake-provider.ts");
 export const OURS = { server: "cxstatusline", tool: "statusline" };
 export const THEIRS = { server: "other", tool: "footer" };
-export const DONE = "Start a new Codex conversation to see your footer.";
+export const done = (m: { readonly configFile: string }): string =>
+  `The footer is on in ${m.configFile}. Start a new Codex conversation to see it.`;
 
 /** What was said, without where the backup went: the tests for that are their own. */
 export const plain = (said: readonly string[]): string[] => said

@@ -37,7 +37,7 @@ an OpenAI service.
 | Purpose | Default path |
 | --- | --- |
 | Settings, shared with the editor | `~/.config/cxstatusline/settings.json` |
-| What was selected before `cxstatusline install` | `~/.local/state/cxstatusline/native.json` |
+| What was selected before `cxstatusline install`, one file for each Codex home | `~/.local/state/cxstatusline/native-<id>.json` |
 | Cache, written only by `cxstatusline render` (token speed history, Git answers, command output) | `~/.cache/cxstatusline/` |
 | Copies of Codex's `config.toml` and `hooks.json` and of `settings.json`, made before `install` or `revert` changes anything (folder 0700, files 0600, never deleted) | `~/.local/state/cxstatusline/backup/` |
 

@@ -1,6 +1,6 @@
 import { daemonCopy } from "./legacy/daemon-copy-fixture";
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { revert } from "../src/commands/revert";
 import type { Context } from "../src/context";
@@ -43,6 +43,52 @@ describe("revert: the registration", () => {
     expect(m.config()).toEqual({ model: "kept", mcp_servers: {}, tui: { status_line_provider: THEIRS } });
     expect(existsSync(m.paths.nativeStateFile)).toBe(false);
     expect(readFileSync(m.paths.settingsFile, "utf8")).toBe("{}");
+  });
+
+  test("gives each Codex home its own selection back, though they share the state folder", async () => {
+    const second = { server: "second", tool: "footer" };
+    const a = await installed();
+    const b = machine({ env: { XDG_STATE_HOME: a.env.XDG_STATE_HOME } });
+    b.userWrites({ tui: { status_line_provider: second } });
+    expect(await install(b, {}, true)).toBe(0);
+    expect((await run(a)).code).toBe(0);
+    expect(a.config().tui.status_line_provider).toEqual(THEIRS);
+    expect((await run(b)).code).toBe(0);
+    expect(b.config().tui.status_line_provider).toEqual(second);
+  });
+
+  /** As 0.27.0 left it: what was selected before is in the one native.json of the state folder. */
+  async function installedBy0270(): Promise<{ m: Machine; old: string }> {
+    const m = await installed();
+    const old = join(m.paths.stateDir, "native.json");
+    renameSync(m.paths.nativeStateFile, old);
+    return { m, old };
+  }
+
+  test("reads and removes the native.json of an install by 0.27.0", async () => {
+    const { m, old } = await installedBy0270();
+    expect((await run(m)).actions).toContain(`removed ${old}`);
+    expect(m.config().tui.status_line_provider).toEqual(THEIRS);
+    expect(existsSync(old)).toBe(false);
+  });
+
+  test("keeps what 0.27.0 recorded when installed again, in the home's own file", async () => {
+    const { m, old } = await installedBy0270();
+    const before = readFileSync(old, "utf8");
+    expect(await install(m)).toBe(0);
+    expect(readFileSync(old, "utf8")).toBe(before);
+    expect((await run(m)).code).toBe(0);
+    expect(m.config().tui.status_line_provider).toEqual(THEIRS);
+    expect(readFileSync(old, "utf8")).toBe(before);
+  });
+
+  test("leaves the native.json of another home where nothing of ours is set", async () => {
+    const m = machine();
+    mkdirSync(m.paths.stateDir, { recursive: true });
+    const old = join(m.paths.stateDir, "native.json");
+    writeFileSync(old, '{"version":1,"previous":"default"}');
+    expect(await run(m)).toEqual({ code: 0, actions: [NOTHING] });
+    expect(existsSync(old)).toBe(true);
   });
 
   test("copies the user's files first, and nothing when there is nothing to undo", async () => {

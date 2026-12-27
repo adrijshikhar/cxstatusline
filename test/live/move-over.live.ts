@@ -45,7 +45,8 @@ const MESSAGE: readonly Step[] = [
 
 /** A second footer would be drawn by now. */
 const SETTLE: Step = { pause: 1500 };
-const DONE = "Start a new Codex conversation to see your footer.";
+const done = (home: Home): string =>
+  `The footer is on in ${join(home.codexHome, "config.toml")}. Start a new Codex conversation to see it.`;
 const footers = (screen: string): number => screen.split(MARK).length - 1;
 const patched = (result: RunResult): boolean => result.processes.some((p) => p.includes("/generations/"));
 
@@ -161,7 +162,7 @@ describe.skipIf(process.platform !== "darwin" || process.arch !== "arm64")("movi
     expect(result.failed && `${result.failed}\n${result.screen}`).toBeUndefined();
     expect(patched(result)).toBe(true);
     expect(footers(result.screen)).toBe(1);
-    expect(out).toContain(DONE);
+    expect(out).toContain(done(home));
     expect(movedOver(home)).toBe(true);
   }), TIMEOUT);
 

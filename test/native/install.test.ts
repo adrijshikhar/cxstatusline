@@ -6,7 +6,7 @@ import type { Env } from "../../src/env";
 import { openCodex } from "../../src/native/codex-client";
 import { isOurLauncher, hasPatchedSetup } from "../../src/legacy/patched-setup";
 import type { InstallDeps } from "../../src/commands/install";
-import { backup, DONE, executable, expectStops, expectUntouched, install, machine, OURS, THEIRS, type Machine, type Options } from "./install-helpers";
+import { backup, done, executable, expectStops, expectUntouched, install, machine, OURS, THEIRS, type Machine, type Options } from "./install-helpers";
 
 describe("install: Codex", () => {
   test("stops when there is none", async () => {
@@ -34,7 +34,7 @@ describe("install: Codex", () => {
   test("accepts stock Codex as a real file at ~/.local/bin/codex", async () => {
     const m = machine({ codex: ".local/bin/codex" });
     expect(await install(m)).toBe(0);
-    expect(m.said.at(-1)).toBe(DONE);
+    expect(m.said.at(-1)).toBe(done(m));
   });
 
   test("uses the Codex on PATH when ~/.local/bin/codex links to nothing", async () => {
@@ -42,7 +42,7 @@ describe("install: Codex", () => {
     mkdirSync(m.paths.binDir, { recursive: true });
     symlinkSync(join(m.root, "gone"), m.paths.wrapperPath);
     expect(await install(m)).toBe(0);
-    expect(m.said).toEqual([DONE]);
+    expect(m.said).toEqual([done(m)]);
   });
 
   test("copies the user's files, privately, before the first change and only then", async () => {
@@ -57,7 +57,7 @@ describe("install: Codex", () => {
     const dir = join(m.paths.stateDir, "backup", name!);
     expect(statSync(dir).mode & 0o777).toBe(0o700);
     expect(statSync(join(dir, "config.toml")).mode & 0o777).toBe(0o600);
-    expect(m.said).toEqual([`Your files from before are copied to ${dir}.`, DONE]);
+    expect(m.said).toEqual([`Your files from before are copied to ${dir}.`, done(m)]);
     expect(await install(m)).toBe(0);
     expect(readdirSync(join(m.paths.stateDir, "backup"))).toHaveLength(1);
   });
@@ -189,7 +189,7 @@ describe("install: from the patched build", () => {
     const mine = m.userWrites({ model: "kept" });
     const hooks = readFileSync(m.paths.hooksFile, "utf8");
     expect(await install(m)).toBe(0);
-    expect(m.said).toEqual([copied(m), MOVING, HOOKS, DONE]);
+    expect(m.said).toEqual([copied(m), MOVING, HOOKS, done(m)]);
     expect(m.cwds).toEqual([m.paths.home]);
     expect(backup(m.paths)).toEqual({ "config.toml": mine, "hooks.json": hooks });
     expect(readlinkSync(m.paths.wrapperPath)).toBe(m.codex);
@@ -238,7 +238,7 @@ describe("install: from the patched build", () => {
     expect(await install(m)).toBe(0);
     expect(m.asked).toHaveLength(1);
     expect(m.ran.indexOf(OLD_REVERT)).toBeLessThan(m.ran.findIndex((c) => c.endsWith(" update")));
-    expect(m.said.at(-1)).toBe(DONE);
+    expect(m.said.at(-1)).toBe(done(m));
   });
 
   test.each([["is declined", true], ["cannot be asked about", false]])("leaves the patched build when that update %s", async (_, isTTY) => {

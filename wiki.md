@@ -57,7 +57,7 @@ Then start a new Codex conversation. Conversations that Codex's background serve
 | File | Contents |
 |---|---|
 | `~/.config/cxstatusline/settings.json` (or under `XDG_CONFIG_HOME`) | Your layout, shared with the editor |
-| `~/.local/state/cxstatusline/native.json` | What was selected before |
+| `~/.local/state/cxstatusline/native-<id>.json` | What was selected before, one file for each Codex home |
 | `~/.local/state/cxstatusline/backup/<date and time>/` | Your files from before `install` or `revert` changed them |
 | Codex's `config.toml` | `mcp_servers.cxstatusline` and `tui.status_line_provider`, written by Codex |
 

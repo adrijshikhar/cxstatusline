@@ -15,7 +15,7 @@ import { hasPatchedSetup, isOurWrapper, MOVING, REVIEW_HOOKS, undoPatched } from
 import { backUp, backupNote } from "../native/backup";
 import type { CodexClient, openCodex } from "../native/codex-client";
 import { changeConfig, type ChangeResult, inlineTableIn } from "../native/config-change";
-import { type NativeState, readNativeState } from "../native/native-state";
+import { type NativeState, readNativeState, stateFileToRead } from "../native/native-state";
 import {
   buildRegistration, confirm, OURS, readAlternateScreen, readConfig, readSelection, registrationEdits,
   type Registration, type Selection,
@@ -128,10 +128,12 @@ async function blockedBeforeMove(deps: InstallDeps): Promise<string | null> {
  * `previous` is what was selected right before this install. Our own selection says nothing about
  * that, so then the stored answer stays.
  */
-function rememberPrevious(file: string, selection: Selection | null): void {
-  const stored = readNativeState(file);
+function rememberPrevious(paths: Paths, selection: Selection | null): void {
+  const file = paths.nativeStateFile;
+  const source = stateFileToRead(paths);
+  const stored = readNativeState(source);
   const previous = isDeepStrictEqual(selection, OURS) ? (stored?.previous ?? null) : selection;
-  if (stored && isDeepStrictEqual(stored.previous, previous)) return;
+  if (source === file && stored && isDeepStrictEqual(stored.previous, previous)) return;
   const state: NativeState = { version: 1, previous };
   writeFileAtomic(file, `${JSON.stringify(state, null, 2)}\n`);
 }
@@ -145,7 +147,7 @@ async function register(writer: CodexClient, open: () => Promise<CodexClient>, r
   const file = deps.paths.nativeStateFile;
   const stored = readText(file);
   // Before the configuration, so a kill in between loses nothing.
-  rememberPrevious(file, await readSelection(writer));
+  rememberPrevious(deps.paths, await readSelection(writer));
   const result = await changeConfig({
     writer,
     open,
@@ -183,14 +185,14 @@ function notes(rows: number, screen: string | null, bin: string, copyLeft: boole
   if (daemon !== null) deps.say(daemon.text);
 }
 
-async function sayWhatNext(client: CodexClient, bin: string, copyLeft: boolean, deps: InstallDeps): Promise<void> {
+async function sayWhatNext(client: CodexClient, configFile: string, bin: string, copyLeft: boolean, deps: InstallDeps): Promise<void> {
   try {
     const rows = settingsReader(deps.paths.settingsFile)().lines.filter((line) => line.length > 0).length;
     notes(rows, await readAlternateScreen(client), bin, copyLeft, deps);
   } catch {
     // The footer is set up: a note that cannot be worked out is left out, not reported as a failure.
   }
-  deps.say("Start a new Codex conversation to see your footer.");
+  deps.say(`The footer is on in ${configFile}. Start a new Codex conversation to see it.`);
 }
 
 /**
@@ -291,7 +293,7 @@ async function turnOn(open: () => Promise<CodexClient>, { bin, untouched }: Supp
         : `Codex will not show the footer: ${result.reason}. ${result.note}${after(untouched)}${backupNote(deps.paths)}`);
       return result.signal ? 128 + constants.signals[result.signal] : 1;
     }
-    await sayWhatNext(writer, bin, (await clearCopy(bin, deps)).left, deps);
+    await sayWhatNext(writer, file, bin, (await clearCopy(bin, deps)).left, deps);
     return 0;
   });
 }

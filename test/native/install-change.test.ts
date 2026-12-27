@@ -7,7 +7,7 @@ import type { InstallDeps } from "../../src/commands/install";
 import { openCodex } from "../../src/native/codex-client";
 import { readNativeState } from "../../src/native/native-state";
 import { confirmOnTerminal } from "../../src/utils/interactive";
-import { DONE, executable, expectStops, expectUntouched, install, machine, OURS, THEIRS, plain } from "./install-helpers";
+import { done, executable, expectStops, expectUntouched, install, machine, OURS, THEIRS, plain } from "./install-helpers";
 
 /** A client whose requests go through `intercept` first. */
 const through = (intercept: (method: string) => Promise<void> | void): InstallDeps["openCodex"] =>
@@ -82,7 +82,7 @@ describe("install: success", () => {
     expect(config.tui.status_line_provider).toEqual(OURS);
     expect(config.mcp_servers.cxstatusline).toMatchObject({ command: process.execPath, args: [m.script, "provider"] });
     expect(readNativeState(m.paths.nativeStateFile)).toEqual({ version: 1, previous: null });
-    expect(plain(m.said)).toEqual([DONE]);
+    expect(plain(m.said)).toEqual([done(m)]);
     expect(existsSync(m.paths.settingsFile)).toBe(false);
   });
 
@@ -155,7 +155,7 @@ describe("install: success", () => {
       return m.deps.run(cmd, args, opts);
     };
     expect(await install(m, { run })).toBe(0);
-    expect(plain(m.said)).toEqual([DONE]);
+    expect(plain(m.said)).toEqual([done(m)]);
   });
 
   test.each(["{", '{"version":1}', '{"version":2,"previous":null}', '{"version":1,"previous":{"server":1}}'])(
@@ -185,7 +185,7 @@ describe("install: success", () => {
     writeFileSync(m.paths.settingsFile, JSON.stringify({ version: 3, lines }));
     expect(await install(m)).toBe(0);
     const warning = "Warning: Codex is set not to use fullscreen (tui.alternate_screen = \"never\"), so it shows only one of your 2 footer rows.";
-    expect(plain(m.said)).toEqual(warns ? [warning, DONE] : [DONE]);
+    expect(plain(m.said)).toEqual(warns ? [warning, done(m)] : [done(m)]);
   });
 
   test("says an older background server leaves the footer mostly empty", async () => {
@@ -194,7 +194,7 @@ describe("install: success", () => {
     expect(plain(m.said)).toEqual([
       "Codex's background server is version 0.165.0, older than 0.178.0, so the footer stays mostly empty until the server is stopped once: "
         + `\`${m.codex} app-server daemon stop\`. This can interrupt running work.`,
-      DONE,
+      done(m),
     ]);
   });
 
@@ -204,7 +204,7 @@ describe("install: success", () => {
     expect(plain(m.said)).toEqual([
       "If a conversation opened before the installation shows no footer, stop Codex's background server once with "
         + `\`${m.codex} app-server daemon stop\`. This can interrupt running work.`,
-      DONE,
+      done(m),
     ]);
     expect(m.ran).toContain(`${m.codex} app-server daemon version`);
     expect(m.ran.some((c) => c.includes("daemon stop"))).toBe(false);
@@ -213,7 +213,7 @@ describe("install: success", () => {
   test("says nothing of a background server that no daemon manages", async () => {
     const m = machine({ state: { daemon: { status: "running" } } });
     expect(await install(m)).toBe(0);
-    expect(plain(m.said)).toEqual([DONE]);
+    expect(plain(m.said)).toEqual([done(m)]);
   });
 });
 

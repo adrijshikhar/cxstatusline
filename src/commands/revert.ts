@@ -13,7 +13,7 @@ import { backUp, backupNote } from "../native/backup";
 import { openCodex } from "../native/codex-client";
 import { changeConfig } from "../native/config-change";
 import { SERVER_NAME } from "../native/names";
-import { readNativeState } from "../native/native-state";
+import { readNativeState, stateFileToRead } from "../native/native-state";
 import { OURS, readConfig, readSelection, unregistrationEdits, type Selection } from "../native/registration";
 import { codexToUse, reasonOf, TIMEOUT_MS } from "./codex-check";
 
@@ -59,11 +59,12 @@ function selectionLine(selected: Selection | null, previous: Selection | null, r
 }
 
 /** Takes our keys out through Codex. Returns what was done, or why it could not be. */
-async function unregister(ctx: Context, configFile: string): Promise<{ lines: string[] } | { reason: string; interrupted?: boolean }> {
+async function unregister(ctx: Context, configFile: string): Promise<{ lines: string[]; used?: string } | { reason: string; interrupted?: boolean }> {
   const codex = codexToUse(ctx);
   if ("problem" in codex) return { reason: codex.problem };
   const open = () => openCodex(codex.bin, ctx.env as NodeJS.ProcessEnv);
-  const stored = readNativeState(ctx.paths.nativeStateFile);
+  const source = stateFileToRead(ctx.paths);
+  const stored = readNativeState(source);
   const writer = await open();
   try {
     const server = (await readConfig(writer)).user.mcp_servers?.[SERVER_NAME] !== undefined;
@@ -79,7 +80,7 @@ async function unregister(ctx: Context, configFile: string): Promise<{ lines: st
     if (!result.ok) return { reason: `${result.reason}. ${result.note}`, interrupted: result.signal !== undefined };
     const removed = server ? [`removed the ${SERVER_NAME} MCP server from ${configFile}`] : [];
     const line = selectionLine(selected, stored?.previous ?? null, stored !== null);
-    return { lines: line === null ? removed : [...removed, line] };
+    return { lines: line === null ? removed : [...removed, line], ...(stored && { used: source }) };
   } finally {
     await writer.close();
   }
@@ -98,18 +99,20 @@ function byHand(configFile: string, reason: string, previous: Selection | null):
   ];
 }
 
-/** `native.json` goes only once our keys are gone: until then a second run needs it. */
+/** The state file goes only once our keys are gone: until then a second run needs it. */
 async function undoRegistration(ctx: Context): Promise<Step> {
   const configFile = join(ctx.paths.codexHome, "config.toml");
-  const stateFile = ctx.paths.nativeStateFile;
+  // The shared file may be another home's: it goes only when it is what was used here.
+  let stateFile = ctx.paths.nativeStateFile;
   let lines: string[] = [];
   if (mentionsUs(configFile)) {
     const outcome = await unregister(ctx, configFile).catch((error: unknown) => ({ reason: reasonOf(error), interrupted: false }));
     if ("reason" in outcome) {
       const reason = `${outcome.reason}${backupNote(ctx.paths)}`;
-      return { lines: byHand(configFile, reason, readNativeState(stateFile)?.previous ?? null), failed: true, interrupted: outcome.interrupted === true };
+      return { lines: byHand(configFile, reason, readNativeState(stateFileToRead(ctx.paths))?.previous ?? null), failed: true, interrupted: outcome.interrupted === true };
     }
     lines = outcome.lines;
+    stateFile = outcome.used ?? stateFile;
   }
   if (!existsSync(stateFile)) return { lines, failed: false };
   rmSync(stateFile);
