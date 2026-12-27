@@ -13,9 +13,14 @@ const HOLD_TO_LIFT_MS = 250;
 const ARROWS: Record<string, readonly [row: number, column: number]> = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] };
 
 interface Place { row: number; index: number }
-interface Drag { id: string; row: number; lifted: boolean; pointer: number; from: { x: number; y: number }; by: { x: number; y: number }; box: DOMRect; to: Place | null }
+interface Drag { id: string; at: string; lifted: boolean; pointer: number; from: { x: number; y: number }; by: { x: number; y: number }; box: DOMRect; to: Place | null }
 
 export const nameOf = (item: WidgetItem): string => getWidget(item.type)?.getDisplayName() ?? item.type;
+
+const placeOf = (settings: Settings, id: string): string => {
+  const at = find(settings, id);
+  return at ? `${at.row}.${at.index}` : "";
+};
 
 /** The row under the pointer, before the first piece whose middle is to the right of it. */
 function placeAt(board: HTMLElement, x: number, y: number): Place {
@@ -64,7 +69,7 @@ export function RowsEditor({ settings, selected, onSelect }: { settings: Setting
     };
   }, []);
 
-  const gone = drag !== null && find(settings, drag.id)?.row !== drag.row;
+  const gone = drag !== null && placeOf(settings, drag.id) !== drag.at;
   useEffect(() => {
     // Another tab removed the widget or moved it away, so no pointer will report its end here.
     if (gone) letGo();
@@ -91,7 +96,7 @@ export function RowsEditor({ settings, selected, onSelect }: { settings: Setting
     if (event.button !== 0 || drag) return;
     const touch = event.pointerType === "touch";
     if (!touch) event.currentTarget.setPointerCapture(event.pointerId);
-    setDrag({ id, row: find(settings, id)!.row, lifted: !touch, pointer: event.pointerId, from: { x: event.clientX, y: event.clientY }, by: { x: 0, y: 0 }, box: event.currentTarget.getBoundingClientRect(), to: null });
+    setDrag({ id, at: placeOf(settings, id), lifted: !touch, pointer: event.pointerId, from: { x: event.clientX, y: event.clientY }, by: { x: 0, y: 0 }, box: event.currentTarget.getBoundingClientRect(), to: null });
     if (touch) hold.current = setTimeout(() => {
       lifted.current = true;
       setDrag((now) => now && { ...now, lifted: true });

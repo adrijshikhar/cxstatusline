@@ -77,8 +77,9 @@ export function FooterRows({ settings, context, whole, keepFree = 0, about }: { 
   const drawn = (width: number): Part[][] =>
     renderStatusLines(settings, { ...context, terminalWidth: needsWidth(settings) ? width + MARGIN : null, flexMarker: FLEX_MARKER }).map(partsOf);
   const all = drawn(columns?.all ?? UNKNOWN_WIDTH);
-  // A row that cxstatusline lays out itself has to know that it gets less room.
-  const rows = columns && columns.last < columns.all && needsWidth(settings) ? [...all.slice(0, -1), ...drawn(columns.last).slice(-1)] : all;
+  // A row whose free space cxstatusline shares out itself has to know that it gets less room.
+  const spread = needsWidth(settings) && settings.lines.flat().some(({ type }) => type === "flex-separator");
+  const rows = columns && columns.last < columns.all && spread ? [...all.slice(0, -1), ...drawn(columns.last).slice(-1)] : all;
   const shown = columns === undefined || whole ? rows : rows.map((parts, i) => fit(parts, i === rows.length - 1 ? columns.last : columns.all));
   const isCut = JSON.stringify(shown) !== JSON.stringify(rows);
   return (
