@@ -39,7 +39,7 @@ function splitCommandOutput(output: string): string[] {
 function isTransientBunxStatusLinePath(filePath: string): boolean {
     const normalized = filePath.replace(/\\/g, '/');
 
-    return /(?:^|\/)bunx-[^/]*ccstatusline@[^/]+\/node_modules\/\.bin\/ccstatusline(?:\.(?:cmd|ps1))?$/i.test(normalized);
+    return /(?:^|\/)bunx-[^/]*cxstatusline@[^/]+\/node_modules\/\.bin\/cxstatusline(?:\.(?:cmd|ps1))?$/i.test(normalized);
 }
 
 export function getPersistentCommandResolutionPaths(paths: string[]): string[] {
@@ -203,16 +203,16 @@ function getResolutionWarning(
     const firstResolvedPath = resolvedPaths[0] ?? null;
 
     if (!firstResolvedPath) {
-        return '⚠ ccstatusline is not currently resolvable on PATH. Claude Code runs ccstatusline, so restart your shell or update PATH if it cannot launch.';
+        return '⚠ cxstatusline is not on PATH. Restart your shell or update PATH if it does not start.';
     }
 
     const resolvedDirs = getUniqueResolvedDirs(resolvedPaths);
     if (resolvedDirs.length > 1) {
-        return `⚠ Multiple ccstatusline binaries are on PATH. Claude Code will run the first match: ${firstResolvedPath}.\nOther matches: ${formatPathList(resolvedPaths.slice(1))}`;
+        return `⚠ Multiple cxstatusline programs are on PATH. The first one runs: ${firstResolvedPath}.\nOther matches: ${formatPathList(resolvedPaths.slice(1))}`;
     }
 
     if (expectedBinDir && !isPathInsideDir(firstResolvedPath, expectedBinDir)) {
-        return `⚠ ccstatusline resolves to ${firstResolvedPath}, which is outside the ${packageManager} global bin directory (${expectedBinDir}). Claude Code will run the first PATH match.`;
+        return `⚠ cxstatusline resolves to ${firstResolvedPath}, which is outside the ${packageManager} global bin directory (${expectedBinDir}). The first one on PATH runs.`;
     }
 
     return null;
@@ -222,7 +222,7 @@ export function inspectGlobalCommandResolution(
     packageManager: GlobalPackageManager,
     options: ExecOptions = {}
 ): GlobalCommandResolution {
-    const resolvedPaths = getPersistentCommandResolutionPaths(getCommandResolutionPaths('ccstatusline', options));
+    const resolvedPaths = getPersistentCommandResolutionPaths(getCommandResolutionPaths('cxstatusline', options));
     const expectedBinDir = getExpectedGlobalBinDir(packageManager, options);
 
     return {
