@@ -333,7 +333,7 @@ const html = `<!DOCTYPE html>
   <!-- Bottom Bar -->
   <div class="bottom-bar">
     <div class="tags-list">
-      <div class="tag"><strong>36</strong> Modular Widgets</div>
+      <div class="tag"><strong>34</strong> Modular Widgets</div>
       <div class="tag">Powerline &amp; ANSI Colors</div>
       <div class="tag">Interactive Terminal TUI</div>
       <div class="tag">macOS &amp; Linux</div>
