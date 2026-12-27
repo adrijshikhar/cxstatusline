@@ -138,3 +138,27 @@ export function getContextWindowContextLengthTokens(data?: PayloadV1): number | 
 export function getContextWindowSize(data?: PayloadV1): number | null {
   return getContextWindowMetrics(data).windowSize;
 }
+
+/** Cache counters supplied by Codex's cumulative payload. */
+export interface TurnCacheTokens {
+  read: number;
+  creation: number;
+  input: number;
+}
+
+export function getContextWindowTurnCacheTokens(data?: ContextWindowPayload | Record<string, unknown>): TurnCacheTokens | null {
+  const usage = (data as ContextWindowPayload | undefined)?.usage;
+  if (usage?.cached_input_tokens !== undefined || usage?.input_tokens !== undefined) {
+    return {
+      read: finite(usage.cached_input_tokens) ?? 0,
+      creation: 0,
+      input: finite(usage.input_tokens) ?? 0
+    };
+  }
+  const cwUsage = (data as any)?.context_window?.current_usage;
+  if (cwUsage && typeof cwUsage === "object") {
+    const { input, creation, read } = parseUsageTokens(cwUsage);
+    return { read, creation, input };
+  }
+  return null;
+}

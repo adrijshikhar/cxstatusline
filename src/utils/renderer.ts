@@ -2,6 +2,7 @@ import type { WidgetItem } from '../types';
 import type { RenderContext } from '../types/RenderContext';
 import {
     getColorLevelString,
+    type ColorLevel,
     type ColorLevelString
 } from '../types/ColorLevel';
 import type {
@@ -137,6 +138,12 @@ function resolvePaddingSides(padding: string, side: DefaultPaddingSide | undefin
     if (side === 'right')
         return { leading: '', trailing: padding };
     return { leading: padding, trailing: padding };
+}
+
+// Build a red warning badge indicating that settings.json could not be loaded.
+// Passes colorLevel through so color is suppressed when the terminal has no color support.
+export function buildConfigWarningBadge(colorLevel: ColorLevel): string {
+    return applyColors('⚠ invalid config', 'red', undefined, false, getColorLevelString(colorLevel));
 }
 
 function resolveEffectiveTerminalWidth(

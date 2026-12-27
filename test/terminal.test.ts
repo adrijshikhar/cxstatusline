@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import * as childProcess from "child_process";
 import { SettingsSchema } from "../src/types/Settings";
-import { getTerminalWidth, resetTerminalWidthCache } from "../src/utils/terminal";
+import { canDetectTerminalWidth, getTerminalWidth, resetTerminalWidthCache } from "../src/utils/terminal";
 
 const NAMES = ["CXSTATUSLINE_WIDTH", "CCSTATUSLINE_WIDTH", "COLUMNS"] as const;
 
@@ -65,5 +65,16 @@ describe("terminal width", () => {
   it("its TTL in the settings is 5 seconds, and may be 0 to 300", () => {
     const ttl = (terminalWidthCacheTtlSeconds?: number) => SettingsSchema.safeParse({ terminalWidthCacheTtlSeconds }).data?.terminalWidthCacheTtlSeconds;
     expect([ttl(), ttl(0), ttl(300), ttl(-1), ttl(301)]).toEqual([5, 0, 300, undefined, undefined]);
+  });
+
+  it("reports canDetectTerminalWidth based on getTerminalWidth", () => {
+    const original = process.env.CXSTATUSLINE_WIDTH;
+    try {
+      process.env.CXSTATUSLINE_WIDTH = "120";
+      expect(canDetectTerminalWidth()).toBe(true);
+    } finally {
+      if (original === undefined) delete process.env.CXSTATUSLINE_WIDTH;
+      else process.env.CXSTATUSLINE_WIDTH = original;
+    }
   });
 });

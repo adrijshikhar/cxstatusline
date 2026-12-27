@@ -191,3 +191,8 @@ export function getTerminalWidth(options?: TerminalWidthOptions): number | null 
 
     return cachedWidth;
 }
+
+// Check if terminal width detection is available
+export function canDetectTerminalWidth(): boolean {
+    return getTerminalWidth() !== null;
+}

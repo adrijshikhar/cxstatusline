@@ -498,3 +498,8 @@ export function getPowerlineTheme(name: string): PowerlineTheme | undefined {
 export function getDefaultPowerlineTheme(): string {
     return 'nord-aurora';
 }
+
+export function getColorDisplayName(colorName: string): string {
+    const colorEntry = COLOR_MAP.find(c => c.name === colorName);
+    return colorEntry?.displayName ?? colorName;
+}
