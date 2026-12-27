@@ -1,0 +1,82 @@
+/** What the documentation does to a layout: every function takes settings and gives new ones. */
+import { DEFAULT_SETTINGS, type Settings } from "../../../src/types/Settings";
+import type { WidgetItem } from "../../../src/types/Widget";
+import { buildEnabledPowerlineSettings } from "../../../src/utils/powerline-settings";
+
+export const ROWS = 3;
+type Row = readonly WidgetItem[];
+
+const isSeparator = ({ type }: WidgetItem): boolean => type === "separator" || type === "flex-separator";
+export const widgetsOf = (row: Row): WidgetItem[] => row.filter((item) => !isSeparator(item));
+
+export function find({ lines }: Settings, id: string): { row: number; index: number; item: WidgetItem } | undefined {
+  for (const [row, items] of lines.entries()) {
+    const index = widgetsOf(items).findIndex((item) => item.id === id);
+    if (index >= 0) return { row, index, item: widgetsOf(items)[index]! };
+  }
+  return undefined;
+}
+
+function newId({ lines }: Settings, ...more: WidgetItem[]): string {
+  const taken = [...lines.flat(), ...more].map(({ id }) => Number(id)).filter(Number.isFinite);
+  return String(Math.max(0, ...taken) + 1);
+}
+
+function without(row: Row, id: string): WidgetItem[] {
+  const at = row.findIndex((item) => item.id === id);
+  if (at < 0) return [...row];
+  // The plain separator before it goes too, or the one after it when it was the first.
+  const separator = row[at - 1]?.type === "separator" ? at - 1 : at === 0 && row[1]?.type === "separator" ? 1 : -1;
+  return row.filter((_, index) => index !== at && index !== separator);
+}
+
+function insert(row: Row, item: WidgetItem, index: number, separatorId: string): WidgetItem[] {
+  const widgets = widgetsOf(row);
+  if (widgets.length === 0) return [...row, item];
+  const separator: WidgetItem = { id: separatorId, type: "separator" };
+  const next = widgets[index];
+  if (!next) return [...row, separator, item];
+  const at = row.indexOf(next);
+  return [...row.slice(0, at), item, separator, ...row.slice(at)];
+}
+
+function setRow(settings: Settings, row: number, items: WidgetItem[]): Settings {
+  const lines = Array.from({ length: Math.max(settings.lines.length, row + 1) }, (_, r) => (r === row ? items : settings.lines[r] ?? []));
+  return { ...settings, lines };
+}
+
+export function remove(settings: Settings, id: string): Settings {
+  const at = find(settings, id);
+  return at ? setRow(settings, at.row, without(settings.lines[at.row]!, id)) : settings;
+}
+
+/** `index` counts the widgets of the row as they are now, the moved one included. */
+export function move(settings: Settings, id: string, row: number, index: number): Settings {
+  const from = find(settings, id);
+  if (!from || (from.row === row && (index === from.index || index === from.index + 1))) return settings;
+  const rest = remove(settings, id);
+  const to = from.row === row && from.index < index ? index - 1 : index;
+  return setRow(rest, row, insert(rest.lines[row] ?? [], from.item, to, newId(settings)));
+}
+
+/** Puts the widget at the end of the row, and takes it out of the row where it was. */
+export function place(settings: Settings, item: WidgetItem, row: number): Settings {
+  const rest = remove(settings, item.id);
+  return setRow(rest, row, insert(rest.lines[row] ?? [], item, Infinity, newId(settings, item)));
+}
+
+export function replace(settings: Settings, item: WidgetItem): Settings {
+  return { ...settings, lines: settings.lines.map((row) => row.map((old) => (old.id === item.id ? item : old))) };
+}
+
+export function withTheme(settings: Settings, theme: string): Settings {
+  if (!theme) return { ...settings, powerline: { ...settings.powerline, enabled: false } };
+  const enabled = buildEnabledPowerlineSettings(settings);
+  return { ...enabled, powerline: { ...enabled.powerline, theme } };
+}
+
+/** A widget as a new installation has it, or in its own colour when the default layout does not have it. */
+export function fresh(settings: Settings, type: WidgetItem["type"]): WidgetItem {
+  const known = DEFAULT_SETTINGS.lines.flat().find((item) => item.type === type);
+  return { ...known, id: newId(settings), type };
+}

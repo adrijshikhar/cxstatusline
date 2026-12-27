@@ -43,6 +43,7 @@ export default defineConfig({
       SiteTitle: "./src/docs/SiteTitle.astro",
       ThemeProvider: "./src/docs/DarkTheme.astro",
       ThemeSelect: "./src/docs/SoundSwitch.astro",
+      Footer: "./src/docs/PageFooter.astro",
     },
   })],
   devToolbar: { enabled: false },

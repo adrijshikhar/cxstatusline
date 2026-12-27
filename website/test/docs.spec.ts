@@ -1,0 +1,151 @@
+import { expect, test, type Page } from "@playwright/test";
+import { SettingsSchema } from "../../src/types/Settings";
+import { STORAGE_KEY } from "../src/settings-store";
+
+const git = "/docs/widgets/git/";
+const example = (page: Page, name: string) => page.locator(".ex", { has: page.getByRole("group", { name: `Keys of ${name}`, exact: true }) });
+const bar = (page: Page) => page.getByRole("complementary", { name: "Your footer" });
+const saved = (page: Page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "null"), STORAGE_KEY);
+
+/** The examples answer only once their script has run. */
+async function open(page: Page, path = git): Promise<void> {
+  await page.goto(path);
+  for (const box of await page.locator(".ex").all()) await box.scrollIntoViewIfNeeded();
+  await expect(page.locator("astro-island[ssr]")).toHaveCount(0);
+  await page.evaluate(() => scrollTo(0, 0));
+}
+
+test("the keys work as in the editor, by keyboard and by mouse, and the footer follows", async ({ page }) => {
+  await open(page);
+  const branch = example(page, "Git Branch");
+  await expect(branch.locator(".fr")).toHaveText("⎇ feat/live-docs");
+  await branch.locator(".kr-name").click();
+  await page.keyboard.press("f");
+  await expect(branch.locator(".fr")).toHaveText("⎇ f/live-docs");
+  await expect(branch.locator(".kr-name")).toContainText("(fish-style)");
+  await expect(bar(page)).toContainText("⎇ f/live-docs");
+  await branch.getByRole("button", { name: "Without symbol or label" }).click();
+  await expect(branch.locator(".fr")).toHaveText("f/live-docs");
+  await expect(branch.locator(".kr-key.down")).toHaveCount(0);
+
+  await branch.getByRole("button", { name: "Longest width" }).click();
+  await page.keyboard.type("6");
+  await expect(branch.locator(".fr")).toHaveText("f/l...");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("f");
+  await expect(branch.locator(".fr")).toHaveText("fea...");
+  expect(SettingsSchema.safeParse(await saved(page)).success).toBe(true);
+});
+
+test("a held key stays down until it is let go", async ({ page }) => {
+  await open(page);
+  const branch = example(page, "Git Branch");
+  await branch.locator(".kr-name").click();
+  await page.keyboard.down("f");
+  await expect(branch.locator(".kr-key.down")).toHaveText(/^f/);
+  await page.waitForTimeout(300);
+  await expect(branch.locator(".kr-key.down")).toHaveCount(1);
+  await page.keyboard.up("f");
+  await expect(branch.locator(".kr-key.down")).toHaveCount(0);
+});
+
+test("hiding shows what happens outside a repository", async ({ page }) => {
+  await open(page);
+  const branch = example(page, "Git Branch");
+  await branch.getByRole("button", { name: "Show it outside a repository" }).click();
+  await expect(branch.locator(".fr")).toContainText("no git");
+  await branch.getByRole("button", { name: /Hide$/ }).click();
+  await branch.getByLabel("when not in a git repo").check();
+  await expect(branch.locator(".fr")).toHaveText("Hidden: this widget shows nothing here.");
+});
+
+test("a widget goes into the chosen row, moves, and leaves; undo takes it back", async ({ page }) => {
+  await open(page);
+  const root = example(page, "Git Root Dir");
+  await root.getByRole("button", { name: "Row 2" }).click();
+  await expect(bar(page).locator(".fr-row").nth(1)).toContainText("shop");
+  await root.getByRole("button", { name: "Row 3" }).click();
+  await expect(bar(page).locator(".fr-row").nth(1)).not.toContainText("shop");
+  await expect(bar(page).locator(".fr-row").nth(2)).toContainText("shop");
+  await root.getByRole("button", { name: "Remove" }).click();
+  await expect(bar(page).locator(".fr-row").nth(2)).not.toContainText("shop");
+  await bar(page).getByRole("button", { name: "Undo" }).click();
+  await expect(bar(page).locator(".fr-row").nth(2)).toContainText("shop");
+  await page.reload();
+  await expect(bar(page).locator(".fr-row").nth(2)).toContainText("shop");
+});
+
+test("the landing page's editor starts from the footer of the docs", async ({ page }) => {
+  await open(page);
+  await example(page, "Git Root Dir").getByRole("button", { name: "Row 2" }).click();
+  const types = (await saved(page)).lines[1].map((item: { type: string }) => item.type);
+  expect(types).toContain("git-root-dir");
+  await page.goto("/");
+  await expect(page.locator("#playground-skeleton")).toBeHidden();
+  await page.locator("#edit").click();
+  await expect(page.locator("#terminal")).toContainText("Main Menu", { timeout: 15_000 });
+  expect((await saved(page)).lines[1].map((item: { type: string }) => item.type)).toEqual(types);
+});
+
+test("reading alone changes nothing that was saved", async ({ page }) => {
+  await open(page);
+  expect(await saved(page)).toBeNull();
+});
+
+test("the keys sound, and stay muted once the reader mutes them", async ({ page }) => {
+  let loaded = 0;
+  page.on("request", (request) => { if (request.url().includes("key-sounds")) loaded++; });
+  await page.addInitScript(() => {
+    const played = Object.assign(window, { played: 0 });
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) { played.played++; start.apply(this, args); };
+  });
+  const played = () => page.evaluate(() => (window as unknown as { played: number }).played);
+  await open(page);
+  expect(loaded).toBe(0);
+  const short = example(page, "Git Branch").getByRole("button", { name: "Short" });
+  await short.click();
+  await expect.poll(played).toBe(2);
+  const toggle = page.getByRole("banner").getByRole("button", { name: "Sound of the keys" });
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await toggle.click();
+  await short.click();
+  await page.waitForTimeout(400);
+  expect(await played()).toBe(2);
+
+  loaded = 0;
+  await page.reload();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await example(page, "Git Branch").getByRole("button", { name: "Short" }).click();
+  await page.waitForTimeout(400);
+  expect(loaded).toBe(0);
+});
+
+test("a phone has the mute button in the bar", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await open(page);
+  const toggle = bar(page).getByRole("button", { name: "Sound of the keys" });
+  await expect(toggle).toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+});
+
+test("without JavaScript the examples still show the footer", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto(git);
+  await expect(page.locator(".ex .fr").first()).toHaveText("⎇ feat/live-docs");
+  await context.close();
+});
+
+for (const width of [320, 390, 768, 1280]) {
+  test(`the page fits a screen of ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await open(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const box = (await bar(page).boundingBox())!;
+    expect(box.x).toBe(0);
+    expect(box.width).toBe(width);
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest(".yf-bar") !== null, { x: 5, y: box.y + box.height / 2 })).toBe(true);
+  });
+}

@@ -1,6 +1,36 @@
 ---
 title: Git widgets
-description: Your branch, your changes and the open pull request.
+description: Your branch, your changes and the open pull request in the Codex footer, with every option to try out.
 sidebar:
   label: Git
 ---
+import Widget from "../../../../docs/Widget.astro";
+
+Which branch you are on, what you have changed, and the open pull request. Git runs in the background, so a slow
+repository never holds up Codex.
+
+## Git Branch
+
+The current branch, or the commit when you are not on a branch.
+
+<Widget type="git-branch" />
+
+**Short** keeps the first letter of each part before the last: `feat/live-docs` becomes `f/live-docs`.
+
+## Git Changes
+
+Added and removed lines, staged or not. Needs Git 2.26 or later.
+
+<Widget type="git-changes" />
+
+## Git PR/MR
+
+The number of the open pull request, found with your own `gh`. Without `gh`, or without a pull request, it stays hidden.
+
+<Widget type="git-review" />
+
+## Git Root Dir
+
+The folder of the repository, also when Codex runs in one of its subfolders.
+
+<Widget type="git-root-dir" />
