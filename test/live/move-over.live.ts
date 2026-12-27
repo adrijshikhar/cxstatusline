@@ -135,8 +135,10 @@ describe.skipIf(process.platform !== "darwin" || process.arch !== "arm64")("movi
     const { code, out } = await cx(home, "install");
     expect(code, out).toBe(1);
     expect(out).toContain(" update`, then run `cxstatusline install` again.");
-    expect(movedOver(home)).toBe(true);
-    expect(await version(home)).toBe(`codex-cli ${OLD_CODEX}`);
+    // Refused before anything was taken away.
+    expect(movedOver(home)).toBe(false);
+    expect(out).not.toContain("The patched Codex is gone");
+    expect(await version(home)).toBe(`codex-cli ${PATCHED}`);
     expect(registered(home)).toBe(false);
   }), TIMEOUT);
 
