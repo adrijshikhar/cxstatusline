@@ -4,7 +4,7 @@ import type { WidgetItem, WidgetType } from "../../../src/types/Widget";
 import { renderStatusLines } from "../../../src/utils/renderer";
 import { getWidget } from "../../../src/utils/widgets";
 import { KeyRow } from "./KeyRow";
-import { FooterRows } from "./Rows";
+import { FooterNote, FooterRows } from "./Rows";
 import { sample, type Situation } from "./sample";
 import { changeFooter, useYourFooter } from "./use-your-footer";
 import { find, fresh, place, remove, replace, ROWS } from "./your-footer";
@@ -44,7 +44,7 @@ export function Example({ type }: { type: WidgetType }): ReactNode {
 
   return (
     <div className="ex not-content">
-      <FooterRows settings={only(item)} context={context} note={hidden && "Hidden: this widget shows nothing here."} />
+      {hidden ? <FooterNote>Hidden: this widget shows nothing here.</FooterNote> : <FooterRows settings={only(item)} context={context} />}
       <KeyRow item={item} onChange={(next) => (placed ? changeFooter((settings) => replace(settings, next)) : setOwn(next))} />
       <div className="ex-foot">
         {situation && <button type="button" className="ex-link" onClick={() => setMissing(!missing)}>{missing ? "Show it with data again" : `Show it ${SITUATIONS[situation]}`}</button>}

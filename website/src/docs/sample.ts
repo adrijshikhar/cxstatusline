@@ -32,7 +32,7 @@ const SAMPLE: RenderContext = {
     session,
   },
   now,
-  terminalWidth: 200,
+  terminalWidth: null,
   memoryUsage: { used: 12.2 * 2 ** 30, total: 24 * 2 ** 30 },
   usageData: { fiveHourUsage: 31, fiveHourResetAt: reset.fiveHour, weeklyUsage: 12, weeklyResetAt: reset.weekly },
   isPreview: false,

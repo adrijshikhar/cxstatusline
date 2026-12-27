@@ -19,7 +19,7 @@ export function DefaultFooterParts(): ReactNode {
           <div className="df-row" key={r} role="group" aria-label={`Row ${r + 1}`}>
             {row.map((item) => (
               <button key={item.id} type="button" aria-pressed={item.id === chosen.id} aria-label={getWidget(item.type)!.getDisplayName()} onClick={() => setChosen(item)}>
-                <FooterRows settings={{ ...DEFAULT_SETTINGS, lines: [[item]] }} context={sample()} />
+                <FooterRows settings={{ ...DEFAULT_SETTINGS, lines: [[item]] }} context={sample()} whole />
               </button>
             ))}
           </div>

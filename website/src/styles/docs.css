@@ -42,13 +42,15 @@
 .sound-toggle[aria-pressed="true"] { color: var(--sl-color-text-accent); }
 
 /* The footer, as in a terminal */
-.fr { container-type: inline-size; overflow-x: auto; padding: 0.85rem 1rem; background: #07090c; font: 0.84rem/1.55 var(--sl-font-mono); color: var(--sl-color-text); }
-/* A character of a monospaced font is 0.602 of its size wide. */
-.fr-rows { font-size: clamp(0.62rem, 100cqi / (var(--columns) * 0.61), 0.84rem); }
-.fr-row { display: block; width: max-content; white-space: pre; }
-.fr-filled, .fr-shape { display: inline-block; height: 1.55em; vertical-align: top; }
-.fr-shape { width: 1ch; }
+.fr { padding: 0.85rem 1rem; background: #07090c; font: 0.84rem/1.55 var(--sl-font-mono); color: var(--sl-color-text); }
+.fr-rows { position: relative; }
+.fr-ruler { position: absolute; width: 50ch; }
+.fr-row { display: flex; overflow: hidden; white-space: pre; }
+.fr-block { flex: none; }
+.fr-spacer { flex: 1; }
+.fr-shape { display: inline-block; width: 1ch; height: 1.55em; vertical-align: top; }
 .fr-shape i { display: block; width: calc(100% + 0.5px); height: 100%; background: currentColor; }
+.fr-about { margin: 0; padding: 0 1rem 0.75rem; background: #07090c; color: var(--sl-color-gray-3); font-size: 0.82rem; }
 .fr-note { color: var(--sl-color-gray-3); font-family: var(--sl-font); }
 
 /* An example: the widget, its keys, its place in the reader's footer */
@@ -103,7 +105,7 @@
   .yf-actions .sound-toggle { display: inline-grid; margin-inline-start: auto; }
   .yf-bar { display: block; }
   .yf-bar .fr { padding: 0.55rem 1rem 0; }
-  .yf-bar .fr-row:not(:first-child) { display: none; }
+  .yf-bar .fr-row:not(.fr-ruler + .fr-row) { display: none; }
   .yf-actions { padding: 0.35rem 1rem 0.55rem; }
 }
 
@@ -141,7 +143,9 @@
 /* "Your footer" shows whole rows, so it takes the room of the missing table of contents. */
 :root:not([data-has-toc]) { --sl-content-width: 72rem; }
 
-/* All widgets */
+/* All widgets. A card is no terminal, so a long widget goes on in the next line. */
+.wl .fr-row { flex-wrap: wrap; white-space: pre-wrap; }
+.wl .fr-block { flex: initial; }
 .wl { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1rem; margin-block: 1.5rem; padding: 0; list-style: none; }
 .wl li { overflow: hidden; border: 1px solid var(--sl-color-hairline); border-radius: 0.55rem; background: var(--sl-color-gray-6); }
 .wl a { display: block; padding: 0.55rem 1rem; color: var(--sl-color-white); font-weight: 600; text-decoration: none; }
@@ -154,8 +158,7 @@
 .df-row button { padding: 0; border: 1px solid transparent; border-radius: 0.35rem; background: none; cursor: pointer; }
 .df-row button:hover { border-color: #33425a; }
 .df-row button[aria-pressed="true"] { border-color: var(--sl-color-accent); background: #132434; }
-.df-row .fr { container-type: normal; padding: 0.1rem 0.45rem; background: none; }
-.df-row .fr-rows { font-size: 0.84rem; }
+.df-row .fr { padding: 0.1rem 0.45rem; background: none; }
 .df-tells { padding: 0.8rem 1rem 0.95rem; border-top: 1px solid var(--sl-color-hairline); }
 .df-tells strong { color: var(--sl-color-white); }
 .df-tells p { margin: 0.15rem 0 0.35rem; }

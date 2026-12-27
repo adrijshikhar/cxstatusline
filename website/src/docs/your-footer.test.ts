@@ -61,6 +61,7 @@ describe("the one footer of the docs", () => {
 
   test("a theme can be taken off again", () => {
     expect(withTheme(settings(["model"]), "nord").powerline).toMatchObject({ enabled: true, theme: "nord" });
-    expect(withTheme(withTheme(settings(["model"]), "nord"), "").powerline.enabled).toBe(false);
+    const off = withTheme(withTheme(settings(["model"]), "nord"), "");
+    expect(off).toEqual({ ...settings(["model"]), powerline: { ...settings(["model"]).powerline, theme: "nord" } });
   });
 });

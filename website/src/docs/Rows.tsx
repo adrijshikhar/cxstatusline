@@ -1,9 +1,14 @@
-import type { CSSProperties, ReactNode } from "react";
-import type { Settings } from "../../../src/types/Settings";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { FLEX_MARKER, type Run } from "../../../src/native/sgr";
 import type { RenderContext } from "../../../src/types/RenderContext";
+import type { Settings } from "../../../src/types/Settings";
 import { renderStatusLines } from "../../../src/utils/renderer";
-import { runsOf, type Run } from "./ansi";
+import { fit, partsOf, type Part } from "./codex-rows";
 
+/** What the names mean in the docs' terminal. In Codex the reader's own terminal decides. */
+const COLORS: Record<string, string> = {
+  black: "#1b2430", red: "#e06c75", green: "#98c379", yellow: "#e5c07b", blue: "#61afef", magenta: "#c678dd", cyan: "#56b6c2", white: "#cdd9e5",
+};
 /** Powerline's symbols are drawn, because a reader may not have a font with them. */
 const SHAPES: Record<string, string> = {
   "\uE0B0": "polygon(0 0,100% 50%,0 100%)", "\uE0B2": "polygon(100% 0,0 50%,100% 100%)",
@@ -11,31 +16,72 @@ const SHAPES: Record<string, string> = {
   "\uE0B8": "polygon(0 0,100% 100%,0 100%)", "\uE0BA": "polygon(100% 0,100% 100%,0 100%)",
   "\uE0BC": "polygon(0 0,100% 0,0 100%)", "\uE0BE": "polygon(0 0,100% 0,100% 100%)",
 };
+/** Before the page has been measured, and without JavaScript. */
+const UNKNOWN_WIDTH = 120;
+/** The characters `.fr-ruler` is wide. */
+const RULER = 50;
+/** Codex keeps this much of the terminal free at the left. */
+export const MARGIN = 2;
 
-function styleOf({ color, background, bold, dim }: Run): CSSProperties {
-  return { color, background, fontWeight: bold ? 700 : undefined, opacity: dim ? 0.6 : undefined };
-}
+const colorOf = (color: string | undefined): string | undefined => (color ? COLORS[color] ?? color : undefined);
 
-function Piece({ run }: { run: Run }): ReactNode {
-  return run.text.split(/([\uE0B0-\uE0BF])/).filter(Boolean).map((text, i) => (
-    SHAPES[text]
-      ? <span key={i} className="fr-shape" style={styleOf(run)}><i style={{ clipPath: SHAPES[text] }} /></span>
-      : <span key={i} className={run.background ? "fr-filled" : undefined} style={styleOf(run)}>{text}</span>
+function Piece({ text, style: { fg, bold, dim, italic, underline } }: Run): ReactNode {
+  const style: CSSProperties = {
+    color: colorOf(fg), fontWeight: bold && 700, opacity: dim && 0.6, fontStyle: italic && "italic", textDecoration: underline && "underline",
+  };
+  return text.split(/([\uE0B0-\uE0BF])/).filter(Boolean).map((piece, i) => (
+    SHAPES[piece]
+      ? <span key={i} className="fr-shape" style={style}><i style={{ clipPath: SHAPES[piece] }} /></span>
+      : <span key={i} style={style}>{piece}</span>
   ));
 }
 
-/** The footer as in a terminal. A long row makes the text smaller first, and can be scrolled once that is not enough. */
-export function FooterRows({ settings, context, note }: { settings: Settings; context: RenderContext; note?: ReactNode }): ReactNode {
-  if (note) return <div className="fr"><span className="fr-note">{note}</span></div>;
-  const rows = renderStatusLines(settings, context).map(runsOf);
-  const columns = Math.max(...rows.map((runs) => runs.reduce((sum, { text }) => sum + [...text].length, 0)));
+function PartOfRow({ part }: { part: Part }): ReactNode {
+  if (part === "spacer") return <span className="fr-spacer" />;
+  return <span className="fr-block" style={{ background: colorOf(part.background) }}>{part.runs.map((run, i) => <Piece key={i} {...run} />)}</span>;
+}
+
+/** How many characters fit into a row, or undefined until the page has been measured. */
+function useColumns(row: RefObject<HTMLElement | null>, ruler: RefObject<HTMLElement | null>): number | undefined {
+  const [columns, setColumns] = useState<number>();
+  useLayoutEffect(() => {
+    const measure = (): void => {
+      const character = ruler.current!.getBoundingClientRect().width / RULER;
+      if (character > 0) setColumns(Math.floor(row.current!.getBoundingClientRect().width / character + 0.01));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(row.current!);
+    return () => observer.disconnect();
+  }, []);
+  return columns;
+}
+
+/** cxstatusline looks the width up for these layouts only; with the others Codex lays the row out itself. */
+const needsWidth = ({ flexMode, lines }: Settings): boolean => flexMode !== "full" || lines.flat().some(({ type }) => type === "terminal-width");
+
+export const isEmpty = ({ lines }: Settings): boolean => lines.every((row) => row.length === 0);
+
+/** The footer as Codex draws it in a terminal as wide as this box, or `whole`. `about` gets the width when something was cut. */
+export function FooterRows({ settings, context, whole, about }: { settings: Settings; context: RenderContext; whole?: boolean; about?: (columns: number) => ReactNode }): ReactNode {
+  const box = useRef<HTMLDivElement>(null);
+  const ruler = useRef<HTMLSpanElement>(null);
+  const columns = useColumns(box, ruler);
+  const terminalWidth = needsWidth(settings) ? (columns ?? UNKNOWN_WIDTH) + MARGIN : null;
+  const rows = renderStatusLines(settings, { ...context, terminalWidth, flexMarker: FLEX_MARKER }).map(partsOf);
+  const shown = columns === undefined || whole ? rows : rows.map((parts) => fit(parts, columns));
+  const isCut = JSON.stringify(shown) !== JSON.stringify(rows);
   return (
-    <div className="fr">
-      <div className="fr-rows" style={{ "--columns": columns } as CSSProperties}>
-        {rows.map((runs, i) => <span className="fr-row" key={i}>{runs.map((run, j) => <Piece key={j} run={run} />)}</span>)}
+    <>
+      <div className="fr">
+        <div className="fr-rows" ref={box}>
+          <span className="fr-ruler" ref={ruler} />
+          {shown.map((parts, i) => <span className="fr-row" key={i}>{parts.map((part, j) => <PartOfRow key={j} part={part} />)}</span>)}
+        </div>
       </div>
-    </div>
+      {isCut && columns !== undefined && about?.(columns + MARGIN)}
+    </>
   );
 }
 
-export const isEmpty = ({ lines }: Settings): boolean => lines.every((row) => row.length === 0);
+export const FooterNote = ({ children }: { children: ReactNode }): ReactNode => <div className="fr"><span className="fr-note">{children}</span></div>;

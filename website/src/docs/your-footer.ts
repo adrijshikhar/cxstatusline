@@ -70,7 +70,11 @@ export function replace(settings: Settings, item: WidgetItem): Settings {
 }
 
 export function withTheme(settings: Settings, theme: string): Settings {
-  if (!theme) return { ...settings, powerline: { ...settings.powerline, enabled: false } };
+  if (!theme) {
+    const { defaultPadding, ...rest } = settings;
+    // The space around each widget came with the theme.
+    return { ...(defaultPadding === " " ? rest : settings), powerline: { ...settings.powerline, enabled: false } };
+  }
   const enabled = buildEnabledPowerlineSettings(settings);
   return { ...enabled, powerline: { ...enabled.powerline, theme } };
 }

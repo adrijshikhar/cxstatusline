@@ -5,7 +5,7 @@ import { getPowerlineThemes } from "../../../src/utils/colors";
 import { WIDGET_MANIFEST } from "../../../src/utils/widget-manifest";
 import { getWidget } from "../../../src/utils/widgets";
 import { KeyRow } from "./KeyRow";
-import { FooterRows, isEmpty } from "./Rows";
+import { FooterNote, FooterRows, isEmpty } from "./Rows";
 import { RowsEditor } from "./RowsEditor";
 import { sample } from "./sample";
 import { themeName } from "./theme-name";
@@ -73,7 +73,9 @@ export function YourFooterEditor({ children }: { children?: ReactNode }): ReactN
   return (
     <>
       <div className="ex not-content">
-        <FooterRows settings={settings} context={sample()} note={isEmpty(settings) && "Your footer is empty. Add a widget below."} />
+        {isEmpty(settings)
+          ? <FooterNote>Your footer is empty. Add a widget below.</FooterNote>
+          : <FooterRows settings={settings} context={sample()} about={(columns) => <p className="fr-about">This page has room for {columns} columns. In a terminal of that width, Codex ends a longer row with … too.</p>} />}
         <RowsEditor settings={settings} selected={selected} onSelect={setChosen} />
         {at && (
           <KeyRow key={at.item.id} item={at.item} onChange={(next) => changeFooter((now) => replace(now, next))}>

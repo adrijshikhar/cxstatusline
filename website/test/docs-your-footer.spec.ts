@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { parseSettings } from "../../src/utils/config";
+import { STORAGE_KEY } from "../src/settings-store";
 
 const pieces = (page: Page, row: number) => page.getByRole("group", { name: `Row ${row}` }).getByRole("button");
 const piece = (page: Page, name: string) => page.locator(".re .re-piece", { hasText: name }).first();
@@ -105,13 +106,41 @@ test("copy gives the same settings as the file, and says when it cannot", async 
   await expect(page.locator(".yf-take [role=status]")).toContainText("please download the file");
 });
 
-test("a laptop shows whole rows of the default layout, on this page and in the bar", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  for (const path of ["/docs/your-footer/", "/docs/widgets/git/"]) {
-    await page.goto(path);
-    const strip = page.locator(path.includes("your-footer") ? ".ex > .fr" : ".yf-bar .fr");
-    expect(await strip.evaluate((element) => element.scrollWidth - element.clientWidth), path).toBeLessThanOrEqual(0);
-  }
+test("letters keep their size, and a row without room ends in an ellipsis, as in a terminal", async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await open(page);
+  const strip = page.locator(".ex > .fr");
+  const size = () => footer(page).first().evaluate((row) => getComputedStyle(row).fontSize);
+  const before = await size();
+  await expect(footer(page).first()).toHaveText(/^Model: .*…\s*$/);
+  await expect(footer(page).nth(2)).not.toContainText("…");
+  await expect(page.locator(".fr-about")).toContainText(/room for \d+ columns/);
+
+  await page.getByLabel("Add a widget").selectOption("git-root-dir");
+  await drag(page, "Context Bar", await middle(page, (await pieces(page, 3).first().textContent())!));
+  await page.getByLabel("Theme").selectOption("nord");
+  await expect(strip.locator(".fr-shape").first()).toBeVisible();
+  expect(await size()).toBe(before);
+  expect(await strip.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+
+  await page.getByLabel("Theme").selectOption("");
+  await page.setViewportSize({ width: 1900, height: 800 });
+  await expect(strip).not.toContainText("…");
+  await expect(page.locator(".fr-about")).toHaveCount(0);
+  expect(await size()).toBe(before);
+});
+
+test("a flex separator pushes to the right edge, and the width widget knows the room", async ({ page }) => {
+  await page.addInitScript(([key, value]) => localStorage.setItem(key!, value!), [STORAGE_KEY, JSON.stringify({
+    version: 3, lines: [[{ id: "1", type: "model" }, { id: "2", type: "flex-separator" }, { id: "3", type: "version" }], [{ id: "4", type: "terminal-width" }]],
+  })]);
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await open(page);
+  const edges = await footer(page).first().evaluate((row) => [row.getBoundingClientRect().right, row.lastElementChild!.getBoundingClientRect().right]);
+  const letter = await page.locator(".fr-ruler").first().evaluate((ruler) => ruler.getBoundingClientRect().width / 50);
+  // The width widget makes cxstatusline lay the row out itself, six columns early.
+  expect(edges[0]! - edges[1]!).toBeLessThan(8 * letter);
+  await expect(footer(page).nth(1)).toHaveText(/^Term: (9\d|1[01]\d)$/);
 });
 
 test("this page has no second footer at the bottom, and other pages have no copy button", async ({ page }) => {
