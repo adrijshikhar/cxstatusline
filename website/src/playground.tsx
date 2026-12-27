@@ -4,7 +4,7 @@ import type React from "react";
 import { App, cloneSettings } from "../../src/tui/App";
 import { SettingsSchema, type Settings } from "../../src/types/Settings";
 import { migrateSettings } from "../../src/utils/migrations";
-import defaultLayout from "./sample-settings.json";
+import defaultLayout from "../../src/default-settings.json";
 import { PreviewFooter } from "./PreviewFooter";
 import { loadSavedSettings, persistSettings } from "./settings-store";
 
@@ -19,7 +19,7 @@ const terminalElement = document.querySelector<HTMLElement>("#terminal")!;
 const shell = document.querySelector<HTMLElement>(".terminal-shell")!;
 const chat = document.querySelector<HTMLElement>("#chat-preview")!;
 const terminalWindow = document.querySelector<HTMLElement>(".terminal-window");
-let savedSettings = SettingsSchema.parse(defaultLayout);
+let savedSettings = SettingsSchema.parse({ ...defaultLayout, colorLevel: 3 });
 let view: "editor" | "preview" = "preview";
 let mounted: ReturnType<typeof mountInkInXterm> | undefined;
 let bootPromise: Promise<void> | undefined;

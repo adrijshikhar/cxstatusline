@@ -1,7 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import defaultLayout from "../src/sample-settings.json" with { type: "json" };
+import { DEFAULT_SETTINGS } from "../../src/types/Settings";
 import packageJson from "../../package.json" with { type: "json" };
 
+/** The tool's default, in the colour level that lets the editor take hex colours. */
+const defaultLayout = { ...DEFAULT_SETTINGS, colorLevel: 3 };
 const storageKey = "cxstatusline.playground.settings.v1";
 const retired = /patch|prebuilt|pre-built|compil|--codex-version/i;
 const supportedVersionsUrl = "https://github.com/adrijshikhar/cxstatusline#%EF%B8%8F-supported-versions";

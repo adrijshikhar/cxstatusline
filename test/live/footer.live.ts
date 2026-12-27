@@ -107,11 +107,11 @@ function expectFooter(screen: string, view: View, provider: Provider, columns: n
 const GIT = [MODEL, "⎇ main", "(+0,-0)"];
 const USAGE = ["5h: 42.0%", "Weekly: 17.0%", "Session: Mock title"];
 const CONTEXT = ["Context: [█░░░░░░░░░░░░░░░] 19k/258k (7%)", "Total: 19.3k"];
-const DEFAULT_PARTS = [...GIT, "Win: 258.4k"];
+const DEFAULT_PARTS = [...GIT, "Weekly Reset: ", "Context: [█░░░░░░░░░░░░░░░] 19k/258k (7%)", "Weekly: 17.0%", `v${version}`];
 const THEME = ["#88c0d0", "#4c566a", "#5e81ac", "#b48ead", "#a3be8c"];
 
 const LAYOUTS = [
-  { name: "the default layout", settings: undefined, parts: DEFAULT_PARTS, rows: 1 },
+  { name: "the default layout", settings: undefined, parts: DEFAULT_PARTS, rows: 3 },
   { name: "three rows of Nord Powerline", settings: NORD, parts: [...GIT, ...CONTEXT, ...USAGE, "Thinking: high", "Cache Hit: 64.5%", `v${version}`], rows: 3 },
   { name: "a full-line gradient", settings: GRADIENT, parts: [...GIT, ...CONTEXT, ...USAGE, "a full line of text under one gradient, from red to blue", `v${version}`], rows: 3 },
 ];

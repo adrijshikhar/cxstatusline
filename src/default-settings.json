@@ -8,16 +8,16 @@
         "color": "hex:61AFEF"
       },
       {
-        "id": "sep-model",
+        "id": "sep-weekly-reset",
         "type": "separator"
       },
       {
-        "id": "thinking-effort",
-        "type": "thinking-effort",
-        "color": "hex:E06C75"
+        "id": "weekly-reset",
+        "type": "weekly-reset-timer",
+        "color": "hex:E5C07B"
       },
       {
-        "id": "sep-thinking",
+        "id": "sep-context-bar",
         "type": "separator"
       },
       {
@@ -26,7 +26,25 @@
         "color": "hex:98C379"
       },
       {
-        "id": "sep-context",
+        "id": "sep-git-branch",
+        "type": "separator"
+      },
+      {
+        "id": "git-branch",
+        "type": "git-branch",
+        "color": "hex:C678DD"
+      },
+      {
+        "id": "sep-git-changes",
+        "type": "separator"
+      },
+      {
+        "id": "git-changes",
+        "type": "git-changes",
+        "color": "hex:E5C07B"
+      },
+      {
+        "id": "sep-current-working-dir",
         "type": "separator"
       },
       {
@@ -36,33 +54,24 @@
         "metadata": {
           "fishStyle": "true"
         }
-      },
-      {
-        "id": "sep-cwd",
-        "type": "separator"
-      },
-      {
-        "id": "git-branch",
-        "type": "git-branch",
-        "color": "hex:C678DD"
-      },
-      {
-        "id": "sep-branch",
-        "type": "separator"
-      },
-      {
-        "id": "git-changes",
-        "type": "git-changes",
-        "color": "hex:E5C07B"
       }
     ],
     [
+      {
+        "id": "thinking-effort",
+        "type": "thinking-effort",
+        "color": "hex:E06C75"
+      },
+      {
+        "id": "sep-session-clock",
+        "type": "separator"
+      },
       {
         "id": "session-clock",
         "type": "session-clock"
       },
       {
-        "id": "sep-session",
+        "id": "sep-weekly-usage",
         "type": "separator"
       },
       {
@@ -71,16 +80,7 @@
         "color": "hex:98C379"
       },
       {
-        "id": "sep-weekly",
-        "type": "separator"
-      },
-      {
-        "id": "weekly-reset",
-        "type": "weekly-reset-timer",
-        "color": "hex:E5C07B"
-      },
-      {
-        "id": "sep-weekly-reset",
+        "id": "sep-input-speed",
         "type": "separator"
       },
       {
@@ -89,7 +89,7 @@
         "color": "hex:56B6C2"
       },
       {
-        "id": "sep-in",
+        "id": "sep-output-speed",
         "type": "separator"
       },
       {
@@ -98,7 +98,7 @@
         "color": "hex:61AFEF"
       },
       {
-        "id": "sep-out",
+        "id": "sep-tokens-cached",
         "type": "separator"
       },
       {
@@ -114,7 +114,7 @@
         "color": "hex:E06C75"
       },
       {
-        "id": "sep-memory",
+        "id": "sep-session-name",
         "type": "separator"
       },
       {
@@ -122,7 +122,7 @@
         "type": "session-name"
       },
       {
-        "id": "sep-session-name",
+        "id": "sep-claude-session-id",
         "type": "separator"
       },
       {
@@ -130,7 +130,7 @@
         "type": "claude-session-id"
       },
       {
-        "id": "sep-session-id",
+        "id": "sep-sandbox-status",
         "type": "separator"
       },
       {
@@ -138,7 +138,7 @@
         "type": "sandbox-status"
       },
       {
-        "id": "sep-sandbox",
+        "id": "sep-version",
         "type": "separator"
       },
       {
@@ -147,26 +147,5 @@
         "color": "hex:98C379"
       }
     ]
-  ],
-  "flexMode": "full",
-  "compactThreshold": 60,
-  "colorLevel": 3,
-  "defaultPaddingSide": "both",
-  "inheritSeparatorColors": false,
-  "globalBold": false,
-  "minimalistMode": false,
-  "terminalWidthCacheTtlSeconds": 5,
-  "powerline": {
-    "enabled": false,
-    "separators": [
-      "|"
-    ],
-    "separatorInvertBackground": [
-      false
-    ],
-    "startCaps": [],
-    "endCaps": [],
-    "autoAlign": true,
-    "continueThemeAcrossLines": false
-  }
+  ]
 }

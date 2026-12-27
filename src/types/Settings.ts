@@ -4,27 +4,18 @@ import { FlexModeSchema } from "./FlexMode";
 import { GlobalNumberFormatSchema } from "./NumberFormat";
 import { PowerlineConfigSchema } from "./PowerlineConfig";
 import { WidgetItemSchema } from "./Widget";
+import defaultSettings from "../default-settings.json" with { type: "json" };
 
 export const CURRENT_VERSION = 3;
 
 export const DefaultPaddingSideSchema = z.enum(["both", "left", "right"]);
 export type DefaultPaddingSide = z.infer<typeof DefaultPaddingSideSchema>;
 
+const LinesSchema = z.array(z.array(WidgetItemSchema)).min(1).max(3);
+
 export const SettingsSchema = z.object({
   version: z.literal(CURRENT_VERSION).default(CURRENT_VERSION),
-  lines: z.array(z.array(WidgetItemSchema)).min(1).max(3).default([
-    [
-      { id: "1", type: "model", color: "cyan" },
-      { id: "2", type: "separator" },
-      { id: "3", type: "context-window", color: "brightBlack" },
-      { id: "4", type: "separator" },
-      { id: "5", type: "git-branch", color: "magenta" },
-      { id: "6", type: "separator" },
-      { id: "7", type: "git-changes", color: "yellow" },
-    ],
-    [],
-    [],
-  ]),
+  lines: LinesSchema.default(LinesSchema.parse(defaultSettings.lines)),
   flexMode: FlexModeSchema.default("full"),
   compactThreshold: z.number().min(1).max(99).default(60),
   colorLevel: ColorLevelSchema.default(2),
@@ -50,4 +41,5 @@ export const SettingsSchema = z.object({
 });
 
 export type Settings = z.infer<typeof SettingsSchema>;
-export const DEFAULT_SETTINGS: Settings = SettingsSchema.parse({});
+/** What a new user sees, and what the website shows: one file for both. */
+export const DEFAULT_SETTINGS: Settings = SettingsSchema.parse(defaultSettings);

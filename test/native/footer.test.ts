@@ -111,13 +111,19 @@ const EXPECTED: Record<WidgetType, string> = {
 beforeEach(() => resetSpeedTrackerMemoryCache());
 
 describe("Footer", () => {
-  it("shows model, context and branch with the default settings", () => {
+  // Outside fullscreen Codex shows only the first row, and many terminals are 80 columns wide.
+  it("shows a new user when the limit resets, in the first 80 columns of the first row", () => {
+    const [first, ...others] = rows(footer().subject.render(snapshot()));
+    expect(first!.slice(0, 80)).toMatch(/^Model: GPT-5\.6 Terra \| Weekly Reset: \d+d \d+hr \d+m \| Context: \[[█░]{16}\]/);
+    expect(first).toContain("feat/footer | (+5,-2) | cwd: ");
+    expect(others).toHaveLength(2);
+  });
+
+  it("leaves nothing empty in the default layout when Codex sends no limits and no usage", () => {
     const { subject } = footer();
-    const text = textOf(subject.render(snapshot()));
-    expect(text).toContain("GPT-5.6 Terra");
-    expect(text).toContain("Win: 258.4k");
-    expect(text).toContain("feat/footer");
-    expect(text).toContain("(+5,-2)");
+    const drawn = rows(subject.render({ ...snapshot({ usage: null }), account: null }));
+    expect(drawn[0]).toMatch(/^Model: GPT-5\.6 Terra \| . feat\/footer \| \(\+5,-2\) \| cwd: \S+$/);
+    for (const row of drawn) expect(row).not.toMatch(/\|\s*\||^\s*\||\|\s*$|: *(\||$)|\[Loading\]/);
   });
 
   it("asks for the facts once per read, with a revision that follows the snapshot", () => {
@@ -131,7 +137,7 @@ describe("Footer", () => {
     subject.render(snapshot({ name: "renamed" }));
     expect(requests).toHaveLength(3);
     expect(requests[0]!.thread).toEqual({ id: "01a2b617-55c8-71b0-9fdd-96fe19075e2d", cwd: "/work/project" });
-    expect(requests[0]!.needs).toEqual({ pr: false, json: false, memory: false, width: false });
+    expect(requests[0]!.needs).toEqual({ pr: false, json: false, memory: true, width: false });
     expect(requests[1]!.revision).toBe(requests[0]!.revision);
     expect(requests[2]!.revision).not.toBe(requests[0]!.revision);
   });

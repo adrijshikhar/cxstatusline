@@ -341,7 +341,8 @@ describe("cxstatusline provider", () => {
   }
 
   it("memory stays level", async () => {
-    const { env, repo } = home();
+    // One row, so that the numbers below are the program's own. Three full rows add about 7 MB.
+    const { env, repo } = home([{ type: "model" }, { type: "context-window" }, { type: "git-branch" }, { type: "git-changes" }]);
     const server = provider(env);
     const reads = async (from: number, to: number) => {
       for (let i = from; i < to; i++) await server.read(`thread-${i % 300}`, repo);
