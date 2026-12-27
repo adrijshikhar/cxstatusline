@@ -650,6 +650,6 @@ test.concurrent("Every widget offers its keys", () =>
     for (const [i, [, name, keys]] of OFFERED.entries()) {
       if (i > 0) await editor.press(DOWN, new RegExp(`\\n\\n( {3}.*\\n){${i}}▶`));
       expect(editor.screen()).toContain(`▶  ${name}`);
-      expect(editor.screen()).toContain(`(c)lear, Escape back, ${keys}\n`);
+      expect(editor.screen()).toContain(`(c)lear, (r)aw value, (m)erge, Escape back, ${keys}\n`);
     }
   }));

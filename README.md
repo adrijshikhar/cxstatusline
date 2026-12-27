@@ -144,7 +144,7 @@ Codex has its own status line feature: it asks a "status line provider" for the 
 
 - The model never sees cxstatusline, and it adds nothing to the conversation.
 - Git, pull request and custom commands run in the background, so a slow one never blocks the footer.
-- cxstatusline itself contacts only the npm registry, when you run `cxstatusline update`, or `install` or `revert` on a patched setup. The pull request widget runs your own `gh`.
+- cxstatusline itself contacts only the npm registry, when you run `cxstatusline update`, or `install` or `revert` on a patched setup, and GitHub, when you let the editor install fonts. The pull request widget runs your own `gh`.
 - Settings are in `~/.config/cxstatusline/settings.json`, or under `XDG_CONFIG_HOME`.
 - What was selected before is kept in `~/.local/state/cxstatusline/native-<id>.json`, one file for each Codex home.
 - Codex writes two entries in its `config.toml`: `mcp_servers.cxstatusline` and `tui.status_line_provider`.

@@ -44,13 +44,16 @@ test("an arrow after e does not change which widget is edited", async () => {
 });
 
 test("an arrow and → change the widget the arrow chose", async () => {
-  const widgets: WidgetItem[] = [{ id: "a", type: "model" }, { id: "b", type: "session-name" }];
-  const after = await row(widgets, async (app, fast) => {
+  const after = await row([{ id: "a", type: "model" }, { id: "b", type: "session-name" }], async (app, fast) => {
     await fast(DOWN, RIGHT);
     await app.shows("Change Widget");
     await app.write("\r");
-    await app.write("\r");
+    await fast(DOWN, "\r");
     await app.shows("Edit Line 1");
   });
-  expect(after.map(({ id, type }) => ({ id, type }))).toEqual(widgets.map(({ id, type }) => ({ id, type })));
+  expect(after.map(({ id, type }) => [id, type])).toEqual([["a", "model"], ["b", "claude-session-id"]]);
+});
+
+test("a key after Escape changes nothing any more", async () => {
+  expect(await row([text("one"), text("two")], async (_, fast) => { await fast("\x1b", "d"); })).toEqual([text("one"), text("two")]);
 });

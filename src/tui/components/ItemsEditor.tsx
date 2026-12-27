@@ -148,6 +148,8 @@ export function ItemsEditor({
   const [moveMode, setMoveMode] = useState(false);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [widgetPicker, setWidgetPicker] = useState<WidgetPickerState | null>(null);
+  const latestPicker = useRef(widgetPicker);
+  latestPicker.current = widgetPicker;
   const [pickerNewWidget, setPickerNewWidget] = useState<Omit<WidgetItem, "type"> | null>(null);
   const [customEditor, setCustomEditor] = useState<CustomEditorWidgetState | null>(null);
   // Keys can arrive faster than the row is drawn, and each must see what the one before did.
@@ -313,20 +315,18 @@ export function ItemsEditor({
     if (customEditor) return;
     if (showClearConfirm) return;
     if (widgetPicker) {
+      if (!latestPicker.current) return;
       handlePickerInputMode({
         input,
         key,
-        widgetPicker,
+        widgetPicker: latestPicker.current,
         widgetCatalog,
         widgetCategories,
         setWidgetPicker: (value) => {
-          setWidgetPicker((prev) => {
-            const next = typeof value === "function" ? value(prev) : value;
-            if (!next) {
-              setPickerNewWidget(null);
-            }
-            return next;
-          });
+          const next = typeof value === "function" ? value(latestPicker.current) : value;
+          latestPicker.current = next;
+          if (!next) setPickerNewWidget(null);
+          setWidgetPicker(next);
         },
         applyWidgetPickerSelection,
       });
@@ -344,7 +344,7 @@ export function ItemsEditor({
       widgets: now.widgets,
       selectedIndex: now.selectedIndex,
       separatorChars: ["|", "-", ",", " "],
-      onBack,
+      onBack: () => leaveFor(onBack)(undefined),
       onUpdate: updateNow,
       setSelectedIndex: selectNow,
       setMoveMode: moveNow,
@@ -545,7 +545,10 @@ export function ItemsEditor({
 
   const current = widgets[selectedIndex];
   const customLabels = customKeybindsFor(current ? getWidgetImpl(current.type) : null, current).map((entry) => entry.label).join(", ");
-  const normalHelp = "↑↓ select, ←→ change, Enter move, (a)dd, (i)nsert, (d)elete, (k)opy, (c)lear, Escape back";
+  const ownHelp = !current || current.type === "flex-separator" ? ""
+    : current.type === "separator" ? "Space character, "
+    : `(r)aw value, (m)erge, ${settings.powerline.enabled && settings.powerline.autoAlign ? "(x) no alignment, " : ""}`;
+  const normalHelp = `↑↓ select, ←→ change, Enter move, (a)dd, (i)nsert, (d)elete, (k)opy, (c)lear, ${ownHelp}Escape back`;
 
   return (
     <Box flexDirection="column">

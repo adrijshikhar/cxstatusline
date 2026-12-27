@@ -57,6 +57,12 @@ function sanitizeStringArray(value: unknown, fallback: string[]): string[] {
         : fallback;
 }
 
+/** An override of the text colour is in force. A gradient needs more than 16 colours. */
+function overridesForeground(settings: Settings, colorLevel: ColorLevelString): boolean {
+    const override = settings.overrideForegroundColor;
+    return Boolean(override && override !== 'none' && !(colorLevel === 'ansi16' && isGradientSpec(override)));
+}
+
 /**
  * Whether pre-rendered content keeps its own SGR styling. It does not when colour is off or when a
  * solid override foreground must win; then the widget's codes are stripped and the normal styling
@@ -70,8 +76,7 @@ function resolveStyledText(
 ): { text: string; styled: boolean } {
     if (!styled)
         return { text: content, styled: false };
-    const fgOverride = settings.overrideForegroundColor;
-    if (colorLevel === 'none' || (fgOverride && fgOverride !== 'none'))
+    if (colorLevel === 'none' || overridesForeground(settings, colorLevel))
         return { text: stripSgrCodes(content), styled: false };
     return { text: content, styled: true };
 }
@@ -83,9 +88,7 @@ function resolveStyledText(
 function continueColor(text: string, color: string | undefined, settings: Settings, colorLevel: ColorLevelString): string {
     if (!text.includes('\x1b'))
         return text;
-    const override = settings.overrideForegroundColor;
-    const overridden = override && override !== 'none' && !(colorLevel === 'ansi16' && isGradientSpec(override));
-    if (colorLevel === 'none' || overridden)
+    if (colorLevel === 'none' || overridesForeground(settings, colorLevel))
         return stripSgrCodes(text);
     return text.split('\x1b[39m').join(getColorAnsiCode(color, colorLevel) || '\x1b[39m');
 }
