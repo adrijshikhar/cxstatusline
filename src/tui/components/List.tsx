@@ -1,6 +1,6 @@
 import type { ForegroundColorName } from "chalk";
 import { Box, Text, useInput, type BoxProps } from "ink";
-import { useEffect, useMemo, useRef, useState, type PropsWithChildren } from "react";
+import { useMemo, useRef, useState, type PropsWithChildren } from "react";
 
 export interface ListEntry<V = string | number> {
   label: string;
@@ -34,8 +34,13 @@ export function List<V = string | number>({
   maxVisibleItems,
   ...boxProps
 }: ListProps<V>): React.JSX.Element {
-  const [selectedIndex, setSelectedIndex] = useState(initialSelection);
-  const latestOnSelectionChange = useRef(onSelectionChange);
+  const [selection, setSelection] = useState(initialSelection);
+  // Taken over while drawing, not in an effect: a key pressed before the effect ran would be undone.
+  const [given, setGiven] = useState(initialSelection);
+  if (given !== initialSelection) {
+    setGiven(initialSelection);
+    setSelection(initialSelection);
+  }
   const displayedItems = useMemo(
     () => showBackButton ? [...items, "-" as const, { label: "← Back", value: "back" as V }] : [...items],
     [items, showBackButton],
@@ -43,6 +48,10 @@ export function List<V = string | number>({
   const selectableItems = displayedItems.filter(
     (item): item is ListEntry<V> => item !== "-" && !item.disabled,
   );
+  const selectedIndex = Math.min(selection, Math.max(0, selectableItems.length - 1));
+  // Keys can arrive faster than the list is drawn.
+  const latestIndex = useRef(selectedIndex);
+  latestIndex.current = selectedIndex;
   const selectedItem = selectableItems[selectedIndex];
   const firstVisible = maxVisibleItems && selectableItems.length > maxVisibleItems
     ? Math.max(0, Math.min(selectedIndex, selectableItems.length - maxVisibleItems))
@@ -51,33 +60,23 @@ export function List<V = string | number>({
     ? selectableItems.slice(firstVisible, firstVisible + maxVisibleItems)
     : displayedItems;
 
-  useEffect(() => {
-    latestOnSelectionChange.current = onSelectionChange;
-  }, [onSelectionChange]);
-
-  useEffect(() => {
-    setSelectedIndex(Math.min(initialSelection, Math.max(0, selectableItems.length - 1)));
-  }, [initialSelection, selectableItems.length]);
-
-  useEffect(() => {
-    if (selectedItem) latestOnSelectionChange.current?.(selectedItem.value, selectedIndex);
-  }, [selectedIndex, selectedItem]);
-
   useInput((_, key) => {
-    if (!selectableItems.length) return;
-    if (key.upArrow) {
-      setSelectedIndex((current) => current === 0
-        ? (wrapNavigation ? selectableItems.length - 1 : 0)
-        : current - 1);
+    const current = latestIndex.current;
+    const last = selectableItems.length - 1;
+    const item = selectableItems[current];
+    if (!item) return;
+    if (key.return) {
+      onSelect(item.value, current);
       return;
     }
-    if (key.downArrow) {
-      setSelectedIndex((current) => current === selectableItems.length - 1
-        ? (wrapNavigation ? 0 : selectableItems.length - 1)
-        : current + 1);
-      return;
-    }
-    if (key.return && selectedItem) onSelect(selectedItem.value, selectedIndex);
+    if (!key.upArrow && !key.downArrow) return;
+    const next = key.upArrow
+      ? (current > 0 ? current - 1 : wrapNavigation ? last : 0)
+      : (current < last ? current + 1 : wrapNavigation ? 0 : last);
+    if (next === current) return;
+    latestIndex.current = next;
+    setSelection(next);
+    onSelectionChange?.(selectableItems[next]!.value, next);
   });
 
   return (

@@ -16,27 +16,15 @@ describe("parsePayload", () => {
     expect(p.session?.run_state).toBe("ready");
     expect(p.session?.started_at).toBe("2026-09-02T10:00:00Z");
     expect(p.session?.thread_title).toBe("dsl");
-  });
-
-  test("carries Codex's own enum identifiers, never display strings", () => {
-    const p = parsePayload(golden);
+    // Codex's own identifiers, not what it displays
     expect(p.session?.approval_mode).toBe("on-request");
     expect(p.session?.permissions).toBe("workspace-write");
   });
 
-  test("accepts a payload with every optional field absent", () => {
+  test("treats null the same as absent, at every level", () => {
     expect(parsePayload('{"payload_version":1}')).toEqual({ payload_version: 1 });
-  });
-
-  test("treats null values the same as absent", () => {
-    const p = parsePayload('{"payload_version":1,"git":{"branch":null,"pr":null}}');
-    expect(p.git?.branch).toBeUndefined();
-    expect(p.git?.pr).toBeUndefined();
-  });
-
-  test("accepts null model, git, usage, session objects", () => {
-    const p = parsePayload('{"payload_version":1,"model":null,"git":null,"usage":null,"session":null}');
-    expect(p).toEqual({ payload_version: 1 });
+    expect(parsePayload('{"payload_version":1,"model":null,"git":null,"usage":null,"session":null}')).toEqual({ payload_version: 1 });
+    expect(parsePayload('{"payload_version":1,"git":{"branch":null,"pr":null}}').git).toEqual({});
   });
 
   test("ignores unknown keys at every level", () => {

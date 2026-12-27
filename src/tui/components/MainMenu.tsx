@@ -2,7 +2,7 @@ import { Box, Text } from "ink";
 import React from "react";
 import { List, type ListEntry } from "./List";
 
-export type MainMenuOption = "lines" | "colors" | "powerline" | "overrides" | "export" | "import" | "save" | "discard";
+export type MainMenuOption = "lines" | "colors" | "powerline" | "overrides" | "width" | "export" | "import" | "save" | "discard";
 
 export function buildMainMenuItems(): readonly (ListEntry<MainMenuOption> | "-")[] {
   return [
@@ -10,6 +10,7 @@ export function buildMainMenuItems(): readonly (ListEntry<MainMenuOption> | "-")
     { label: "Colors", value: "colors", description: "Set widget foreground, background, bold, and dim styling." },
     { label: "Powerline", value: "powerline", description: "Toggle Powerline rendering and its existing themes." },
     { label: "Global Overrides", value: "overrides", description: "Set padding, separators, and global display overrides." },
+    { label: "Terminal Width", value: "width", description: "Set how much of the row's width the footer uses." },
     "-",
     { label: "Export", value: "export", description: "Write the current in-memory configuration to a JSON file." },
     { label: "Import", value: "import", description: "Replace the in-memory configuration from a valid v2 JSON file." },

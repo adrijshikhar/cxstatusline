@@ -148,8 +148,30 @@ export function ItemsEditor({
   const [moveMode, setMoveMode] = useState(false);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [widgetPicker, setWidgetPicker] = useState<WidgetPickerState | null>(null);
+  const latestPicker = useRef(widgetPicker);
+  latestPicker.current = widgetPicker;
   const [pickerNewWidget, setPickerNewWidget] = useState<Omit<WidgetItem, "type"> | null>(null);
   const [customEditor, setCustomEditor] = useState<CustomEditorWidgetState | null>(null);
+  // Keys can arrive faster than the row is drawn, and each must see what the one before did.
+  // `leaving`: another screen opens, and the keys until it is drawn belong to neither.
+  const latest = useRef({ widgets, selectedIndex, moveMode, leaving: false });
+  latest.current = { widgets, selectedIndex, moveMode, leaving: false };
+  const updateNow = (next: WidgetItem[]): void => {
+    latest.current = { ...latest.current, widgets: next };
+    onUpdate(next);
+  };
+  const selectNow = (index: number): void => {
+    latest.current = { ...latest.current, selectedIndex: index };
+    setSelectedIndex(index);
+  };
+  const moveNow = (on: boolean): void => {
+    latest.current = { ...latest.current, moveMode: on };
+    setMoveMode(on);
+  };
+  const leaveFor = <T,>(open: (next: T) => void) => (next: T): void => {
+    latest.current = { ...latest.current, leaving: true };
+    open(next);
+  };
   const { stdout } = useStdout();
   const widgetCatalog = useMemo(buildCatalog, []);
   const widgetCategories = useMemo(() => ["All", ...new Set(widgetCatalog.map((entry) => entry.category))], [widgetCatalog]);
@@ -189,6 +211,7 @@ export function ItemsEditor({
 
   const openWidgetPicker = (action: WidgetPickerAction): void => {
     if (widgetCatalog.length === 0) return;
+    const { widgets, selectedIndex } = latest.current;
     const currentType = widgets[selectedIndex]?.type;
     const selectedType = action === "change" ? currentType ?? null : null;
     const backgroundColor = action === "change"
@@ -223,6 +246,7 @@ export function ItemsEditor({
       onUpdate(placement.widgets);
       setSelectedIndex(placement.selectedIndex);
     }
+    latestPicker.current = null;
     setWidgetPicker(null);
     setPickerNewWidget(null);
   };
@@ -292,43 +316,43 @@ export function ItemsEditor({
     if (customEditor) return;
     if (showClearConfirm) return;
     if (widgetPicker) {
+      if (!latestPicker.current) return;
       handlePickerInputMode({
         input,
         key,
-        widgetPicker,
+        widgetPicker: latestPicker.current,
         widgetCatalog,
         widgetCategories,
         setWidgetPicker: (value) => {
-          setWidgetPicker((prev) => {
-            const next = typeof value === "function" ? value(prev) : value;
-            if (!next) {
-              setPickerNewWidget(null);
-            }
-            return next;
-          });
+          const next = typeof value === "function" ? value(latestPicker.current) : value;
+          latestPicker.current = next;
+          if (!next) setPickerNewWidget(null);
+          setWidgetPicker(next);
         },
         applyWidgetPickerSelection,
       });
       return;
     }
-    if (moveMode) {
-      handleMoveInputMode({ key, widgets, selectedIndex, onUpdate, setSelectedIndex, setMoveMode });
+    const now = latest.current;
+    if (now.leaving) return;
+    if (now.moveMode) {
+      handleMoveInputMode({ key, widgets: now.widgets, selectedIndex: now.selectedIndex, onUpdate: updateNow, setSelectedIndex: selectNow, setMoveMode: moveNow });
       return;
     }
     handleNormalInputMode({
       input,
       key,
-      widgets,
-      selectedIndex,
+      widgets: now.widgets,
+      selectedIndex: now.selectedIndex,
       separatorChars: ["|", "-", ",", " "],
-      onBack,
-      onUpdate,
-      setSelectedIndex,
-      setMoveMode,
-      setShowClearConfirm,
-      openWidgetPicker,
+      onBack: () => leaveFor(onBack)(undefined),
+      onUpdate: updateNow,
+      setSelectedIndex: selectNow,
+      setMoveMode: moveNow,
+      setShowClearConfirm: leaveFor(setShowClearConfirm),
+      openWidgetPicker: leaveFor(openWidgetPicker),
       getWidgetImpl,
-      setCustomEditorWidget: setCustomEditor,
+      setCustomEditorWidget: leaveFor(setCustomEditor),
     });
   });
 
@@ -522,7 +546,10 @@ export function ItemsEditor({
 
   const current = widgets[selectedIndex];
   const customLabels = customKeybindsFor(current ? getWidgetImpl(current.type) : null, current).map((entry) => entry.label).join(", ");
-  const normalHelp = "↑↓ select, ←→ change, Enter move, (a)dd, (i)nsert, (d)elete, (k)opy, (c)lear, Escape back";
+  const ownHelp = !current || current.type === "flex-separator" ? ""
+    : current.type === "separator" ? "Space character, "
+    : `(r)aw value, (m)erge, ${settings.powerline.enabled && settings.powerline.autoAlign ? "(x) no alignment, " : ""}`;
+  const normalHelp = `↑↓ select, ←→ change, Enter move, (a)dd, (i)nsert, (d)elete, (k)opy, (c)lear, ${ownHelp}Escape back`;
 
   return (
     <Box flexDirection="column">

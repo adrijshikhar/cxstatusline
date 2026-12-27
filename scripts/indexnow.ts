@@ -22,9 +22,6 @@ export function resolveClaudeSeoPath(
     join(home, ".gemini/config/plugins/agents-skills/skills/seo/scripts/claude-seo"),
     join(home, ".agents/skills/seo/scripts/claude-seo"),
     join(home, ".claude/skills/seo/scripts/claude-seo"),
-    join(home, ".aim/profiles/bot/.agents/skills/seo/scripts/claude-seo"),
-    join(home, ".aim/profiles/rs/.gemini/config/skills/seo/scripts/claude-seo"),
-    join(home, ".aim/profiles/work/.gemini/config/skills/seo/scripts/claude-seo"),
   ];
   for (const candidate of candidates) {
     if (existsSync(candidate)) {

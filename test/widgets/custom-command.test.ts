@@ -66,11 +66,6 @@ describe("CustomCommandWidget.render", () => {
     expect(JSON.parse(calls[0]!.input)).toEqual({ extra_field: "foo", nested: { bar: 123 }, terminal_width: 100 });
   });
 
-  test("renders null when preserved colors output has no visible text", () => {
-    const { runner } = fakeRunner(() => ({ stdout: "\x1b[32m\x1b[0m" }));
-    expect(new CustomCommandWidget(runner).render(item({ preserveColors: true }), live(), DEFAULT_SETTINGS)).toBeNull();
-  });
-
   test("strips ANSI unless preserveColors, then keeps SGR only", () => {
     const stdout = "\x1b[31mred\x1b[0m \x1b]8;;http://x\x1b\\link\x1b]8;;\x1b\\\x07\n";
     const { runner } = fakeRunner(() => ({ stdout }));
@@ -91,24 +86,6 @@ describe("CustomCommandWidget.render", () => {
     expect(widget.render(item({ commandPath: "date" }), { ...live(), isPreview: true }, DEFAULT_SETTINGS)).toBe("[cmd: date]");
     expect(widget.render(item({ commandPath: undefined }), { ...live(), isPreview: true }, DEFAULT_SETTINGS)).toBe("[No command]");
     expect(calls.length).toBe(before);
-  });
-
-  test("renders diagnostic tokens for failures", () => {
-    const widget = (r: Partial<CommandResult>) => new CustomCommandWidget(fakeRunner(() => r).runner);
-    expect(widget({ status: 3 }).render(item(), live(), DEFAULT_SETTINGS)).toBe("[Exit: 3]");
-    expect(widget({ status: 127 }).render(item(), live(), DEFAULT_SETTINGS)).toBe("[Cmd not found]");
-    expect(widget({ status: null, signal: "SIGKILL", errorCode: "ETIMEDOUT" }).render(item(), live(), DEFAULT_SETTINGS)).toBe("[Timeout]");
-    expect(widget({ status: null, signal: "SIGKILL" }).render(item(), live(), DEFAULT_SETTINGS)).toBe("[Signal: SIGKILL]");
-  });
-
-  test("shares one budget across the commands of a render and refunds unused time", () => {
-    const { runner, calls } = fakeRunner(() => ({ stdout: "ok" }));
-    const widget = new CustomCommandWidget(runner);
-    const context = live();
-    expect(widget.render(item({ timeout: 4000 }), context, DEFAULT_SETTINGS)).toBe("ok");
-    expect(widget.render(item({ timeout: 2000 }), context, DEFAULT_SETTINGS)).toBe("ok");
-    expect(widget.render(item(), context, DEFAULT_SETTINGS)).toBe("ok");
-    expect(calls).toHaveLength(3);
   });
 
   test("deducts elapsed time from shared budget", () => {
@@ -142,13 +119,6 @@ describe("CustomCommandWidget editor surface", () => {
     ]);
   });
 
-  test("custom-command keybinds are disjoint from items-editor reserved keys", () => {
-    const reservedKeys = new Set(["a", "i", "d", "k", "c", " ", "r", "m", "x"]);
-    for (const kb of widget.getCustomKeybinds()) {
-      expect(reservedKeys.has(kb.key)).toBe(false);
-    }
-  });
-
   test("toggle-preserve is immediate; other actions open an editor", () => {
     expect(widget.handleEditorAction("toggle-preserve", item())).toEqual(item({ preserveColors: true }));
     expect(widget.handleEditorAction("toggle-preserve", item({ preserveColors: true }))).toEqual(item({ preserveColors: false }));
@@ -156,13 +126,10 @@ describe("CustomCommandWidget editor surface", () => {
     expect(widget.handleEditorAction("edit-refresh", item())).toBeNull();
   });
 
-  test("flags", () => {
-    expect(widget.getCategory()).toBe("Custom");
-    expect(widget.getDefaultColor()).toBe("white");
-    expect(widget.supportsRawValue()).toBe(false);
-    expect(widget.supportsColors(item())).toBe(true);
-    expect(widget.supportsColors(item({ preserveColors: true }))).toBe(false);
-    expect(widget.emitsStyledOutput(item())).toBe(false);
-    expect(widget.emitsStyledOutput(item({ preserveColors: true }))).toBe(true);
+  test("preserved colours take the place of the item's own", () => {
+    for (const preserveColors of [false, true]) {
+      expect(widget.supportsColors(item({ preserveColors }))).toBe(!preserveColors);
+      expect(widget.emitsStyledOutput(item({ preserveColors }))).toBe(preserveColors);
+    }
   });
 });

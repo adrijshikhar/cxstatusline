@@ -1,16 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { RenderContext } from "../src/types/RenderContext";
-import {
-  DEFAULT_SETTINGS,
-  type Settings,
-} from "../src/types/Settings";
-import type { WidgetItem } from "../src/types/Widget";
-import { getVisibleWidth } from "../src/utils/ansi";
-import {
-  calculateMaxWidthsFromPreRendered,
-  preRenderAllWidgets,
-  renderStatusLine,
-} from "../src/utils/renderer";
+import { DEFAULT_SETTINGS } from "../src/types/Settings";
 import {
   buildTerminalWidthItems,
   getTerminalWidthSelectionIndex,
@@ -67,31 +56,5 @@ describe("TerminalWidthMenu helpers", () => {
     expect(validateCompactThresholdInput("100")).toContain("between 1 and 99");
     expect(validateCompactThresholdInput("abc")).toContain("valid number");
     expect(validateCompactThresholdInput("")).toContain("valid number");
-  });
-});
-
-describe("TerminalWidthMenu descriptions", () => {
-  it("describes the columns full width always actually reserves", () => {
-    const terminalWidth = 50;
-    const widgets: WidgetItem[] = [
-      { id: "left", type: "custom-text", customText: "LEFT" },
-      { id: "flex", type: "flex-separator" },
-      { id: "right", type: "custom-text", customText: "RIGHT" },
-    ];
-    const settings: Settings = { ...DEFAULT_SETTINGS, flexMode: "full" };
-    const context: RenderContext = {
-      isPreview: false,
-      terminalWidth,
-      data: { payload_version: 1 },
-      now: new Date(0),
-    };
-    const preRenderedLines = preRenderAllWidgets([widgets], settings, context);
-    const maxWidths = calculateMaxWidthsFromPreRendered(preRenderedLines, settings);
-    const line = renderStatusLine(widgets, settings, context, preRenderedLines[0] ?? [], maxWidths);
-    const reserved = terminalWidth - getVisibleWidth(line);
-
-    const fullItem = buildTerminalWidthItems("full", 60)[0];
-
-    expect(fullItem?.description).toContain(`minus ${reserved} characters`);
   });
 });

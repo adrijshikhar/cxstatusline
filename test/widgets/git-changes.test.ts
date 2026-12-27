@@ -1,69 +1,17 @@
-import { describe, expect, it } from "bun:test";
+import { expect, it } from "bun:test";
 import { DEFAULT_SETTINGS } from "../../src/types/Settings";
 import type { RenderContext } from "../../src/types/RenderContext";
-import type { WidgetItem } from "../../src/types/Widget";
 import { GitChangesWidget } from "../../src/widgets/GitChanges";
 
-describe("GitChangesWidget symbol overrides", () => {
-  const widget = new GitChangesWidget();
-  const previewContext: RenderContext = {
-    data: { payload_version: 1 },
-    now: new Date(0),
-    terminalWidth: 80,
-    isPreview: true,
-  };
+const data = { payload_version: 1 as const, git: { changes: { additions: 12, deletions: 3 } }, session: { cwd: "/nonexistent/path/for/test" } };
 
-  it("renders default symbols in preview", () => {
-    const item: WidgetItem = { id: "1", type: "git-changes" };
-    expect(widget.render(item, previewContext, DEFAULT_SETTINGS)).toBe("(+42,-10)");
-  });
-
-  it("renders custom slot overrides", () => {
-    const item: WidgetItem = {
-      id: "1",
-      type: "git-changes",
-      metadata: { symbolInsertions: "▲", symbolDeletions: "▼" },
-    };
-    expect(widget.render(item, previewContext, DEFAULT_SETTINGS)).toBe("(▲42,▼10)");
-  });
-
-  it("drops symbols on empty override", () => {
-    const item: WidgetItem = {
-      id: "1",
-      type: "git-changes",
-      metadata: { symbolInsertions: "", symbolDeletions: "" },
-    };
-    expect(widget.render(item, previewContext, DEFAULT_SETTINGS)).toBe("(42,10)");
-  });
-
-  it("exposes glyph keybind 'g'", () => {
-    const keys = (widget.getCustomKeybinds?.() ?? []).map((k) => k.key);
-    expect(keys).toContain("g");
-  });
-
-  it("renders custom slot overrides in live mode", () => {
-    const context: RenderContext = {
-      data: {
-        payload_version: 1,
-        git: { changes: { additions: 15, deletions: 3 } },
-        session: { cwd: "/nonexistent/path/for/test" },
-      },
-      now: new Date(0),
-      terminalWidth: 80,
-      isPreview: false,
-    };
-    const item: WidgetItem = {
-      id: "1",
-      type: "git-changes",
-      metadata: { symbolInsertions: "+", symbolDeletions: "-" },
-    };
-    expect(widget.render(item, context, DEFAULT_SETTINGS)).toBe("(+15,-3)");
-
-    const customItem: WidgetItem = {
-      id: "1",
-      type: "git-changes",
-      metadata: { symbolInsertions: "▲", symbolDeletions: "▼" },
-    };
-    expect(widget.render(customItem, context, DEFAULT_SETTINGS)).toBe("(▲15,▼3)");
-  });
+it.each([
+  [undefined, "(+12,-3)", "(+42,-10)"],
+  [{ symbolInsertions: "▲", symbolDeletions: "▼" }, "(▲12,▼3)", "(▲42,▼10)"],
+  [{ symbolInsertions: "", symbolDeletions: "" }, "(12,3)", "(42,10)"],
+])("with the symbols %j shows %s, and %s in preview", (metadata, live, preview) => {
+  for (const [isPreview, expected] of [[false, live], [true, preview]] as const) {
+    const context: RenderContext = { data, now: new Date(0), terminalWidth: 80, isPreview };
+    expect(new GitChangesWidget().render({ id: "1", type: "git-changes", metadata }, context, DEFAULT_SETTINGS)).toBe(expected);
+  }
 });

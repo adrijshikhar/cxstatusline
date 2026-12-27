@@ -71,7 +71,7 @@ export class ThinkingEffortWidget implements Widget {
   getCustomKeybinds(): CustomKeybind[] {
     return [
       { key: 'b', label: '(b)rackets', action: CYCLE_BRACKETS_ACTION },
-      { key: 'c', label: '(c)olors', action: TOGGLE_LEVEL_COLORS_ACTION }
+      { key: 'l', label: '(l)evel colors', action: TOGGLE_LEVEL_COLORS_ACTION }
     ];
   }
   supportsRawValue(): boolean { return true; }

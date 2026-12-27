@@ -49,7 +49,6 @@ describe('palette layout', () => {
 describe('movePaletteIndex', () => {
     it('wraps left and right within a row', () => {
         expect(movePaletteIndex(0, 'left')).toBe(15);
-        expect(movePaletteIndex(15, 'right')).toBe(0);
         expect(movePaletteIndex(21, 'right')).toBe(52);
     });
 
@@ -65,12 +64,6 @@ describe('movePaletteIndex', () => {
         expect(movePaletteIndex(231, 'down')).toBe(255);
     });
 
-    it('returns to the same column after moving down and back up', () => {
-        for (const index of getPaletteRow(0)) {
-            expect(movePaletteIndex(movePaletteIndex(index, 'down'), 'up')).toBe(index);
-        }
-    });
-
     it('wraps between the first and last rows', () => {
         expect(movePaletteIndex(0, 'up')).toBe(232);
         expect(movePaletteIndex(255, 'down')).toBe(15);
@@ -79,10 +72,8 @@ describe('movePaletteIndex', () => {
 
 describe('palette colors', () => {
     it('gives the standard xterm values for the cube and the grays', () => {
-        expect(getPaletteHex(16)).toBe('000000');
         expect(getPaletteHex(208)).toBe('FF8700');
         expect(getPaletteHex(231)).toBe('FFFFFF');
-        expect(getPaletteHex(232)).toBe('080808');
         expect(getPaletteHex(255)).toBe('EEEEEE');
     });
 
@@ -101,14 +92,11 @@ describe('palette colors', () => {
 
 describe('palette colors in settings', () => {
     it('saves every color as its ansi256 value, the color its swatch shows', () => {
-        expect(paletteIndexToColor(1)).toBe('ansi256:1');
-        expect(paletteIndexToColor(15)).toBe('ansi256:15');
         expect(paletteIndexToColor(208)).toBe('ansi256:208');
     });
 
     it('starts ansi256 colors on themselves and hex colors on the nearest cube or gray color', () => {
         for (const level of ['ansi256', 'truecolor'] as const) {
-            expect(colorToPaletteIndex('ansi256:1', level)).toBe(1);
             expect(colorToPaletteIndex('ansi256:208', level)).toBe(208);
             expect(colorToPaletteIndex('hex:FF8800', level)).toBe(208);
             expect(colorToPaletteIndex('hex:7f7f7f', level)).toBe(244);

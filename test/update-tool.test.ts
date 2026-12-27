@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { describe, expect, test } from "bun:test";
-import { runUpdateTool, detectInstallType, type UpdateToolDeps } from "../src/commands/update-tool";
+import { runUpdateTool, type UpdateToolDeps } from "../src/commands/update-tool";
 
 function mockIo() {
   const out: string[] = [];
@@ -19,25 +19,9 @@ function mockIo() {
 }
 
 describe("update-tool", () => {
-  test("reports already up to date when current version equals latest", async () => {
+  test.each(["0.9.1", "0.9.0"])("0.9.1 is up to date when the latest is %s", async (latest) => {
     const { io, out } = mockIo();
-    const deps: UpdateToolDeps = {
-      fetchLatestVersion: async () => "0.9.1",
-      currentVersion: "0.9.1",
-    };
-    const code = await runUpdateTool([], io, deps);
-    expect(code).toBe(0);
-    expect(out.join("")).toContain("cxstatusline is already up to date (0.9.1)");
-  });
-
-  test("reports already up to date when current version is ahead of latest", async () => {
-    const { io, out } = mockIo();
-    const deps: UpdateToolDeps = {
-      fetchLatestVersion: async () => "0.9.0",
-      currentVersion: "0.9.1",
-    };
-    const code = await runUpdateTool([], io, deps);
-    expect(code).toBe(0);
+    expect(await runUpdateTool([], io, { fetchLatestVersion: async () => latest, currentVersion: "0.9.1" })).toBe(0);
     expect(out.join("")).toContain("cxstatusline is already up to date (0.9.1)");
   });
 
@@ -58,62 +42,30 @@ describe("update-tool", () => {
     expect(executed).toBe(false);
   });
 
-  test("updates via npm when installType is npm", async () => {
-    const { io, out } = mockIo();
-    const commandsRun: string[] = [];
-    const deps: UpdateToolDeps = {
-      fetchLatestVersion: async () => "0.9.2",
-      currentVersion: "0.9.1",
-      detectInstallType: () => ({ type: "npm" }),
-      execCommand: (cmd, args) => {
-        commandsRun.push(`${cmd} ${args.join(" ")}`);
-        return { status: 0, stdout: "", stderr: "" };
-      },
-    };
-    const code = await runUpdateTool([], io, deps);
-    expect(code).toBe(0);
-    expect(commandsRun).toEqual(["npm install -g cxstatusline@latest"]);
-    expect(out.join("")).toContain("Successfully updated cxstatusline to 0.9.2");
-  });
-
-  test("updates via bun when installType is bun", async () => {
-    const { io, out } = mockIo();
-    const commandsRun: string[] = [];
-    const deps: UpdateToolDeps = {
-      fetchLatestVersion: async () => "0.9.2",
-      currentVersion: "0.9.1",
-      detectInstallType: () => ({ type: "bun" }),
-      execCommand: (cmd, args) => {
-        commandsRun.push(`${cmd} ${args.join(" ")}`);
-        return { status: 0, stdout: "", stderr: "" };
-      },
-    };
-    const code = await runUpdateTool([], io, deps);
-    expect(code).toBe(0);
-    expect(commandsRun).toEqual(["bun add -g cxstatusline@latest"]);
-    expect(out.join("")).toContain("Successfully updated cxstatusline to 0.9.2");
-  });
-
-  test("updates via git when installType is git checkout", async () => {
-    const { io, out } = mockIo();
-    const commandsRun: string[] = [];
-    const deps: UpdateToolDeps = {
-      fetchLatestVersion: async () => "0.9.2",
-      currentVersion: "0.9.1",
-      detectInstallType: () => ({ type: "git", repoDir: "/path/to/repo" }),
-      execCommand: (cmd, args) => {
-        commandsRun.push(`${cmd} ${args.join(" ")}`);
-        return { status: 0, stdout: "", stderr: "" };
-      },
-    };
-    const code = await runUpdateTool([], io, deps);
-    expect(code).toBe(0);
-    expect(commandsRun).toEqual([
+  // Bun takes --cwd only after the subcommand
+  test.each([
+    [{ type: "npm" }, ["npm install -g cxstatusline@latest"], "Successfully updated cxstatusline to 0.9.2"],
+    [{ type: "bun" }, ["bun add -g cxstatusline@latest"], "Successfully updated cxstatusline to 0.9.2"],
+    [{ type: "git", repoDir: "/path/to/repo" }, [
       "git -C /path/to/repo pull origin main",
       "bun install --cwd /path/to/repo --frozen-lockfile",
       "bun run --cwd /path/to/repo build",
-    ]);
-    expect(out.join("")).toContain("Successfully updated cxstatusline from git checkout");
+    ], "Successfully updated cxstatusline from git checkout"],
+  ] as const)("updates %j the way it was installed", async (install, commands, said) => {
+    const { io, out } = mockIo();
+    const ran: string[] = [];
+    const code = await runUpdateTool([], io, {
+      fetchLatestVersion: async () => "0.9.2",
+      currentVersion: "0.9.1",
+      detectInstallType: () => install,
+      execCommand: (cmd, args) => {
+        ran.push(`${cmd} ${args.join(" ")}`);
+        return { status: 0, stdout: "", stderr: "" };
+      },
+    });
+    expect(code).toBe(0);
+    expect(ran).toEqual([...commands]);
+    expect(out.join("")).toContain(said);
   });
 
   test("handles registry lookup failure gracefully", async () => {
@@ -139,30 +91,6 @@ describe("update-tool", () => {
     expect(code).toBe(1);
     expect(err.join("")).toContain("Failed to update cxstatusline");
     expect(err.join("")).toContain("EACCES permission denied");
-  });
-
-  test("bun command argument ordering places subcommand before --cwd", async () => {
-    const { io } = mockIo();
-    const commandsRun: { cmd: string; args: string[] }[] = [];
-    const deps: UpdateToolDeps = {
-      fetchLatestVersion: async () => "0.9.2",
-      currentVersion: "0.9.1",
-      detectInstallType: () => ({ type: "git", repoDir: "/path/to/repo" }),
-      execCommand: (cmd, args) => {
-        commandsRun.push({ cmd, args });
-        return { status: 0, stdout: "", stderr: "" };
-      },
-    };
-    const code = await runUpdateTool([], io, deps);
-    expect(code).toBe(0);
-
-    const installCmd = commandsRun.find((c) => c.cmd === "bun" && c.args.includes("install"));
-    expect(installCmd?.args[0]).toBe("install");
-    expect(installCmd?.args[1]).toBe("--cwd");
-
-    const buildCmd = commandsRun.find((c) => c.cmd === "bun" && c.args.includes("build"));
-    expect(buildCmd?.args[0]).toBe("run");
-    expect(buildCmd?.args[1]).toBe("--cwd");
   });
 
   test("bun install and run args are accepted by real bun cli without script-not-found error", () => {

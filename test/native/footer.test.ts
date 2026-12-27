@@ -6,6 +6,8 @@ import { Footer } from "../../src/native/footer";
 import { toTree, type UiNode } from "../../src/native/tree";
 import { resolvePaths } from "../../src/paths";
 import { CURRENT_VERSION, DEFAULT_SETTINGS, type Settings } from "../../src/types/Settings";
+import { getVisibleWidth } from "../../src/utils/ansi";
+import { renderStatusLines } from "../../src/utils/renderer";
 import type { WidgetItem, WidgetType } from "../../src/types/Widget";
 import { resetSpeedTrackerMemoryCache } from "../../src/utils/speed-tracker";
 import { WIDGET_MANIFEST } from "../../src/utils/widget-manifest";
@@ -124,6 +126,28 @@ describe("Footer", () => {
     const drawn = rows(subject.render({ ...snapshot({ usage: null }), account: null }));
     expect(drawn[0]).toMatch(/^Model: GPT-5\.6 Terra \| . feat\/footer \| \(\+5,-2\) \| cwd: \S+$/);
     for (const row of drawn) expect(row).not.toMatch(/\|\s*\||^\s*\||\|\s*$|: *(\||$)|\[Loading\]/);
+  });
+
+  // Codex's own spacer fills the whole row. By Codex's count the fixture has used 3% of its context.
+  it.each([
+    ["full-minus-40", 60, 460],
+    ["full-until-compact", 60, 494],
+    ["full-until-compact", 2, 460],
+  ] as const)("keeps columns free on the right with %s and a threshold of %d%%", (flexMode, compactThreshold, columns) => {
+    for (const enabled of [false, true]) {
+      const items: WidgetItem[] = [{ id: "a", type: "model" }, { id: "b", type: "flex-separator" }, { id: "c", type: "git-branch" }];
+      const settings: Settings = { ...layout(items), flexMode, compactThreshold, powerline: { ...DEFAULT_SETTINGS.powerline, enabled } };
+      const drawn = (width: ReadFacts["width"]) => footer(() => settings, () => ({ ...knownFacts(), width })).subject.render(snapshot());
+      expect(rows(drawn(500))[0]).toHaveLength(columns);
+      expect(JSON.stringify(drawn(null))).toContain('{"type":"spacer"}');
+    }
+  });
+
+  // 0.29 * 100 is 28.999999999999996.
+  it("keeps the columns free from the threshold itself", () => {
+    const settings: Settings = { ...layout([{ id: "a", type: "model" }, { id: "b", type: "flex-separator" }, { id: "c", type: "git-branch" }]), flexMode: "full-until-compact", compactThreshold: 29 };
+    const [row] = renderStatusLines(settings, { data: { payload_version: 1, usage: { context_used: 0.29 } }, isPreview: false, now: new Date(0), terminalWidth: 100, flexMarker: "\u0001" });
+    expect(getVisibleWidth(row!)).toBe(60);
   });
 
   it("asks for the facts once per read, with a revision that follows the snapshot", () => {

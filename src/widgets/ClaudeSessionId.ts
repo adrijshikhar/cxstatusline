@@ -20,7 +20,3 @@ export class ClaudeSessionIdWidget implements Widget {
   supportsRawValue(): boolean { return true; }
   supportsColors(_item: WidgetItem): boolean { return true; }
 }
-
-export const CodexSessionIdWidget = ClaudeSessionIdWidget;
-export type CodexSessionIdWidget = ClaudeSessionIdWidget;
-

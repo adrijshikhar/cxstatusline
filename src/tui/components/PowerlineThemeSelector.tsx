@@ -1,5 +1,5 @@
 import { Box, Text, useInput } from "ink";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { getColorLevelString } from "../../types/ColorLevel";
 import type { Settings } from "../../types/Settings";
 import { getPowerlineTheme, getPowerlineThemes } from "../../utils/colors";
@@ -74,18 +74,6 @@ export function PowerlineThemeSelector({ settings, onUpdate, onBack }: Powerline
   const originalTheme = useRef(settings.powerline.theme ?? "custom");
   const [selectedIndex, setSelectedIndex] = useState(Math.max(0, themes.indexOf(originalTheme.current)));
   const [confirmCustom, setConfirmCustom] = useState(false);
-  const latest = useRef({ settings, onUpdate });
-  const initialized = useRef(false);
-
-  useEffect(() => { latest.current = { settings, onUpdate }; }, [settings, onUpdate]);
-  useEffect(() => {
-    const theme = themes[selectedIndex];
-    if (!theme || !initialized.current) {
-      initialized.current = true;
-      return;
-    }
-    latest.current.onUpdate({ ...latest.current.settings, powerline: { ...latest.current.settings.powerline, theme } });
-  }, [selectedIndex, themes]);
 
   useInput((input, key) => {
     if (confirmCustom) return;
@@ -126,7 +114,10 @@ export function PowerlineThemeSelector({ settings, onUpdate, onBack }: Powerline
         marginTop={1}
         items={buildPowerlineThemeItems(themes, originalTheme.current)}
         initialSelection={selectedIndex}
-        onSelectionChange={(theme, index) => { if (theme !== "back") setSelectedIndex(index); }}
+        onSelectionChange={(theme, index) => {
+          setSelectedIndex(index);
+          onUpdate({ ...settings, powerline: { ...settings.powerline, theme } });
+        }}
         onSelect={() => onBack()}
       />
       {settings.colorLevel === 1 && <Text color="yellow">16-color themes have a limited palette.</Text>}

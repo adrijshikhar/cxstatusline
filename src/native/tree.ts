@@ -65,8 +65,6 @@ function splitAtMarkers(runs: readonly Run[]): Run[][] {
     return segments;
 }
 
-const graphemes = (text: string): string[] => Array.from(segmenter.segment(text), part => part.segment);
-
 /** Neighbouring runs that differ only in colour, as at most `limit` pieces of about equal width. */
 function reduceStretch(stretch: readonly Run[], limit: number): readonly Run[] {
     if (stretch.length <= limit)

@@ -18,7 +18,7 @@ export function PreviewFooter({ settings, isDefault }: { settings: Settings; isD
   return (
     <Box flexDirection="column">
       <StatusLinePreview
-        settings={{ ...settings, minimalistMode: compact || settings.minimalistMode, flexMode: "full" }}
+        settings={{ ...settings, minimalistMode: compact || settings.minimalistMode }}
         terminalWidth={columns}
       />
     </Box>

@@ -1,6 +1,6 @@
 import { Box, Text, useInput } from "ink";
 import React, { useState } from "react";
-import { ColorLevelSchema, getColorLevelString } from "../../types/ColorLevel";
+import { getColorLevelString } from "../../types/ColorLevel";
 import { NUMBER_KINDS, type GlobalNumberFormat, type NumberFormat, type NumberKind } from "../../types/NumberFormat";
 import { DefaultPaddingSideSchema, type Settings } from "../../types/Settings";
 import { applyColors, getAvailableBackgroundColorsForUI, getAvailableColorsForUI } from "../../utils/colors";
@@ -253,7 +253,7 @@ export function GlobalOverridesMenu({ settings, onUpdate, onBack }: GlobalOverri
       <Text>{powerline ? "Override BG: disabled while Powerline is active" : `Override BG: ${settings.overrideBackgroundColor ?? "none"} (b cycle, c clear)`}</Text>
       <Text>{powerline ? "Default Separator: disabled while Powerline is active" : `Default Separator: ${settings.defaultSeparator ? JSON.stringify(settings.defaultSeparator) : "none"} (s)`}</Text>
       {!powerline && <Text>{`Inherit Separator Colors: ${settings.inheritSeparatorColors ? "Enabled" : "Disabled"} (i)`}</Text>}
-      <Text dimColor>Escape to cancel these changes</Text>
+      <Text dimColor>Escape to go back</Text>
     </Box>
   );
 }

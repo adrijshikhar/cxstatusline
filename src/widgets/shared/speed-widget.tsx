@@ -77,18 +77,7 @@ const SPEED_WIDGET_CONFIG: Record<SpeedWidgetKind, SpeedWidgetKindConfig> = {
 };
 
 function getSpeedMetricsForWidget(item: WidgetItem, context: RenderContext): SpeedMetrics | null {
-    if (!isWidgetSpeedWindowEnabled(item)) {
-        if (context.speedMetrics !== undefined) {
-            return context.speedMetrics;
-        }
-        return resolveLiveSpeedMetrics(context);
-    }
-
-    const windowSeconds = getWidgetSpeedWindowSeconds(item);
-    if (context.windowedSpeedMetrics !== undefined) {
-        return context.windowedSpeedMetrics?.[windowSeconds.toString()] ?? null;
-    }
-    return resolveLiveSpeedMetrics(context, windowSeconds);
+    return resolveLiveSpeedMetrics(context, getWidgetSpeedWindowSeconds(item));
 }
 
 function calculateSpeed(kind: SpeedWidgetKind, metrics: SpeedMetrics): number | null {

@@ -3,8 +3,6 @@ import type { WidgetItem } from '../../src/types/Widget';
 import {
     clearLabel,
     formatRawOrLabeledValue,
-    getLabel,
-    getLabelKeybind,
     getLabelModifierText,
     setLabel
 } from '../../src/widgets/shared/raw-or-labeled';
@@ -31,26 +29,13 @@ describe('formatRawOrLabeledValue', () => {
     });
 });
 
-describe('setLabel', () => {
-    it('stores an override that differs from the default', () => {
-        const item = setLabel(makeItem(), 'M ');
-        expect(item.metadata).toEqual({ label: 'M ' });
-        expect(getLabel(item, 'Model: ')).toBe('M ');
-    });
-
-    it('keeps an empty override', () => {
+describe('setLabel and clearLabel', () => {
+    it('store any override, an empty one too, and take it away again', () => {
+        const other = makeItem({ metadata: { hide: 'zero' } });
+        expect(setLabel(other, 'M ').metadata).toEqual({ hide: 'zero', label: 'M ' });
         expect(setLabel(makeItem(), '').metadata).toEqual({ label: '' });
-    });
-
-    it('stores an override even when it matches the default', () => {
-        expect(setLabel(makeItem(), 'Model: ').metadata).toEqual({ label: 'Model: ' });
-    });
-});
-
-describe('clearLabel', () => {
-    it('drops the override, preserving other metadata', () => {
-        expect(clearLabel(makeItem({ metadata: { label: 'M ', hide: 'zero' } })).metadata).toEqual({ hide: 'zero' });
-        expect(clearLabel(makeItem({ metadata: { label: 'M ' } })).metadata).toBeUndefined();
+        expect(clearLabel(setLabel(other, 'M '))).toEqual(other);
+        expect(clearLabel(setLabel(makeItem(), 'M ')).metadata).toBeUndefined();
     });
 });
 
@@ -62,12 +47,5 @@ describe('getLabelModifierText', () => {
 
     it('escapes quotes inside the override', () => {
         expect(getLabelModifierText(makeItem({ metadata: { label: 'a" b' } }))).toBe('(label: "a\\" b")');
-    });
-});
-
-// The key Custom Text, Custom Command, Custom Symbol and Link use to edit their own text
-describe('getLabelKeybind', () => {
-    it('edits the label with (e)', () => {
-        expect(getLabelKeybind()).toEqual({ key: 'e', label: '(e)dit label…', action: 'edit-label' });
     });
 });

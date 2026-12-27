@@ -53,26 +53,6 @@ export function isHideStateEnabled(item: WidgetItem, stateOrKey: HideableState |
     return parseHideStates(hideValue).includes(key);
 }
 
-/**
- * Writes the hide list for an item. Removes the hide key when the list is
- * empty, so items that default to "not hidden" store no metadata at all.
- */
-export function setHideStates(item: WidgetItem, keys: string[]): WidgetItem {
-    const cleaned = removeMetadataKeys(item, [HIDE_METADATA_KEY]);
-    if (keys.length === 0) {
-        return cleaned;
-    }
-
-    const sorted = [...keys].sort();
-    return {
-        ...cleaned,
-        metadata: {
-            ...cleaned.metadata,
-            [HIDE_METADATA_KEY]: sorted.join(',')
-        }
-    };
-}
-
 export function getEnabledHideStates(item: WidgetItem, states: HideableState[]): string[] {
     return states
         .filter(state => isHideStateEnabled(item, state))

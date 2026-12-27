@@ -1,201 +1,70 @@
-import { describe, expect, it, beforeEach, spyOn } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import * as childProcess from "child_process";
 import { SettingsSchema } from "../src/types/Settings";
-import {
-  getTerminalWidth,
-  resetTerminalWidthCache,
-  canDetectTerminalWidth,
-} from "../src/utils/terminal";
+import { canDetectTerminalWidth, getTerminalWidth, resetTerminalWidthCache } from "../src/utils/terminal";
 
-describe("terminal width settings & caching", () => {
+const NAMES = ["CXSTATUSLINE_WIDTH", "CCSTATUSLINE_WIDTH", "COLUMNS"] as const;
+
+describe("terminal width", () => {
+  let saved: (string | undefined)[] = [];
+  let probed = 100;
+  let time = 1_000_000;
+  let spies: { mockRestore(): void }[] = [];
+
   beforeEach(() => {
+    saved = NAMES.map((name) => process.env[name]);
+    for (const name of NAMES) delete process.env[name];
+    resetTerminalWidthCache();
+    probed = 100;
+    const probe = (file: string, args?: readonly string[]) => {
+      if (file === "tput") return `${probed}\n`;
+      if (file === "ps") return args?.includes("ppid=") ? "9999\n" : "ttys001\n";
+      if (file === "stty") return `24 ${probed}\n`;
+      throw new Error(`Unexpected command: ${file}`);
+    };
+    spies = [
+      spyOn(childProcess, "execFileSync").mockImplementation(probe as never),
+      spyOn(Date, "now").mockImplementation(() => time),
+    ];
+  });
+  afterEach(() => {
+    for (const spy of spies) spy.mockRestore();
+    NAMES.forEach((name, i) => {
+      if (saved[i] === undefined) delete process.env[name];
+      else process.env[name] = saved[i];
+    });
     resetTerminalWidthCache();
   });
 
-  it("includes terminalWidthCacheTtlSeconds in SettingsSchema defaulting to 5", () => {
-    const parsed = SettingsSchema.parse({});
-    expect(parsed.terminalWidthCacheTtlSeconds).toBe(5);
+  it.each([
+    [{ CXSTATUSLINE_WIDTH: "180", CCSTATUSLINE_WIDTH: "120", COLUMNS: "110" }, 180],
+    [{ CCSTATUSLINE_WIDTH: "135", COLUMNS: "110" }, 135],
+    [{ COLUMNS: "110" }, 110],
+    [{ COLUMNS: "invalid" }, 100],
+    [{ COLUMNS: "0" }, 100],
+  ])("with %j it is %d", (env, width) => {
+    Object.assign(process.env, env);
+    expect(getTerminalWidth()).toBe(width);
   });
 
-  it("respects CXSTATUSLINE_WIDTH environment override", () => {
-    const original = process.env.CXSTATUSLINE_WIDTH;
-    try {
-      process.env.CXSTATUSLINE_WIDTH = "160";
-      expect(getTerminalWidth()).toBe(160);
-    } finally {
-      process.env.CXSTATUSLINE_WIDTH = original;
-    }
+  it("is measured again after the TTL, after a reset, or each time with a TTL of 0", () => {
+    expect(getTerminalWidth({ ttlSeconds: 5 })).toBe(100);
+    probed = 130;
+    time += 5_000;
+    expect(getTerminalWidth({ ttlSeconds: 5 })).toBe(100);
+    time += 1;
+    expect(getTerminalWidth({ ttlSeconds: 5 })).toBe(130);
+    probed = 160;
+    expect(getTerminalWidth({ ttlSeconds: 0 })).toBe(160);
+    probed = 190;
+    expect(getTerminalWidth()).toBe(160);
+    resetTerminalWidthCache();
+    expect(getTerminalWidth()).toBe(190);
   });
 
-  it("respects CCSTATUSLINE_WIDTH environment override as fallback", () => {
-    const origCx = process.env.CXSTATUSLINE_WIDTH;
-    const origCc = process.env.CCSTATUSLINE_WIDTH;
-    try {
-      delete process.env.CXSTATUSLINE_WIDTH;
-      process.env.CCSTATUSLINE_WIDTH = "140";
-      expect(getTerminalWidth()).toBe(140);
-    } finally {
-      process.env.CXSTATUSLINE_WIDTH = origCx;
-      process.env.CCSTATUSLINE_WIDTH = origCc;
-    }
-  });
-
-  it("prefers CXSTATUSLINE_WIDTH over CCSTATUSLINE_WIDTH", () => {
-    const origCx = process.env.CXSTATUSLINE_WIDTH;
-    const origCc = process.env.CCSTATUSLINE_WIDTH;
-    try {
-      process.env.CXSTATUSLINE_WIDTH = "180";
-      process.env.CCSTATUSLINE_WIDTH = "120";
-      expect(getTerminalWidth()).toBe(180);
-    } finally {
-      process.env.CXSTATUSLINE_WIDTH = origCx;
-      process.env.CCSTATUSLINE_WIDTH = origCc;
-    }
-  });
-
-  it("respects COLUMNS environment variable when CXSTATUSLINE_WIDTH and CCSTATUSLINE_WIDTH are not set", () => {
-    const origCx = process.env.CXSTATUSLINE_WIDTH;
-    const origCc = process.env.CCSTATUSLINE_WIDTH;
-    const origCols = process.env.COLUMNS;
-    try {
-      delete process.env.CXSTATUSLINE_WIDTH;
-      delete process.env.CCSTATUSLINE_WIDTH;
-      process.env.COLUMNS = "110";
-      expect(getTerminalWidth()).toBe(110);
-    } finally {
-      if (origCx !== undefined) process.env.CXSTATUSLINE_WIDTH = origCx;
-      if (origCc !== undefined) process.env.CCSTATUSLINE_WIDTH = origCc;
-      if (origCols !== undefined) process.env.COLUMNS = origCols;
-      else delete process.env.COLUMNS;
-    }
-  });
-
-  it("prefers CXSTATUSLINE_WIDTH over COLUMNS", () => {
-    const origCx = process.env.CXSTATUSLINE_WIDTH;
-    const origCc = process.env.CCSTATUSLINE_WIDTH;
-    const origCols = process.env.COLUMNS;
-    try {
-      process.env.CXSTATUSLINE_WIDTH = "150";
-      process.env.COLUMNS = "110";
-      expect(getTerminalWidth()).toBe(150);
-    } finally {
-      if (origCx !== undefined) process.env.CXSTATUSLINE_WIDTH = origCx;
-      if (origCc !== undefined) process.env.CCSTATUSLINE_WIDTH = origCc;
-      if (origCols !== undefined) process.env.COLUMNS = origCols;
-      else delete process.env.COLUMNS;
-    }
-  });
-
-  it("prefers CCSTATUSLINE_WIDTH over COLUMNS", () => {
-    const origCx = process.env.CXSTATUSLINE_WIDTH;
-    const origCc = process.env.CCSTATUSLINE_WIDTH;
-    const origCols = process.env.COLUMNS;
-    try {
-      delete process.env.CXSTATUSLINE_WIDTH;
-      process.env.CCSTATUSLINE_WIDTH = "135";
-      process.env.COLUMNS = "110";
-      expect(getTerminalWidth()).toBe(135);
-    } finally {
-      if (origCx !== undefined) process.env.CXSTATUSLINE_WIDTH = origCx;
-      if (origCc !== undefined) process.env.CCSTATUSLINE_WIDTH = origCc;
-      if (origCols !== undefined) process.env.COLUMNS = origCols;
-      else delete process.env.COLUMNS;
-    }
-  });
-
-  it("ignores non-positive or non-numeric COLUMNS values", () => {
-    const origCx = process.env.CXSTATUSLINE_WIDTH;
-    const origCc = process.env.CCSTATUSLINE_WIDTH;
-    const origCols = process.env.COLUMNS;
-    try {
-      delete process.env.CXSTATUSLINE_WIDTH;
-      delete process.env.CCSTATUSLINE_WIDTH;
-      process.env.COLUMNS = "invalid";
-      resetTerminalWidthCache();
-      // Should not return NaN or throw, probes or falls back
-      const width = getTerminalWidth({ ttlSeconds: 0 });
-      expect(width === null || typeof width === "number").toBe(true);
-    } finally {
-      if (origCx !== undefined) process.env.CXSTATUSLINE_WIDTH = origCx;
-      if (origCc !== undefined) process.env.CCSTATUSLINE_WIDTH = origCc;
-      if (origCols !== undefined) process.env.COLUMNS = origCols;
-      else delete process.env.COLUMNS;
-    }
-  });
-
-  it("validates terminalWidthCacheTtlSeconds in SettingsSchema with min(0) and max(300)", () => {
-    const parsedDefault = SettingsSchema.parse({});
-    expect(parsedDefault.terminalWidthCacheTtlSeconds).toBe(5);
-    expect(SettingsSchema.parse({ terminalWidthCacheTtlSeconds: 0 }).terminalWidthCacheTtlSeconds).toBe(0);
-    expect(SettingsSchema.parse({ terminalWidthCacheTtlSeconds: 300 }).terminalWidthCacheTtlSeconds).toBe(300);
-    expect(() => SettingsSchema.parse({ terminalWidthCacheTtlSeconds: -1 })).toThrow();
-    expect(() => SettingsSchema.parse({ terminalWidthCacheTtlSeconds: 301 })).toThrow();
-  });
-
-  it("clears memoized width when resetTerminalWidthCache is called", () => {
-    const origCx = process.env.CXSTATUSLINE_WIDTH;
-    const origCc = process.env.CCSTATUSLINE_WIDTH;
-    delete process.env.CXSTATUSLINE_WIDTH;
-    delete process.env.CCSTATUSLINE_WIDTH;
-
-    let mockWidth = 160;
-    const spy = spyOn(childProcess, "execFileSync").mockImplementation(((file: string, args?: readonly string[]) => {
-      if (file === "tput") return `${mockWidth}\n`;
-      if (file === "ps") {
-        if (args?.includes("ppid=")) return "9999\n";
-        if (args?.includes("tty=")) return "ttys001\n";
-      }
-      if (file === "stty") {
-        return `24 ${mockWidth}\n`;
-      }
-      throw new Error(`Unexpected command: ${file}`);
-    }) as any);
-
-    try {
-      expect(getTerminalWidth()).toBe(160);
-      mockWidth = 200;
-      // Without resetting cache, width remains 160
-      expect(getTerminalWidth()).toBe(160);
-      resetTerminalWidthCache();
-      expect(getTerminalWidth()).toBe(200);
-    } finally {
-      spy.mockRestore();
-      if (origCx !== undefined) process.env.CXSTATUSLINE_WIDTH = origCx;
-      if (origCc !== undefined) process.env.CCSTATUSLINE_WIDTH = origCc;
-    }
-  });
-
-  it("re-probes when ttlSeconds is 0 (caching disabled)", () => {
-    const origCx = process.env.CXSTATUSLINE_WIDTH;
-    const origCc = process.env.CCSTATUSLINE_WIDTH;
-    delete process.env.CXSTATUSLINE_WIDTH;
-    delete process.env.CCSTATUSLINE_WIDTH;
-
-    let mockWidth = 100;
-    const spy = spyOn(childProcess, "execFileSync").mockImplementation(((file: string, args?: readonly string[]) => {
-      if (file === "tput") return `${mockWidth}\n`;
-      if (file === "ps") {
-        if (args?.includes("ppid=")) return "9999\n";
-        if (args?.includes("tty=")) return "ttys001\n";
-      }
-      if (file === "stty") {
-        return `24 ${mockWidth}\n`;
-      }
-      throw new Error(`Unexpected command: ${file}`);
-    }) as any);
-
-    try {
-      expect(getTerminalWidth({ ttlSeconds: 5 })).toBe(100);
-      mockWidth = 130;
-      // Cached call with ttl returns 100
-      expect(getTerminalWidth({ ttlSeconds: 5 })).toBe(100);
-      // ttlSeconds: 0 bypasses cache and re-probes
-      expect(getTerminalWidth({ ttlSeconds: 0 })).toBe(130);
-    } finally {
-      spy.mockRestore();
-      if (origCx !== undefined) process.env.CXSTATUSLINE_WIDTH = origCx;
-      if (origCc !== undefined) process.env.CCSTATUSLINE_WIDTH = origCc;
-    }
+  it("its TTL in the settings is 5 seconds, and may be 0 to 300", () => {
+    const ttl = (terminalWidthCacheTtlSeconds?: number) => SettingsSchema.safeParse({ terminalWidthCacheTtlSeconds }).data?.terminalWidthCacheTtlSeconds;
+    expect([ttl(), ttl(0), ttl(300), ttl(-1), ttl(301)]).toEqual([5, 0, 300, undefined, undefined]);
   });
 
   it("reports canDetectTerminalWidth based on getTerminalWidth", () => {
@@ -204,33 +73,8 @@ describe("terminal width settings & caching", () => {
       process.env.CXSTATUSLINE_WIDTH = "120";
       expect(canDetectTerminalWidth()).toBe(true);
     } finally {
-      process.env.CXSTATUSLINE_WIDTH = original;
-    }
-  });
-
-  it("caches probed width within TTL and re-probes after TTL expires", () => {
-    const origCx = process.env.CXSTATUSLINE_WIDTH;
-    const origCc = process.env.CCSTATUSLINE_WIDTH;
-    delete process.env.CXSTATUSLINE_WIDTH;
-    delete process.env.CCSTATUSLINE_WIDTH;
-
-    try {
-      const first = getTerminalWidth({ ttlSeconds: 1 });
-      const second = getTerminalWidth({ ttlSeconds: 1 });
-      expect(second).toBe(first);
-
-      // Verify that after TTL expiration, probing is called again
-      const realNow = Date.now;
-      try {
-        Date.now = () => realNow() + 2000;
-        const third = getTerminalWidth({ ttlSeconds: 1 });
-        expect(third).toBe(first);
-      } finally {
-        Date.now = realNow;
-      }
-    } finally {
-      process.env.CXSTATUSLINE_WIDTH = origCx;
-      process.env.CCSTATUSLINE_WIDTH = origCc;
+      if (original === undefined) delete process.env.CXSTATUSLINE_WIDTH;
+      else process.env.CXSTATUSLINE_WIDTH = original;
     }
   });
 });

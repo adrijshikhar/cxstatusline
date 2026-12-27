@@ -131,32 +131,8 @@ export function getContextWindowMetrics(data?: ContextWindowPayload | Record<str
   };
 }
 
-export function getContextWindowInputTotalTokens(data?: PayloadV1): number | null {
-  return getContextWindowMetrics(data).totalInputTokens;
-}
-
-export function getContextWindowOutputTotalTokens(data?: PayloadV1): number | null {
-  return getContextWindowMetrics(data).totalOutputTokens;
-}
-
-export function getContextWindowCachedTokens(data?: PayloadV1): number | null {
-  return getContextWindowMetrics(data).cachedTokens;
-}
-
-export function getContextWindowTotalTokens(data?: PayloadV1): number | null {
-  return getContextWindowMetrics(data).totalTokens;
-}
-
 export function getContextWindowContextLengthTokens(data?: PayloadV1): number | null {
   return getContextWindowMetrics(data).contextLengthTokens;
-}
-
-export function getContextWindowUsedTokens(data?: PayloadV1): number | null {
-  return getContextWindowMetrics(data).usedTokens;
-}
-
-export function getContextWindowUsedPercentage(data?: PayloadV1): number | null {
-  return getContextWindowMetrics(data).usedPercentage;
 }
 
 export function getContextWindowSize(data?: PayloadV1): number | null {

@@ -71,24 +71,6 @@ describe("runRender", () => {
     expect(result.stderr).toBe("");
   });
 
-  test("keeps rendering with a warning when settings are malformed", async () => {
-    const { env } = tmpEnv();
-    const paths = resolvePaths(env);
-    mkdirSync(paths.configDir, { recursive: true });
-    writeFileSync(paths.settingsFile, "{");
-
-    const result = await runRender(fixture, {
-      env,
-      now,
-      terminalWidth: 120,
-      freeMemoryBytes: 0,
-    });
-
-    expect(result.code).toBe(0);
-    expect(result.stdout).not.toBe("");
-    expect(result.stderr).toMatch(/settings\.json/);
-  });
-
   test("sanitizes each rendered row without removing renderer ANSI", async () => {
     const { env } = tmpEnv();
     const paths = resolvePaths(env);

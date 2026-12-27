@@ -29,8 +29,6 @@ export function formatUsageDuration(durationMs: number, compact = false, useDays
   if (minutes > 0) parts.push(String(minutes) + 'm');
   return parts.length ? parts.join(compact ? '' : ' ') : '0m';
 }
-
-const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 function pad(n: number): string { return String(n).padStart(2, '0'); }
 
 export function formatUsageResetAt(resetAt: string | undefined, compact = false, timezone?: string, localeOrHour12?: string | boolean, hour12Arg = false, weekday = false): string | null {

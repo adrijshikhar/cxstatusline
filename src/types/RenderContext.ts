@@ -1,6 +1,5 @@
 import type { PayloadV1 } from "../payload";
 import type { CommandResult } from "../widgets/shared/command-runner";
-import type { SpeedMetrics } from "./SpeedMetrics";
 import type { WidgetItem } from "./Widget";
 
 /** Answers gathered outside the render, for a process that must not wait for any program. */
@@ -20,10 +19,6 @@ export interface RenderContext {
   readonly terminalWidth: number | null;
   /** Put where each flex separator is instead of padding, for a caller that lays out the row itself. */
   readonly flexMarker?: string;
-  /** Explicit or pre-calculated speed metrics for token processing rates. */
-  readonly speedMetrics?: SpeedMetrics | null;
-  /** Explicit or pre-calculated windowed speed metrics indexed by window seconds. */
-  readonly windowedSpeedMetrics?: Record<string, SpeedMetrics> | null;
   /** Deprecated input retained for callers that still construct test contexts. */
   readonly freeMemoryBytes?: number;
   /** Memory is sampled by the command once per render, never by a widget. */
@@ -37,8 +32,6 @@ export interface RenderContext {
     error?: string | undefined;
   };
   readonly isPreview: boolean;
-  readonly minimalist?: boolean;
-  readonly contextPercentage?: number;
   readonly lineIndex?: number;
   readonly globalSeparatorIndex?: number;
   readonly globalPowerlineThemeIndex?: number;

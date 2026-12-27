@@ -162,7 +162,7 @@ Confirm in `robots.txt` that `User-agent: * Allow: /` remains active so verified
 
 SEO drift occurs when unintentional code modifications (e.g. template refactors, deleted meta tags, modified heading hierarchies, or broken structured data) degrade search engine signals across releases.
 
-`cxstatusline` includes an automated drift monitoring CLI helper (`scripts/seo-drift.ts`) backed by the `claude-seo` runtime and local SQLite storage (`~/.cache/claude-seo/drift/baselines.db`).
+`cxstatusline` includes an automated drift monitoring CLI helper (`scripts/seo-drift.ts`) backed by the `claude-seo` runtime and local SQLite storage (`~/.cache/claude-seo/drift/baselines.db`). It starts `~/.claude/skills/seo/scripts/claude-seo`; if the runner is installed elsewhere, set `CLAUDE_SEO_PATH` to its full path.
 
 ### 3.1 CLI Commands
 

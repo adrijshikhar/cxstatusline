@@ -1,5 +1,5 @@
 import { CURRENT_VERSION, SettingsSchema, type Settings } from "../types/Settings";
-import { WidgetItemSchema, WidgetTypeSchema, type WidgetItem, type WidgetType } from "../types/Widget";
+import { WidgetItemSchema, WidgetTypeSchema, type WidgetItem } from "../types/Widget";
 
 export interface ImportPreview {
   settings: Settings;

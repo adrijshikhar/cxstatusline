@@ -184,6 +184,11 @@ editor. Run `install` again after you change one. `GH_TOKEN`, `GITHUB_TOKEN`, `G
 
 ## Terminal width
 
+In the editor, **Terminal Width** sets how much of the row the footer uses: all of it (`full`, the
+default), all but 40 columns (`full-minus-40`), or all but 40 columns once a share of the context is
+used that you choose (`full-until-compact`). With the Terminal Width widget in the layout, `full` cuts
+long rows 6 columns early.
+
 Codex does not tell the footer how wide it is. cxstatusline looks it up only when the layout needs it:
 it has the Terminal Width widget, or uses `full-until-compact` or `full-minus-40`. It finds your own
 `codex` process working in the same folder and reads that terminal's size.

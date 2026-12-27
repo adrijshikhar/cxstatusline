@@ -2,7 +2,7 @@ import { Box, Text } from "ink";
 import React from "react";
 import type { RenderContext } from "../../types/RenderContext";
 import type { Settings } from "../../types/Settings";
-import { renderStatusLine, renderStatusLines } from "../../utils/renderer";
+import { renderStatusLines } from "../../utils/renderer";
 
 export interface StatusLinePreviewProps {
   settings: Settings;

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'bun:test';
 import {
     getVisibleText,
     getVisibleWidth,
-    replaceSpacesForOutput,
+    keepSgrOnly,
+    restoreBackgroundAfterResets,
+    stripSgrCodes,
     truncateStyledText
 } from '../../src/utils/ansi';
 
@@ -54,44 +56,14 @@ describe('getVisibleText', () => {
         expect(getVisibleText('x\x9b31my')).toBe('xy');
         expect(getVisibleText('ab\x9d8;;https://x.test\x9ccd\x9d8;;\x9c')).toBe('abcd');
         expect(getVisibleText('\x1b]8;;https://x.test\x07link\x1b]8;;\x07 tail\x1b')).toBe('link tail');
+        // An OSC string that never ends stops at the next escape
+        expect(getVisibleText('a\x1b]52;c;AAAA\x1b[1mb')).toBe('ab');
     });
 
     it('hides an escape with intermediate bytes up to its final byte (e.g. tput sgr0 ESC ( B)', () => {
         expect(getVisibleText('\x1b[32mOK\x1b(B\x1b[m done')).toBe('OK done');
         expect(getVisibleText('a\x1b$(Cb\x1b#8c')).toBe('abc');
         expect(getVisibleWidth('a\x1b(Bb')).toBe(2);
-    });
-});
-
-describe('replaceSpacesForOutput', () => {
-    it('uses a non-breaking space for ordinary spaces', () => {
-        expect(replaceSpacesForOutput('a b  c')).toBe('a\u00A0b\u00A0\u00A0c');
-    });
-
-    it('uses an en space after a Private Use Area icon', () => {
-        expect(replaceSpacesForOutput('\uF167 Opus')).toBe('\uF167\u2002Opus');
-        expect(replaceSpacesForOutput('\u{F167A} Opus')).toBe('\u{F167A}\u2002Opus');
-        expect(replaceSpacesForOutput('\u{10FFFD} x')).toBe('\u{10FFFD}\u2002x');
-    });
-
-    it('sees through color codes and link closers between the icon and the space', () => {
-        expect(replaceSpacesForOutput('\x1b[36m\uF167\x1b[39m\x1b[0m x')).toBe('\x1b[36m\uF167\x1b[39m\x1b[0m\u2002x');
-        expect(replaceSpacesForOutput('\uF167\x1b]8;;\x07 x')).toBe('\uF167\x1b]8;;\x07\u2002x');
-        expect(replaceSpacesForOutput('\x1b[36mA\x1b[39m x')).toBe('\x1b[36mA\x1b[39m\u00A0x');
-    });
-
-    it('leaves spaces after Powerline separators alone', () => {
-        expect(replaceSpacesForOutput('\uE0B0 x')).toBe('\uE0B0\u00A0x');
-        expect(replaceSpacesForOutput('\uE0C0 x')).toBe('\uE0C0\u00A0x');
-    });
-
-    it('only changes the first space after the icon', () => {
-        expect(replaceSpacesForOutput('\uF167  a b')).toBe('\uF167\u2002\u00A0a\u00A0b');
-    });
-
-    it('keeps the display width of the text it replaces', () => {
-        const text = '\uF167 Opus \u{F167A} 4.5 | x';
-        expect(getVisibleWidth(replaceSpacesForOutput(text))).toBe(getVisibleWidth(text.replace(/ /g, '\u00A0')));
     });
 });
 
@@ -108,5 +80,23 @@ describe('truncateStyledText edge cases', () => {
             }
         }
         expect(getVisibleText(truncateStyledText(text, 9))).toBe('\u2764\uFE0F'.repeat(3) + '...');
+    });
+});
+
+describe('SGR codes', () => {
+    it('stripSgrCodes drops them, also 8-bit and with colons', () => {
+        expect(stripSgrCodes('\x9b31mred\x9b0m')).toBe('red');
+        expect(stripSgrCodes('\x1b[38:2::255:128:0mtruecolor\x1b[0m')).toBe('truecolor');
+    });
+
+    it('keepSgrOnly keeps them, in 7-bit form, and drops every other control character', () => {
+        const input = '\x9b31mred\x1b[0m \x1b]8;;http://x\x1b\\link\x1b]8;;\x07 bell\x07 nl\n tab\t \x1b[2Jclear \x9bKcsi \x1b[38;2;10;20;30;1mx';
+        expect(keepSgrOnly(input)).toBe('\x1b[31mred\x1b[0m link bell nl tab clear csi \x1b[38;2;10;20;30;1mx');
+    });
+
+    it('restoreBackgroundAfterResets draws the background again after each code that clears it', () => {
+        const BG = '\x1b[44m';
+        expect(restoreBackgroundAfterResets('\x9b31ma\x9b0mb\x9b49mc', BG)).toBe(`\x9b31ma\x9b0m${BG}b\x9b49m${BG}c`);
+        expect(restoreBackgroundAfterResets('\x1b[38:2::255:0:0;49mtest', BG)).toBe(`\x1b[38:2::255:0:0;49m${BG}test`);
     });
 });

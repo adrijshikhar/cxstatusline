@@ -11,6 +11,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "test", "scripts"],
-  "exclude": ["src/utils/powerline.ts"]
+  "include": ["src", "test", "scripts"]
 }

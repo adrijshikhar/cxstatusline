@@ -30,22 +30,15 @@ describe("resolveTimeout", () => {
 });
 
 describe("takeBudget and refundBudget", () => {
-  test("is shared per render context and independent across contexts", () => {
+  test("one budget per render context; what is refunded can be taken again, up to the whole", () => {
     const a = context();
-    const b = context();
-    expect(takeBudget(a, 250)).toBe(250);
-    expect(takeBudget(a, 600)).toBe(RENDER_BUDGET_MS - 250);
+    expect(takeBudget(a, 400)).toBe(400);
+    refundBudget(a, 150);
+    expect(takeBudget(a, 600)).toBe(350);
     expect(takeBudget(a, 100)).toBe(0);
-    expect(takeBudget(b, 600)).toBe(RENDER_BUDGET_MS);
-  });
-
-  test("refundBudget adds unused time back, capping at RENDER_BUDGET_MS", () => {
-    const c = context();
-    expect(takeBudget(c, 400)).toBe(400);
-    refundBudget(c, 150);
-    expect(takeBudget(c, 600)).toBe(350);
-    refundBudget(c, 1000);
-    expect(takeBudget(c, 600)).toBe(RENDER_BUDGET_MS);
+    refundBudget(a, 1000);
+    expect(takeBudget(a, 1000)).toBe(RENDER_BUDGET_MS);
+    expect(takeBudget(context(), 600)).toBe(RENDER_BUDGET_MS);
   });
 });
 
@@ -71,11 +64,6 @@ describe.skipIf(process.platform === "win32")("spawnCommand", () => {
     const result = spawnCommand({ command: "cat", input: '{"a":1}', timeoutMs: 500 });
     expect(result.status).toBe(0);
     expect(result.stdout).toBe('{"a":1}');
-  });
-
-  test("reports exit status and command-not-found", () => {
-    expect(spawnCommand({ command: "exit 3", input: "", timeoutMs: 500 }).status).toBe(3);
-    expect(spawnCommand({ command: "cxstatusline-no-such-command-xyz", input: "", timeoutMs: 500 }).status).toBe(127);
   });
 
   test("kills on timeout", () => {

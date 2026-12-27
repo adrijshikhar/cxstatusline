@@ -1,10 +1,8 @@
-import { existsSync, readdirSync } from "node:fs";
-import { homedir, platform } from "node:os";
-import { join } from "node:path";
 import { Box, Text, useInput } from "ink";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import type { PowerlineConfig } from "../../types/PowerlineConfig";
 import type { Settings } from "../../types/Settings";
+import { FONTS_URL, hasPowerlineFont, installPowerlineFonts } from "../../utils/powerline";
 import { buildEnabledPowerlineSettings } from "../../utils/powerline-settings";
 import { getPlainInput } from "../../utils/input-guards";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -61,40 +59,38 @@ export function buildPowerlineSetupMenuItems(powerline: PowerlineConfig): ListEn
   ];
 }
 
-/** Heuristic only: the terminal still decides whether a glyph can render. */
-export function detectPowerlineFont(): boolean {
-  const dirs = platform() === "darwin"
-    ? [join(homedir(), "Library", "Fonts"), "/Library/Fonts"]
-    : platform() === "win32"
-      ? [join(homedir(), "AppData", "Local", "Microsoft", "Windows", "Fonts"), "C:\\Windows\\Fonts"]
-      : [join(homedir(), ".local", "share", "fonts"), join(homedir(), ".fonts"), "/usr/share/fonts"];
-  try {
-    return dirs.some((dir) => existsSync(dir) && readdirSync(dir).some((file) => /powerline|nerd font|meslo.*lg/i.test(file)));
-  } catch {
-    return false;
-  }
-}
-
 export interface PowerlineSetupProps {
   settings: Settings;
   onUpdate: (settings: Settings) => void;
   onBack: () => void;
 }
 
-/** Adapted from ccstatusline; font status is deliberately read-only. */
+/** Adapted from ccstatusline. */
 export function PowerlineSetup({ settings, onUpdate, onBack }: PowerlineSetupProps): React.JSX.Element {
   const [screen, setScreen] = useState<Screen>("menu");
   const [selected, setSelected] = useState(0);
   const [confirmEnable, setConfirmEnable] = useState(false);
   const browserRuntime = process.env.CXSTATUSLINE_WEB === "1";
-  const fontFound = useMemo(() => browserRuntime ? false : detectPowerlineFont(), [browserRuntime]);
+  const [fontFound, setFontFound] = useState<boolean | null>(null);
+  const [fontInstall, setFontInstall] = useState<"ask" | "running" | { success: boolean; message: string } | null>(null);
   const powerline = settings.powerline;
   const manualSeparators = settings.lines.some((line) => line.some((item) => item.type === "separator"));
 
+  useEffect(() => {
+    let current = true;
+    if (!browserRuntime) void hasPowerlineFont().then((found) => { if (current) setFontFound(found); });
+    return () => { current = false; };
+  }, [browserRuntime, fontInstall]);
+
   useInput((input, key) => {
+    if (fontInstall) {
+      if (typeof fontInstall === "object") setFontInstall(null);
+      return;
+    }
     if (confirmEnable || screen !== "menu") return;
     const shortcut = getPlainInput(input, key);
     if (key.escape) onBack();
+    else if (shortcut.toLowerCase() === "i" && !browserRuntime) setFontInstall("ask");
     else if (shortcut.toLowerCase() === "t") {
       if (powerline.enabled) onUpdate({ ...settings, powerline: { ...powerline, enabled: false } });
       else if (manualSeparators) setConfirmEnable(true);
@@ -121,12 +117,33 @@ export function PowerlineSetup({ settings, onUpdate, onBack }: PowerlineSetupPro
     );
   }
 
+  if (fontInstall === "ask") {
+    return (
+      <Box flexDirection="column">
+        <Text bold>Install Powerline fonts?</Text>
+        <Text>Downloads the 136 font files of {FONTS_URL} with Git (28 MB), and runs its install.sh. That copies them to your own font folder.</Text>
+        <Text dimColor>Afterwards, restart your terminal and choose one of them in its settings, such as "Meslo LG S for Powerline".</Text>
+        <Text dimColor>They have the triangle shapes. Round and diagonal ones need a Nerd Font: https://www.nerdfonts.com</Text>
+        <ConfirmDialog inline onConfirm={() => { setFontInstall("running"); void installPowerlineFonts().then(setFontInstall); }} onCancel={() => setFontInstall(null)} />
+      </Box>
+    );
+  }
+  if (fontInstall === "running") return <Text color="yellow">Installing Powerline fonts. This can take a minute.</Text>;
+  if (fontInstall) {
+    return (
+      <Box flexDirection="column">
+        <Text color={fontInstall.success ? "green" : "red"}>{fontInstall.message}</Text>
+        <Text dimColor>Press any key to continue.</Text>
+      </Box>
+    );
+  }
+
   return (
     <Box flexDirection="column">
       <Text bold>Powerline Setup</Text>
-      <Text dimColor>{browserRuntime
-        ? "Font detection: unavailable in browser (the browser terminal decides glyph rendering)"
-        : `Font detection: ${fontFound ? "compatible font found" : "no compatible font found"} (informational; terminal configuration controls glyph rendering)`}</Text>
+      {browserRuntime
+        ? <Text dimColor>Font detection: unavailable in browser (the browser terminal decides glyph rendering)</Text>
+        : <Text>Powerline Font: <Text color={fontFound ? "green" : "yellow"}>{fontFound === null ? "…" : fontFound ? "Found" : "Not found"}</Text><Text dimColor> — press (i) to install; your terminal's settings decide which font it uses</Text></Text>}
       <Text>Powerline Mode: <Text color={powerline.enabled ? "green" : "red"}>{powerline.enabled ? "Enabled" : "Disabled"}</Text><Text dimColor> — press (t) to toggle</Text></Text>
       {powerline.enabled && <>
         <Text>Align Widgets: <Text color={powerline.autoAlign ? "green" : "red"}>{powerline.autoAlign ? "Enabled" : "Disabled"}</Text><Text dimColor> — press (a) to toggle</Text></Text>

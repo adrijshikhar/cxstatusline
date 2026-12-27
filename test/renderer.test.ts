@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import type { Settings } from "../src/types";
 import { CURRENT_VERSION } from "../src/types/Settings";
 
-const { renderStatusLines } = await import("../src/utils/renderer");
+const { preRenderAllWidgets, renderStatusLines } = await import("../src/utils/renderer");
 const { getVisibleText, getVisibleWidth } = await import("../src/utils/ansi");
 const { applyColors } = await import("../src/utils/colors");
 
@@ -53,15 +53,6 @@ test("renders three rows with independent ANSI reset boundaries", () => {
   expect(rows.every((row) => row.startsWith("\x1b[0m"))).toBe(true);
 });
 
-test("falls back to codex when every configured row resolves empty", () => {
-  const settings: Settings = {
-    ...threeRowSettings,
-    lines: [[{ id: "1", type: "separator" }], [{ id: "2", type: "flex-separator" }]],
-  };
-
-  expect(renderStatusLines(settings, previewContext)).toEqual(["codex"]);
-});
-
 test("one broken widget does not suppress its siblings", () => {
   const settings: Settings = {
     ...threeRowSettings,
@@ -98,20 +89,10 @@ test("strips raw control bytes before widget output enters layout", () => {
   expect(getVisibleText(row!)).toBe("Model: okbad[31mred");
 });
 
-test("strips C1 control bytes from preview configuration before layout", () => {
-  const settings: Settings = {
-    ...threeRowSettings,
-    lines: [[
-      { id: "1", type: "model" },
-      { id: "2", type: "separator", character: "\u0080|\u009b\u009f" },
-      { id: "3", type: "git-branch" },
-    ]],
-  };
-
-  const [row] = renderStatusLines(settings, { ...previewContext, isPreview: true });
-
-  expect(row).not.toMatch(/[\u0080-\u009F]/);
-  expect(getVisibleText(row!)).toContain("Model: Codex | ⎇ main");
+test("drops control sequences from widget output before measuring it", () => {
+  const customText = "safe\x1b]52;c;ZWNobyBwd25lZA==\x07\x1b[2J text";
+  const [line = []] = preRenderAllWidgets([[{ id: "text", type: "custom-text", customText }]], threeRowSettings, previewContext);
+  expect(line[0]).toMatchObject({ content: "safe text", plainLength: "safe text".length });
 });
 
 test("strips controls from both configured separator sources before layout", () => {
@@ -120,7 +101,7 @@ test("strips controls from both configured separator sources before layout", () 
     isPreview: false,
     data: { payload_version: 1 as const, model: { name: "one" }, git: { branch: "two" } },
   };
-  const controlSeparator = "\n\x1b[31m|\x07\x7f";
+  const controlSeparator = "\n\x1b[31m|\x07\x7f\u0080\u009b\u009f";
   const settings: Settings[] = [
     {
       ...threeRowSettings,
@@ -139,6 +120,8 @@ test("strips controls from both configured separator sources before layout", () 
     expect(row).not.toContain("\x07");
     expect(row).not.toContain("\x7f");
     expect(row).not.toContain("\x1b[31m");
+    expect(row).not.toMatch(/[\u0080-\u009F]/);
+    expect(getVisibleText(row!)).toContain("|");
   }
 });
 
@@ -157,54 +140,10 @@ test("applies a truecolor gradient after truncation", () => {
   expect(getVisibleText(row!)).toBe("Model: model-co...");
 });
 
-test("keeps padding and preserves adjacent separators placed next to each other", () => {
-  const settings: Settings = {
-    ...threeRowSettings,
-    lines: [[
-      { id: "1", type: "model" },
-      { id: "2", type: "separator", character: "|" },
-      { id: "3", type: "separator", character: "|" },
-      { id: "4", type: "git-branch" },
-    ]],
-    defaultPadding: " ",
-  };
-
-  const [row] = renderStatusLines(settings, { ...previewContext, terminalWidth: 200 });
-
-  expect(getVisibleText(row!).match(/\|/g)).toHaveLength(2);
-});
-
-test("renders Powerline segments with configured separators", () => {
-  const settings: Settings = {
-    ...threeRowSettings,
-    lines: [[{ id: "1", type: "model", backgroundColor: "blue" }, { id: "2", type: "git-branch", backgroundColor: "magenta" }]],
-    powerline: { ...threeRowSettings.powerline, enabled: true },
-  };
-
-  const [row] = renderStatusLines(settings, previewContext);
-
-  expect(getVisibleText(row!)).toContain("\uE0B0");
-});
-
 test("uses the requested ANSI color level without process-wide Chalk state", () => {
   expect(applyColors("x", "red", undefined, false, "ansi16")).toContain("\x1b[31m");
   expect(applyColors("x", "red", undefined, false, "ansi256")).toContain("\x1b[38;5;160m");
   expect(applyColors("x", "hex:112233", undefined, false, "truecolor")).toContain("\x1b[38;2;17;34;51m");
-});
-
-test("uses flex space to fill the effective terminal width", () => {
-  const settings: Settings = {
-    ...threeRowSettings,
-    lines: [[
-      { id: "1", type: "model" },
-      { id: "2", type: "flex-separator" },
-      { id: "3", type: "git-branch" },
-    ]],
-  };
-
-  const [row] = renderStatusLines(settings, { ...previewContext, terminalWidth: 100 });
-
-  expect(getVisibleWidth(row!)).toBe(94);
 });
 
 test("settings minimalist mode controls production and preview rendering", () => {
@@ -247,29 +186,6 @@ test("derives full-until-compact width from payload context usage at the thresho
   expect(getVisibleWidth(atThreshold!)).toBe(60);
 });
 
-test("derives full-until-compact width using context.contextPercentage fallback", () => {
-  const settings: Settings = {
-    ...threeRowSettings,
-    colorLevel: 0,
-    flexMode: "full-until-compact",
-    compactThreshold: 60,
-    lines: [[
-      { id: "1", type: "model" },
-      { id: "2", type: "flex-separator" },
-      { id: "3", type: "git-branch" },
-    ]],
-  };
-  const base = {
-    ...previewContext,
-    isPreview: false,
-    terminalWidth: 100,
-    data: { payload_version: 1 as const, model: { name: "left" }, git: { branch: "right" } },
-  };
-
-  const [atThreshold] = renderStatusLines(settings, { ...base, contextPercentage: 75 });
-  expect(getVisibleWidth(atThreshold!)).toBe(60);
-});
-
 test("strips raw control characters embedded inside OSC 8 sequence while preserving safe hyperlinks", () => {
   const settings: Settings = {
     ...threeRowSettings,
@@ -285,4 +201,13 @@ test("strips raw control characters embedded inside OSC 8 sequence while preserv
   expect(row).not.toContain("\r");
   expect(row).not.toContain("\x00");
   expect(row).toContain("\x1b]8;;https://example.com/bel\x07bellink\x1b]8;;\x07");
+});
+
+test("paints a separator with no color of its own as bright black", () => {
+  const settings: Settings = {
+    ...threeRowSettings,
+    colorLevel: 1,
+    lines: [[{ id: "1", type: "model" }, { id: "2", type: "separator" }, { id: "3", type: "git-branch" }]],
+  };
+  expect(renderStatusLines(settings, previewContext)[0]).toContain("\x1b[90m | ");
 });

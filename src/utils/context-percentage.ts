@@ -33,7 +33,3 @@ export function calculateContextPercentageMetrics(context: Pick<RenderContext, '
     windowSize: config.maxTokens
   };
 }
-
-export function calculateContextPercentage(context: Pick<RenderContext, 'data'>): number {
-  return calculateContextPercentageMetrics(context)?.usedPercentage ?? 0;
-}

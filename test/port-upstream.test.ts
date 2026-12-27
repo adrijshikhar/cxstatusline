@@ -5,9 +5,8 @@ import {
   loadUpstreamConfig,
   parseCompareResult,
   runApplyBaseline,
-  saveUpstreamConfig,
 } from "../scripts/port-upstream";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -44,33 +43,13 @@ describe("port-upstream helpers", () => {
     expect(table).toContain("| 747b7f1 | A (Direct) | feat(widgets): git symbols (#574) |");
   });
 
-  describe("classifyCommit", () => {
-    it("classifies Category A (Direct) commits", () => {
-      expect(classifyCommit("feat(widgets): give remaining git widgets symbol slots (#574)")).toBe("A (Direct)");
-      expect(classifyCommit("perf(terminal): reduce terminal width overhead (#501)")).toBe("A (Direct)");
-      expect(classifyCommit("fix: add timeout to cached git runner (#585)")).toBe("A (Direct)");
-      expect(classifyCommit("fix: default flex mode to full (#590)")).toBe("A (Direct)");
-      expect(classifyCommit("docs: add llms.txt for LLM summary (#527)")).toBe("A (Direct)");
-    });
-
-    it("classifies Category B (Adapt) commits", () => {
-      expect(classifyCommit("feat(usage): let reset timers hide no-data placeholders (#542)")).toBe("B (Adapt)");
-      expect(classifyCommit("refactor(usage): extract usage-percent widgets (#545)")).toBe("B (Adapt)");
-      expect(classifyCommit("fix(usage): parse weekly limit at 0% as zero usage (#534)")).toBe("B (Adapt)");
-    });
-
-    it("classifies Category C (Skip) commits", () => {
-      expect(classifyCommit("feat(auth): read claude token from macos keychain (#573)")).toBe("C (Skip)");
-      expect(classifyCommit("fix(auth): cache oauth token fingerprint (#536)")).toBe("C (Skip)");
-      expect(classifyCommit("docs: add claudenews to Related Projects (#584)")).toBe("C (Skip)");
-      expect(classifyCommit("feat: call anthropic billing API")).toBe("C (Skip)");
-    });
-
-    it("classifies Category D (Tooling) commits", () => {
-      expect(classifyCommit("chore(deps-dev): bump typescript from 5.4 to 5.5 (#578)")).toBe("D (Tooling)");
-      expect(classifyCommit("chore(deps): bump chalk from 5.3 to 5.4 (#579)")).toBe("D (Tooling)");
-      expect(classifyCommit("chore(ci): update workflow permissions (#589)")).toBe("D (Tooling)");
-    });
+  it.each([
+    ["feat(widgets): give remaining git widgets symbol slots (#574)", "A (Direct)"],
+    ["feat(usage): let reset timers hide no-data placeholders (#542)", "B (Adapt)"],
+    ["feat(auth): read claude token from macos keychain (#573)", "C (Skip)"],
+    ["chore(deps-dev): bump typescript from 5.4 to 5.5 (#578)", "D (Tooling)"],
+  ])("classifies %s as %s", (title, category) => {
+    expect(classifyCommit(title)).toBe(category as never);
   });
 
   describe("baseline configuration management", () => {

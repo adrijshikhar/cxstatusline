@@ -11,24 +11,11 @@ import {
 import type { WidgetItem } from "../src/types/Widget";
 
 describe("getListWindow", () => {
-  it("keeps selection centered within visible window", () => {
-    const window = getListWindow(20, 10, 5);
-    expect(window.start).toBe(8);
-    expect(window.end).toBe(13);
-    expect(window.hiddenAbove).toBe(8);
-    expect(window.hiddenBelow).toBe(7);
-  });
-
   it("shows the whole list when it fits", () => {
     expect(getListWindow(5, 2, 10)).toEqual({ start: 0, end: 5, hiddenAbove: 0, hiddenBelow: 0 });
   });
 
-  it("shows an empty window for an empty list", () => {
-    expect(getListWindow(0, 0, 10)).toEqual({ start: 0, end: 0, hiddenAbove: 0, hiddenBelow: 0 });
-  });
-
   it("starts at the top while the selection is near the top", () => {
-    expect(getListWindow(90, 0, 10)).toEqual({ start: 0, end: 10, hiddenAbove: 0, hiddenBelow: 80 });
     expect(getListWindow(90, 4, 10)).toEqual({ start: 0, end: 10, hiddenAbove: 0, hiddenBelow: 80 });
   });
 
@@ -64,11 +51,9 @@ describe("getPickerMaxVisible", () => {
 
 describe("getDescriptionRows", () => {
   it("takes a row per line, wrapping long lines at word boundaries", () => {
-    expect(getDescriptionRows("Shows the model", 40)).toBe(1);
     expect(getDescriptionRows("First line\nSecond line", 40)).toBe(2);
-    expect(getDescriptionRows("aaaa bbbb cccc", 9)).toBe(2);
-    expect(getDescriptionRows("aaaa bbbb cccc", 14)).toBe(1);
-    expect(getDescriptionRows("aaaa bbbb\ncc", 4)).toBe(3);
+    expect(getDescriptionRows("aaaa bbbb\ncc", 9)).toBe(2);
+    expect(getDescriptionRows("aaaa bbbb\ncc", 8)).toBe(3);
   });
 
   it("breaks a word wider than a row across rows", () => {

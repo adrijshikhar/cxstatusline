@@ -1,4 +1,5 @@
 export const spawnSync = (): never => { throw new Error("Custom commands are unavailable in the browser."); };
+export const execFile = (): never => { throw new Error("Custom commands are unavailable in the browser."); };
 export const execFileSync = (): never => { throw new Error("Custom commands are unavailable in the browser."); };
 export const spawn = (): never => { throw new Error("Custom commands are unavailable in the browser."); };
 export const execSync = (): never => { throw new Error("Custom commands are unavailable in the browser."); };

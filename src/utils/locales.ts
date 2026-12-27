@@ -75,10 +75,6 @@ export function getSystemLocale(): string | null {
     return typeof locale === 'string' ? canonicalizeLocale(locale) : null;
 }
 
-export function isValidLocale(locale: string): boolean {
-    return canonicalizeLocale(locale) !== null;
-}
-
 function createSystemLocaleOption(systemLocale: string): LocaleOption {
     return {
         value: systemLocale,

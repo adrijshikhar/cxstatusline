@@ -57,13 +57,18 @@ function sanitizeStringArray(value: unknown, fallback: string[]): string[] {
         : fallback;
 }
 
+/** An override of the text colour is in force. A gradient needs more than 16 colours. */
+function overridesForeground(settings: Settings, colorLevel: ColorLevelString): boolean {
+    const override = settings.overrideForegroundColor;
+    return Boolean(override && override !== 'none' && !(colorLevel === 'ansi16' && isGradientSpec(override)));
+}
 
 /**
  * Whether pre-rendered content keeps its own SGR styling. It does not when colour is off or when a
  * solid override foreground must win; then the widget's codes are stripped and the normal styling
- * path applies (upstream rule for custom-command with preserveColors). Exported for tests.
+ * path applies (upstream rule for custom-command with preserveColors).
  */
-export function resolveStyledText(
+function resolveStyledText(
     content: string,
     styled: boolean | undefined,
     settings: Settings,
@@ -71,10 +76,21 @@ export function resolveStyledText(
 ): { text: string; styled: boolean } {
     if (!styled)
         return { text: content, styled: false };
-    const fgOverride = settings.overrideForegroundColor;
-    if (colorLevel === 'none' || (fgOverride && fgOverride !== 'none'))
+    if (colorLevel === 'none' || overridesForeground(settings, colorLevel))
         return { text: stripSgrCodes(content), styled: false };
     return { text: content, styled: true };
+}
+
+/**
+ * A widget can colour some of its words, each ending with the default colour (`colorsOnlyItsRuns`).
+ * The rest goes on in the widget's own colour; an override wins over both.
+ */
+function continueColor(text: string, color: string | undefined, settings: Settings, colorLevel: ColorLevelString): string {
+    if (!text.includes('\x1b'))
+        return text;
+    if (colorLevel === 'none' || overridesForeground(settings, colorLevel))
+        return stripSgrCodes(text);
+    return text.split('\x1b[39m').join(getColorAnsiCode(color, colorLevel) || '\x1b[39m');
 }
 
 /** Render the configured non-empty rows, keeping layout state continuous across them. */
@@ -118,12 +134,6 @@ export function renderStatusLines(settings: Settings, context: RenderContext): s
     return rows.length ? rows.slice(0, 3) : ['codex'];
 }
 
-// Build a red warning badge indicating that settings.json could not be loaded.
-// Passes colorLevel through so color is suppressed when the terminal has no color support.
-export function buildConfigWarningBadge(colorLevel: ColorLevel): string {
-    return applyColors('⚠ invalid config', 'red', undefined, false, getColorLevelString(colorLevel));
-}
-
 // Paint a foreground gradient across a finished line when overrideForegroundColor
 // is a gradient spec (e.g. "gradient:hex:FF0000,hex:0000FF"); a no-op otherwise.
 // Applied as the final step, after truncation, so the trailing reset is not sliced
@@ -145,6 +155,12 @@ function resolvePaddingSides(padding: string, side: DefaultPaddingSide | undefin
     if (side === 'right')
         return { leading: '', trailing: padding };
     return { leading: padding, trailing: padding };
+}
+
+// Build a red warning badge indicating that settings.json could not be loaded.
+// Passes colorLevel through so color is suppressed when the terminal has no color support.
+export function buildConfigWarningBadge(colorLevel: ColorLevel): string {
+    return applyColors('⚠ invalid config', 'red', undefined, false, getColorLevelString(colorLevel));
 }
 
 function resolveEffectiveTerminalWidth(
@@ -181,14 +197,20 @@ function resolveEffectiveTerminalWidth(
         return remaining(40);
     }
     if (flexMode === 'full-until-compact') {
-        const threshold = settings.compactThreshold;
-        const contextPercentage = context.contextPercentage ?? ((context.data.usage?.context_used ?? 0) * 100);
-        return contextPercentage >= threshold
+        return (context.data.usage?.context_used ?? 0) >= settings.compactThreshold / 100
             ? remaining(40)
             : remaining(6);
     }
 
     return null;
+}
+
+/**
+ * The marker Codex turns into a spacer that fills the row. Not when the mode keeps columns free and
+ * the width is known: then the spaces are counted here.
+ */
+function fillingMarker(terminalWidth: number | null, settings: Settings, context: RenderContext): string | undefined {
+    return terminalWidth === null || settings.flexMode === 'full' ? context.flexMarker : undefined;
 }
 
 function renderPowerlineStatusLine(
@@ -400,7 +422,7 @@ function renderPowerlineStatusLine(
             }
 
             widgetElements.push({
-                content: paddedText,
+                content: isStyled ? paddedText : continueColor(paddedText, fgColor, settings, colorLevel),
                 bgColor,
                 fgColor: fgColor,
                 mergesWithNext,
@@ -768,8 +790,9 @@ function renderPowerlineStatusLine(
     // the terminal width. End caps are already present here so their width is
     // reserved before flex space is distributed.
     if (totalFlexCount > 0) {
-        if (context.flexMarker !== undefined) {
-            result = result.split(FLEX_SENTINEL).join(context.flexMarker);
+        const flexMarker = fillingMarker(terminalWidth, settings, context);
+        if (flexMarker !== undefined) {
+            result = result.split(FLEX_SENTINEL).join(flexMarker);
         } else if (terminalWidth !== null) {
             const parts = result.split(FLEX_SENTINEL);
             const totalContentWidth = parts.reduce((sum, p) => sum + getVisibleWidth(p), 0);
@@ -823,11 +846,6 @@ function formatSeparator(sep: string): string {
 function isSpacingSeparator(widget: WidgetItem | undefined, defaultSeparator: string | undefined): boolean {
     return widget?.type === 'separator'
         && sanitizeRawText(widget.character ?? defaultSeparator ?? '|').trim().length === 0;
-}
-
-export interface RenderResult {
-    line: string;
-    wasTruncated: boolean;
 }
 
 export interface PreRenderedWidget {
@@ -961,7 +979,8 @@ export function preRenderAllWidgets(
                 const effectiveWidget = settings.minimalistMode ? { ...widget, rawValue: true } : widget;
                 const rawText = sanitizeTerminalText(widgetImpl.render(effectiveWidget, context, settings) ?? '');
                 styled = widgetImpl.emitsStyledOutput?.(effectiveWidget) === true && rawText.includes('\x1b');
-                widgetText = styled ? keepSgrOnly(rawText) : sanitizeRawText(rawText);
+                const keepsCodes = styled || widgetImpl.colorsOnlyItsRuns?.(effectiveWidget) === true;
+                widgetText = keepsCodes ? keepSgrOnly(rawText) : sanitizeRawText(rawText);
             } catch {
                 // Preserve index alignment with the configured widgets while skipping unknown output.
                 preRenderedLine.push({
@@ -1075,19 +1094,6 @@ export function calculateMaxWidthsFromPreRendered(
     }
 
     return maxWidths;
-}
-
-export function renderStatusLineWithInfo(
-    widgets: WidgetItem[],
-    settings: Settings,
-    context: RenderContext,
-    preRenderedWidgets: PreRenderedWidget[],
-    preCalculatedMaxWidths: number[]
-): RenderResult {
-    const line = renderStatusLine(widgets, settings, context, preRenderedWidgets, preCalculatedMaxWidths);
-    // Check if line contains the truncation ellipsis
-    const wasTruncated = getVisibleText(line).includes('...');
-    return { line, wasTruncated };
 }
 
 export function renderStatusLine(
@@ -1306,7 +1312,8 @@ export function renderStatusLine(
                         content = `${content}\x1b[0m`;
                     }
                 } else {
-                    content = applyColorsWithOverride(widgetText, widget.color ?? defaultColor, widget.backgroundColor, widget.bold, widget.dim);
+                    const color = widget.color ?? defaultColor;
+                    content = applyColorsWithOverride(continueColor(widgetText, color, settings, colorLevel), color, widget.backgroundColor, widget.bold, widget.dim);
                 }
                 elements.push({
                     content,
@@ -1433,8 +1440,9 @@ export function renderStatusLine(
     // Build the final status line
     let statusLine: string;
 
-    if (hasFlexSeparator && context.flexMarker !== undefined) {
-        statusLine = finalElements.map(e => e ?? context.flexMarker).join('');
+    const flexMarker = fillingMarker(terminalWidth, settings, context);
+    if (hasFlexSeparator && flexMarker !== undefined) {
+        statusLine = finalElements.map(e => e ?? flexMarker).join('');
     } else if (hasFlexSeparator && terminalWidth !== null) {
         // Split elements by flex separators
         const parts: string[][] = [[]];
@@ -1508,4 +1516,3 @@ export function renderStatusLine(
 
     return colorLevel === 'none' ? getVisibleText(statusLine) : statusLine;
 }
-

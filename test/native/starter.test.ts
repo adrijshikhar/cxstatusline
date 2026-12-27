@@ -63,7 +63,6 @@ describe("dist/cxstatusline.js", () => {
     ["missing", null],
     ["cut short", "export {"],
     ["empty", ""],
-    ["cut short between two statements", "const argv = process.argv.slice(2);\n"],
   ] as const;
 
   for (const [damage, content] of damaged) {

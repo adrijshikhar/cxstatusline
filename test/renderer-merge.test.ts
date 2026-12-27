@@ -1,7 +1,4 @@
-import { describe, expect, it } from "bun:test";
-import { PassThrough } from "node:stream";
-import { render, type Instance } from "ink";
-import React from "react";
+import { describe, expect, it, test } from "bun:test";
 import { countSeparatorSlots } from "../src/utils/separator-index";
 import { countPowerlineThemeSlots, type PowerlineThemeSlotEntry } from "../src/utils/powerline-theme-index";
 import { renderStatusLines } from "../src/utils/renderer";
@@ -9,6 +6,7 @@ import { DEFAULT_SETTINGS, type Settings } from "../src/types/Settings";
 import type { WidgetItem } from "../src/types/Widget";
 import type { RenderContext } from "../src/types/RenderContext";
 import { renderSymbolSlotsEditor, type SymbolSlot } from "../src/widgets/shared/symbol-override";
+import { createTui } from "./tui-harness";
 
 const live: RenderContext = { data: { payload_version: 1 }, now: new Date(0), terminalWidth: 80, isPreview: false };
 
@@ -72,175 +70,55 @@ describe("powerline-theme-index merge boundaries", () => {
 });
 
 describe("renderer merge boundaries at empty widgets", () => {
-  it("ends a merge at an empty widget that is not merged, restoring the default separator", () => {
-    const settings: Settings = {
-      ...DEFAULT_SETTINGS,
-      defaultSeparator: "|",
-      lines: [[
-        { id: "a", type: "custom-text", customText: "A", merge: true },
-        { id: "b", type: "custom-text", customText: "" },
-        { id: "c", type: "custom-text", customText: "C" },
-      ]],
-    };
-    const unmergedSettings: Settings = {
-      ...DEFAULT_SETTINGS,
-      defaultSeparator: "|",
-      lines: [[
-        { id: "a", type: "custom-text", customText: "A" },
-        { id: "b", type: "custom-text", customText: "" },
-        { id: "c", type: "custom-text", customText: "C" },
-      ]],
-    };
+  /** A, an empty widget and C on one line, with these merges on the first two. */
+  const show = (mergeA?: boolean, mergeEmpty?: boolean, powerline?: Partial<Settings["powerline"]>) => {
+    const lines: WidgetItem[][] = [[
+      { id: "a", type: "custom-text", customText: "A", merge: mergeA },
+      { id: "b", type: "custom-text", customText: "", merge: mergeEmpty },
+      { id: "c", type: "custom-text", customText: "C" },
+    ]];
+    return renderStatusLines({
+      ...DEFAULT_SETTINGS, lines, ...(powerline ? { colorLevel: 1, powerline: { ...DEFAULT_SETTINGS.powerline, ...powerline } } : { defaultSeparator: "|" }),
+    }, live)[0]!;
+  };
 
-    const [rendered] = renderStatusLines(settings, live);
-    const [expected] = renderStatusLines(unmergedSettings, live);
-    expect(rendered).toBe(expected);
-    expect(rendered).toContain("|");
+  it("ends a merge at an empty widget that is not merged, restoring the default separator", () => {
+    expect(show(true)).toBe(show());
+    expect(show(true)).toContain("|");
   });
 
   it("carries a merge across an empty widget that is merged too", () => {
-    const settings: Settings = {
-      ...DEFAULT_SETTINGS,
-      defaultSeparator: "|",
-      lines: [[
-        { id: "a", type: "custom-text", customText: "A", merge: true },
-        { id: "b", type: "custom-text", customText: "", merge: true },
-        { id: "c", type: "custom-text", customText: "C" },
-      ]],
-    };
-
-    const [rendered] = renderStatusLines(settings, live);
-    expect(rendered).not.toContain("|");
+    expect(show(true, true)).not.toContain("|");
   });
 
   it("ends a merge in powerline mode when intermediate widget is empty and not merged onward", () => {
-    const settings: Settings = {
-      ...DEFAULT_SETTINGS,
-      colorLevel: 1,
-      powerline: {
-        ...DEFAULT_SETTINGS.powerline,
-        enabled: true,
-        theme: "nord-aurora",
-      },
-      lines: [[
-        { id: "a", type: "custom-text", customText: "A", merge: true },
-        { id: "b", type: "custom-text", customText: "" },
-        { id: "c", type: "custom-text", customText: "C" },
-      ]],
-    };
-    const unmergedSettings: Settings = {
-      ...DEFAULT_SETTINGS,
-      colorLevel: 1,
-      powerline: {
-        ...DEFAULT_SETTINGS.powerline,
-        enabled: true,
-        theme: "nord-aurora",
-      },
-      lines: [[
-        { id: "a", type: "custom-text", customText: "A" },
-        { id: "b", type: "custom-text", customText: "" },
-        { id: "c", type: "custom-text", customText: "C" },
-      ]],
-    };
-
-    const [rendered] = renderStatusLines(settings, live);
-    const [expected] = renderStatusLines(unmergedSettings, live);
-    expect(rendered).toBe(expected);
+    const powerline = { enabled: true, theme: "nord-aurora" };
+    expect(show(true, false, powerline)).toBe(show(false, false, powerline));
+    expect(show(true, true, powerline)).not.toBe(show(false, false, powerline));
   });
 });
 
-describe("SymbolSlotsEditor Shift+Tab toggle", () => {
-  interface Harness {
-    instance: Instance;
-    lastFrame: () => string;
-    write: (input: string) => Promise<void>;
-    cleanup: () => void;
-  }
-
-  function createHarness(node: React.ReactElement): Harness {
-    const stdin = new PassThrough() as PassThrough & {
-      isTTY: boolean;
-      setRawMode(enabled: boolean): PassThrough;
-      ref(): PassThrough;
-      unref(): PassThrough;
-    };
-    stdin.isTTY = true;
-    stdin.setRawMode = () => stdin;
-    stdin.ref = () => stdin;
-    stdin.unref = () => stdin;
-    const stdout = new PassThrough() as PassThrough & { columns: number; rows: number };
-    stdout.columns = 120;
-    stdout.rows = 40;
-    let lastFrame = "";
-    stdout.on("data", (chunk: Buffer) => { lastFrame = chunk.toString(); });
-    const instance = render(node, {
-      stdin: stdin as unknown as NodeJS.ReadStream,
-      stdout: stdout as unknown as NodeJS.WriteStream,
-      stderr: new PassThrough() as unknown as NodeJS.WriteStream,
-      debug: true,
-      exitOnCtrlC: false,
-      patchConsole: false,
-    });
-    return {
-      instance,
-      lastFrame: () => lastFrame,
-      async write(input: string): Promise<void> {
-        stdin.write(input);
-        await new Promise<void>((resolve) => setTimeout(resolve, 50));
-      },
-      cleanup() { instance.unmount(); instance.cleanup(); },
-    };
-  }
-
-  it("blanks every slot on Shift+Tab and restores on second Shift+Tab", async () => {
-    let completedItem: WidgetItem | undefined;
-    const slots: SymbolSlot[] = [
-      { id: "symbol1", label: "Symbol 1", defaultSymbol: "A" },
-      { id: "symbol2", label: "Symbol 2", defaultSymbol: "B" },
-    ];
-    const initialWidget: WidgetItem = { id: "w", type: "git-changes" };
-
-    const harness = createHarness(renderSymbolSlotsEditor({
-      widget: initialWidget,
-      onComplete: (item) => { completedItem = item; },
+test("Shift+Tab blanks every symbol slot, and restores them when they are blank", async () => {
+  const slots: SymbolSlot[] = [
+    { id: "symbol1", label: "Symbol 1", defaultSymbol: "A" },
+    { id: "symbol2", label: "Symbol 2", defaultSymbol: "B" },
+  ];
+  const blank = { symbol1: "", symbol2: "" };
+  for (const [before, after] of [[undefined, blank], [blank, undefined]]) {
+    let saved: WidgetItem | undefined;
+    const editor = createTui(renderSymbolSlotsEditor({
+      widget: { id: "w", type: "git-changes", metadata: before },
+      onComplete: (item) => { saved = item; },
       onCancel: () => {},
     }, slots));
-
     try {
-      expect(harness.lastFrame()).toContain("Symbol 1:");
-      // Shift+Tab sequence: \x1b[Z
-      await harness.write("\x1b[Z");
-      await harness.write("\r");
-      expect(completedItem?.metadata).toEqual({
-        symbol1: "",
-        symbol2: "",
-      });
+      expect(editor.lastFrame()).toContain("Symbol 1:");
+      await editor.write("\x1b[Z");
+      await editor.write("\r");
+      expect(saved).toBeDefined();
+      expect(saved!.metadata).toEqual(after);
     } finally {
-      harness.cleanup();
+      editor.cleanup();
     }
-
-    // Now test second Shift+Tab restores defaults
-    let restoredItem: WidgetItem | undefined;
-    const harness2 = createHarness(renderSymbolSlotsEditor({
-      widget: {
-        id: "w",
-        type: "git-changes",
-        metadata: {
-          symbol1: "",
-          symbol2: "",
-        },
-      },
-      onComplete: (item) => { restoredItem = item; },
-      onCancel: () => {},
-    }, slots));
-
-    try {
-      expect(harness2.lastFrame()).toContain("Symbol 1:");
-      await harness2.write("\x1b[Z");
-      await harness2.write("\r");
-      expect(restoredItem?.metadata).toBeUndefined();
-    } finally {
-      harness2.cleanup();
-    }
-  });
+  }
 });
