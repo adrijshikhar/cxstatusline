@@ -14,7 +14,9 @@ export default function CopyInstallButton({ commands }: { commands: string }) {
       {isCopied ? <CheckIcon aria-hidden="true" className="size-4" strokeWidth={1.5} /> : <CopyIcon aria-hidden="true" className="size-4" strokeWidth={1.5} />}
       {isCopied ? "Copied" : "Copy"}
     </Button>
-    {error && <p role="status" className="m-0 px-6 pb-4 text-xs text-[var(--signal-warning)]">{error}</p>}
+    <div role="status">
+      {error && <p className="m-0 px-4 pb-4 text-sm text-[var(--signal-warning)]">{error}</p>}
+    </div>
     </>
   );
 }

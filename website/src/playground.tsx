@@ -121,7 +121,7 @@ function showPreview(focus = true, rerender = true): void {
     mounted.term.resize(mounted.term.cols, 3);
     if (rerender) {
       mounted.term.reset();
-      mounted.rerender(<PreviewFooter settings={savedSettings} />);
+      mounted.rerender(<PreviewFooter settings={savedSettings} isDefault={!hasSavedSettings} />);
     }
   }
   setStatus(hasSavedSettings ? "Saved in this browser" : "Default settings preview", hasSavedSettings ? "status-saved" : "status-muted");
@@ -219,7 +219,7 @@ async function startBoot(): Promise<void> {
   else setLoadingStatus(loaded.settings ? "Loading saved layout…" : "Loading default settings…");
   try {
     terminalElement.inert = true;
-    const initialView = <PreviewFooter settings={savedSettings} />;
+    const initialView = <PreviewFooter settings={savedSettings} isDefault={!hasSavedSettings} />;
     mountView(initialView, () => {
       showPreview(false, false);
       if (loaded.error) setStatus(loaded.error);

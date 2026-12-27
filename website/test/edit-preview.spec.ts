@@ -68,7 +68,7 @@ test("compatibility states one Codex minimum and lists no builds", async ({ page
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   const compatibility = page.locator("#compatibility");
-  await expect(compatibility.getByRole("heading")).toHaveText("Compatibility.");
+  await expect(compatibility.getByRole("heading")).toHaveText("Requirements.");
   await expect(compatibility).toContainText("0.178.0 or later");
   expect(new Set((await compatibility.innerText()).match(/\b0\.\d{3}\.\d+/g))).toEqual(new Set(["0.178.0"]));
   await expect(compatibility.getByRole("link", { name: "Supported versions on GitHub" })).toHaveAttribute("href", supportedVersionsUrl);
@@ -184,7 +184,7 @@ test("preview rows and installation code copy remain usable", async ({ page }) =
     expect(screenBounds?.height).toBeLessThanOrEqual((bounds?.height ?? 0) + 2);
   }
   await page.locator("#copy-install").click();
-  expect(await page.evaluate(() => (window as any).__copiedCommands)).toBe("npm install -g cxstatusline\ncxstatusline install\ncxstatusline doctor");
+  expect(await page.evaluate(() => (window as any).__copiedCommands)).toBe("npm install -g cxstatusline\ncxstatusline install");
   await expect(page.locator("#copy-install")).toHaveText("Copied");
   const checks = await page.evaluate(() => {
     const controls = [...document.querySelectorAll<HTMLElement>("button, input, textarea")];
@@ -305,3 +305,50 @@ test("desktop edit mode stays completely contained within laptop viewports witho
   }
 });
 
+
+test("the excerpt and install commands fit without clipping", async ({ page }) => {
+  for (const width of [320, 375, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 812 });
+    await page.goto("/");
+    await page.evaluate(() => document.fonts.ready);
+    if (width <= 768) {
+      const excerpt = page.locator("#mobile-statusline-example");
+      await expect(excerpt).toBeVisible();
+      for (const text of ["Statusline excerpt", "Context: 25%", "git main", "+42,-10"]) {
+        await expect(excerpt).toContainText(text);
+      }
+      await expect(page.locator("#edit")).toBeHidden();
+    } else {
+      await expect(page.getByRole("button", { name: "Edit layout" })).toHaveCount(1);
+      await expect(page.locator(".intro #edit")).toBeVisible();
+      const rows = page.locator(".xterm-rows");
+      await expect(rows).toContainText("main");
+      await expect(rows).not.toContainText("...");
+    }
+    const overflow = await page.locator("html, #mobile-statusline-example > div, #install pre, .widget-sample")
+      .evaluateAll((items) => items.filter((item) => item.scrollWidth > item.clientWidth).map((item) => item.tagName));
+    expect(overflow, `overflow at ${width}px`).toEqual([]);
+  }
+});
+
+test("failed clipboard fallback preserves keyboard focus and allows retry", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => { throw new Error("denied"); } } });
+    document.execCommand = () => false;
+  });
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/");
+  const copy = page.locator("#copy-install");
+  await copy.press("Enter");
+  const status = page.locator("#install").getByRole("status");
+  await expect(status).toContainText("Could not copy");
+  await expect(copy).toBeFocused();
+  const commands = page.locator("#install pre");
+  await expect(commands).toHaveCSS("user-select", "text");
+  expect(await commands.innerText()).toBe("npm install -g cxstatusline\ncxstatusline install");
+  await page.evaluate(() => { document.execCommand = () => true; });
+  await copy.press("Enter");
+  await expect(copy).toHaveText("Copied");
+  await expect(copy).toBeFocused();
+  await expect(status).toBeEmpty();
+});

@@ -73,7 +73,10 @@ describe("SEO Artifacts and Discovery Verification", () => {
   test("og-image.png exists and is greater than 10KB", () => {
     const ogPath = join(distDir, "og-image.png");
     expect(existsSync(ogPath)).toBe(true);
-    const size = readFileSync(ogPath).byteLength;
+    const png = readFileSync(ogPath);
+    expect(png.readUInt32BE(16)).toBe(1200);
+    expect(png.readUInt32BE(20)).toBe(630);
+    const size = png.byteLength;
     expect(size).toBeGreaterThan(10000);
   });
 

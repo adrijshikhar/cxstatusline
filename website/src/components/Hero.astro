@@ -12,16 +12,17 @@ import { TerminalButton } from "./ui/terminal-button";
     <span class="response-mark" aria-hidden="true"><span class="inline-block size-1.5 rounded-full bg-[var(--accent)]"></span></span>
     <div>
       <h1 id="intro-title">OpenAI Codex statusline, customized.</h1>
-      <p class="lede desktop-only">Context, Git, and usage stay below your prompt. Edit the live layout here, then install it locally.</p>
+      <p class="lede desktop-only">See context, Git, and usage below your prompt. Try a layout here, then use it in Codex’s built-in status line.</p>
       <p class="lede mobile-only">Context, Git, and usage—right below your prompt.</p>
       <MobileStatusline />
-      <p class="mobile-editor-note mobile-only">Live layout editor available on desktop.</p>
+      <p class="mobile-editor-note mobile-only">Edit layouts on desktop.</p>
       <div class="intro-actions desktop-only">
+        <TerminalButton id="edit" className="hero-action" hidden>Edit layout</TerminalButton>
         <TerminalButton className="hero-action" render={createElement("a", { href: "#install" })}>Installation guide</TerminalButton>
         <TerminalButton className="hero-action" render={createElement("a", { href: "https://github.com/adrijshikhar/cxstatusline" })}>GitHub source</TerminalButton>
       </div>
       <div class="intro-actions mobile-only">
-        <TerminalButton className="hero-action" render={createElement("a", { href: "#features" })}>Explore</TerminalButton>
+        <TerminalButton className="hero-action" render={createElement("a", { href: "#install" })}>Install</TerminalButton>
         <TerminalButton className="hero-action" render={createElement("a", { href: "https://github.com/adrijshikhar/cxstatusline" })}>View source</TerminalButton>
       </div>
     </div>
