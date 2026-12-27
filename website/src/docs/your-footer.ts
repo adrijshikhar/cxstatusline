@@ -75,8 +75,14 @@ export function withTheme(settings: Settings, theme: string): Settings {
   return { ...enabled, powerline: { ...enabled.powerline, theme } };
 }
 
+/** Without these a custom widget has nothing to show. */
+export const SAMPLE_COMMAND = "kubectl config current-context";
+const STARTERS: Partial<Record<WidgetItem["type"], Partial<WidgetItem>>> = {
+  "custom-text": { customText: "[PROD]" }, "custom-symbol": { customSymbol: "⚡" }, "custom-command": { commandPath: SAMPLE_COMMAND },
+};
+
 /** A widget as a new installation has it, or in its own colour when the default layout does not have it. */
 export function fresh(settings: Settings, type: WidgetItem["type"]): WidgetItem {
   const known = DEFAULT_SETTINGS.lines.flat().find((item) => item.type === type);
-  return { ...known, id: newId(settings), type };
+  return { ...known, ...STARTERS[type], id: newId(settings), type };
 }

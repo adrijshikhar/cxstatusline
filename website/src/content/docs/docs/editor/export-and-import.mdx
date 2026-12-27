@@ -1,4 +1,20 @@
 ---
 title: Export and import
-description: Take your settings to another computer.
+description: Take your cxstatusline settings to another computer, share them, or load a preset.
 ---
+**Export** writes your setup to a JSON file. **Import** reads one: from this site, from another computer, or a preset made
+for ccstatusline.
+
+Import shows a preview first. It says which widgets Codex cannot support, lists the commands the file would run, and
+changes nothing until you confirm. A file it cannot read changes nothing either.
+
+## From this site
+
+1. Arrange your footer on [Your footer](/docs/your-footer/) and choose **Download settings**.
+2. Run `cxstatusline`, choose **Import**, and enter the path of the file, for example `~/Downloads/cxstatusline.json`.
+3. Look at the preview, confirm, and choose **Save & Exit**.
+
+:::caution
+A setup can contain commands, and your footer runs them. Import only files from people you trust, and read the list of
+commands before you confirm.
+:::

@@ -1,4 +1,48 @@
 ---
 title: Install
-description: Install cxstatusline and turn the footer on in Codex.
+description: Install cxstatusline and turn the footer on in Codex, update it, or remove it.
 ---
+You need Codex 0.178.0 or later, on macOS or Linux, and Node.js 22 or later.
+
+```sh
+npm install -g cxstatusline
+cxstatusline install
+```
+
+Then start a new Codex conversation. The footer is there; you do not have to open `/statusline`.
+
+- If another footer is chosen in Codex, `install` asks before it replaces it.
+- Before it changes anything, it copies Codex's settings and your own to a dated folder under
+  `~/.local/state/cxstatusline/backup/`, and says where.
+- Install it globally, not with `npx`: Codex starts the footer from the installed files.
+- With several Codex homes (`CODEX_HOME`), run `cxstatusline install` once in each.
+
+## Update
+
+```sh
+cxstatusline update
+```
+
+## Remove
+
+```sh
+cxstatusline revert
+npm uninstall -g cxstatusline
+```
+
+`revert` removes the footer from Codex and puts back what was chosen before. Your settings stay.
+
+## Coming from 0.26 or earlier
+
+Those versions installed a patched Codex. That is no longer needed:
+
+```sh
+cxstatusline update
+cxstatusline install
+```
+
+`install` puts your own Codex back first, and asks when something is still running. Let it finish: if you stop it half
+way, there may be no `codex` command until you run it again. Your settings are kept. Before 0.10.0, `update` did not
+update cxstatusline itself; use `npm install -g cxstatusline@latest` there.
+
+No footer? See [Troubleshooting](/docs/reference/troubleshooting/).

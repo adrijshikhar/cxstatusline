@@ -100,7 +100,7 @@ export function KeyRow({ item, onChange, children }: { item: WidgetItem; onChang
   }
 
   return (
-    <div className="kr" ref={root} tabIndex={-1} role="group" aria-label={`Keys of ${displayText}`} onKeyDown={onKeyDown} onKeyUp={release}
+    <div className="kr" ref={root} tabIndex={-1} role="group" aria-label={`Keys of ${widget.getDisplayName()}`} onKeyDown={onKeyDown} onKeyUp={release}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) release(); }}
       onClick={(event) => { if (!(event.target as Element).closest("button, input, select, label")) root.current?.focus(); }}>
       <div className="kr-name">

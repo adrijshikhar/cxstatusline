@@ -8,11 +8,11 @@ import { KeyRow } from "./KeyRow";
 import { FooterRows, isEmpty } from "./Rows";
 import { RowsEditor } from "./RowsEditor";
 import { sample } from "./sample";
+import { themeName } from "./theme-name";
 import { changeFooter, undo, useCanUndo, useYourFooter } from "./use-your-footer";
 import { find, fresh, place, remove, replace, widgetsOf, withTheme } from "./your-footer";
 
 const FILE = "cxstatusline.json";
-const themeName = (theme: string): string => theme.replace(/(^|-)([a-z])/g, (_, dash: string, letter: string) => (dash ? " " : "") + letter.toUpperCase());
 
 const CATEGORIES = Map.groupBy(
   WIDGET_MANIFEST.filter(({ type }) => type !== "separator" && type !== "flex-separator").map(({ type }) => ({ type, name: getWidget(type)!.getDisplayName(), category: getWidget(type)!.getCategory() })),

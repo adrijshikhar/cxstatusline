@@ -1,4 +1,43 @@
 ---
 title: Your own text and commands
-description: Your own text, symbols, links and command output in the footer.
+description: Your own text, a symbol or the output of any command in the Codex footer.
 ---
+import Widget from "../../../../docs/Widget.astro";
+
+Three widgets show what you want. They use the same fields as ccstatusline, so its presets import unchanged.
+
+## Custom Text
+
+<Widget type="custom-text" />
+
+## Custom Symbol
+
+One character or emoji.
+
+<Widget type="custom-symbol" />
+
+## Custom Command
+
+The first line that a command prints. This page runs no commands, so it shows a sample.
+
+<Widget type="custom-command" />
+
+- It runs with `/bin/sh -c` in the folder of the conversation, and gets the
+  [details of the session](https://github.com/adrijshikhar/cxstatusline/blob/main/docs/payload.md) as JSON on its standard
+  input.
+- Error output is thrown away. **Keep the command's colors** lets its color codes through; other control characters are
+  always taken out.
+- Commands run in the background, so a slow one never holds up the footer. The last result stays until the next one is
+  there; before the first one you see `[Loading]`.
+- Each run may take 10 seconds. After that the command is stopped, with everything it started, and the widget shows
+  `[Timeout]`. A command that fails shows `[Exit: 1]` or `[Cmd not found]`.
+
+### How often it runs
+
+| Run again after | The command runs |
+|---|---|
+| empty | when the details of the session have changed, at most once a second, and otherwise once a minute at most |
+| a number of milliseconds | at that interval, from 1000 on |
+
+A command only sees the environment variables Codex passes on. How to add one:
+[Environment variables](/docs/reference/environment-variables/).

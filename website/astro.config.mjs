@@ -8,17 +8,19 @@ import { sidebar } from "./src/docs/sidebar.mjs";
 
 const local = (path) => fileURLToPath(new URL(path, import.meta.url));
 
+const INK_WEB = local("./node_modules/ink-web/dist/index.js");
 /** The aliases below are for the editor in the browser. Starlight runs while the site is built and needs the real modules. */
 const REAL_MODULES = new Map([
   [local("./src/fs-promises.ts"), "node:fs/promises"],
   [local("./src/fs.ts"), "node:fs"],
   [local("./src/path-shim.ts"), "node:path"],
 ]);
-const realModulesForPackages = {
-  name: "real-modules-for-packages",
+const serverModules = {
+  name: "server-modules",
   enforce: "pre",
   applyToEnvironment: (environment) => environment.name !== "client",
   resolveId(id, importer) {
+    if (id === INK_WEB) return local("./src/docs/no-ink.ts");
     const real = REAL_MODULES.get(id);
     return real && importer?.includes("/node_modules/") ? `\0real:${real}` : undefined;
   },
@@ -48,11 +50,11 @@ export default defineConfig({
   })],
   devToolbar: { enabled: false },
   vite: {
-    plugins: [realModulesForPackages, tailwindcss()],
+    plugins: [serverModules, tailwindcss()],
     resolve: {
       dedupe: ["react", "react-dom", "react-reconciler", "scheduler"],
       alias: [
-        { find: /^ink$/, replacement: local("./node_modules/ink-web/dist/index.js") },
+        { find: /^ink$/, replacement: INK_WEB },
         { find: /^(node:)?fs\/promises$/, replacement: local("./src/fs-promises.ts") },
         { find: /^(node:)?fs$/, replacement: local("./src/fs.ts") },
         { find: /^(node:)?(os|child_process|crypto)$/, replacement: local("./src/node-shims.ts") },
@@ -69,6 +71,8 @@ export default defineConfig({
       "process.on": "undefined",
       "process.execPath": '""',
     },
+    // The dev server looks for packages here before the first page, instead of reloading it when it finds them.
+    optimizeDeps: { entries: ["src/docs/*.tsx"] },
     build: { target: "esnext" },
   },
 });

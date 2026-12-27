@@ -1,4 +1,38 @@
 ---
 title: Environment
-description: Folder, sandbox, memory and versions.
+description: Folder, sandbox, memory, version and terminal width in the Codex footer.
 ---
+import Widget from "../../../../docs/Widget.astro";
+
+Where Codex runs, and with what.
+
+## Current Working Dir
+
+<Widget type="current-working-dir" />
+
+**Home as ~**, **Last folders** and **Short** make a long path fit.
+
+## Sandbox Status
+
+Whether Codex may only touch your workspace. Hidden with a custom permission profile.
+
+<Widget type="sandbox-status" />
+
+## Version
+
+The version of Codex.
+
+<Widget type="version" />
+
+## Memory Usage
+
+The memory of your computer: in use, and in total.
+
+<Widget type="free-memory" />
+
+## Terminal Width
+
+The columns of the terminal. Codex does not tell the footer, so cxstatusline looks it up; more about that under
+[Terminal width](/docs/editor/terminal-width/).
+
+<Widget type="terminal-width" />

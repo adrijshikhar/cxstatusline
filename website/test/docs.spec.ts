@@ -10,6 +10,8 @@ const saved = (page: Page) => page.evaluate((key) => JSON.parse(localStorage.get
 /** The examples answer only once their script has run. */
 async function open(page: Page, path = git): Promise<void> {
   await page.goto(path);
+  // The dev server reloads its first page once, when it is started for the first time.
+  if (process.env.PLAYWRIGHT_MODE === "dev") await page.waitForLoadState("networkidle");
   for (const box of await page.locator(".ex").all()) await box.scrollIntoViewIfNeeded();
   await expect(page.locator("astro-island[ssr]")).toHaveCount(0);
   await page.evaluate(() => scrollTo(0, 0));
@@ -149,3 +151,45 @@ for (const width of [320, 390, 768, 1280]) {
     expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest(".yf-bar") !== null, { x: 5, y: box.y + box.height / 2 })).toBe(true);
   });
 }
+
+test("the overview explains the part that is chosen", async ({ page }) => {
+  await open(page, "/docs/");
+  const tells = page.locator(".df-tells");
+  await expect(tells).toContainText("Model");
+  await page.locator(".df").getByRole("button", { name: "Git Changes" }).click();
+  await expect(tells).toContainText("Git changes count");
+  await tells.getByRole("link").click();
+  await expect(page).toHaveURL(/\/docs\/widgets\/git\/#git-changes$/);
+});
+
+test("a theme goes on the footer, and off again", async ({ page }) => {
+  await open(page, "/docs/editor/powerline/");
+  await page.locator(".tl").scrollIntoViewIfNeeded();
+  await expect(page.locator("astro-island[ssr]")).toHaveCount(0);
+  const nord = page.locator(".tl button", { hasText: /^Nord(?! Aurora)/ });
+  await nord.click();
+  await expect(nord).toHaveAttribute("aria-pressed", "true");
+  await expect(bar(page).locator(".fr-shape").first()).toBeVisible();
+  expect((await saved(page)).powerline).toMatchObject({ enabled: true, theme: "nord" });
+  await nord.click();
+  await expect(bar(page).locator(".fr-shape")).toHaveCount(0);
+});
+
+test("the search finds a widget", async ({ page }) => {
+  test.skip(process.env.PLAYWRIGHT_MODE === "dev", "the search index is made by the build");
+  await open(page, "/docs/");
+  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("dialog").getByRole("textbox").or(page.getByRole("dialog").getByRole("searchbox")).first().fill("weekday");
+  await expect(page.getByRole("dialog").getByRole("link", { name: /Usage limits/ }).first()).toBeVisible();
+});
+
+test("no page is wider than a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/docs/");
+  const paths = await page.locator('.sidebar-content a[href^="/docs/"]').evaluateAll((links) => links.map((link) => link.getAttribute("href")!));
+  expect(paths.length).toBe(23);
+  for (const path of paths) {
+    await page.goto(path);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(360);
+  }
+});

@@ -1,4 +1,33 @@
 ---
 title: Environment variables
-description: The variables cxstatusline reads.
+description: Which environment variables reach the footer and your custom commands, and how to pass more.
 ---
+Codex passes only a few variables on to the footer, such as `HOME` and `PATH`. Your
+[custom commands](/docs/widgets/custom/#custom-command) see the same few.
+
+## Pass more to your commands
+
+Add their names to the `env_vars` list that `cxstatusline install` wrote in Codex's `config.toml`. Change that line; do
+not add a second `[mcp_servers.cxstatusline]` table. For example, for `KUBECONFIG`:
+
+```toml
+[mcp_servers.cxstatusline]
+# leave the other lines as they are
+env_vars = ["GH_TOKEN", "GITHUB_TOKEN", "GH_CONFIG_DIR", "COLORTERM", "KUBECONFIG"]
+```
+
+Then start a new Codex conversation. Running `install` again keeps the names you added.
+
+## What install remembers
+
+`cxstatusline install` records these when they are set, so that the footer reads the same settings as the editor. Run
+`install` again after you change one.
+
+| Variable | For |
+|---|---|
+| `XDG_CONFIG_HOME` | The folder of the settings |
+| `XDG_CACHE_HOME` | The folder of the cache |
+| `CODEX_HOME` | The Codex home to use |
+| `CXSTATUSLINE_*` | Every variable that starts with this |
+
+`GH_TOKEN`, `GITHUB_TOKEN`, `GH_CONFIG_DIR` and `COLORTERM` are passed on by name. Their values are never written down.

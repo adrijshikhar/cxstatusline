@@ -1,4 +1,24 @@
 ---
 title: Commands
-description: Every cxstatusline command.
+description: Every cxstatusline command, and what it changes.
 ---
+| Command | Does |
+|---|---|
+| `cxstatusline` | Opens the [editor](/docs/editor/) |
+| `cxstatusline install` | Turns the footer on in Codex. `-y` answers yes to its questions: it replaces another footer, and updates a Codex that is too old. |
+| `cxstatusline update` | Updates cxstatusline. `--check` only says whether there is a new version. |
+| `cxstatusline doctor` | Says why the footer does not show. It changes nothing. |
+| `cxstatusline revert` | Removes the footer and puts Codex back as it was. Your settings stay. |
+| `cxstatusline render` | For scripts: reads a [JSON payload](https://github.com/adrijshikhar/cxstatusline/blob/main/docs/payload.md) and prints the rows |
+| `cxstatusline --version` | Prints the version |
+
+## render
+
+`render` prints the footer once and then ends, so it waits for [custom commands](/docs/widgets/custom/#custom-command):
+300 ms for each, 600 ms for all of them together, then it shows `[Budget]`. Commands with an interval of their own run in
+the background, and their output is kept under `~/.cache/cxstatusline/commands/`.
+
+## What goes over the network
+
+Only `update`, `install` and `revert` contact the npm registry, and the editor contacts GitHub when you let it install
+fonts. The pull request widget runs your own `gh`.

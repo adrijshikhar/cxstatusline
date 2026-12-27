@@ -8,6 +8,8 @@ const footer = (page: Page) => page.locator(".ex > .fr .fr-row");
 
 async function open(page: Page, path = "/docs/your-footer/"): Promise<void> {
   await page.goto(path);
+  // The dev server reloads its first page once, when it is started for the first time.
+  if (process.env.PLAYWRIGHT_MODE === "dev") await page.waitForLoadState("networkidle");
   await expect(page.locator("astro-island[ssr]")).toHaveCount(0);
 }
 async function middle(page: Page, name: string): Promise<{ x: number; y: number }> {

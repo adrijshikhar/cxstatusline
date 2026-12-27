@@ -140,3 +140,33 @@
 
 /* "Your footer" shows whole rows, so it takes the room of the missing table of contents. */
 :root:not([data-has-toc]) { --sl-content-width: 72rem; }
+
+/* All widgets */
+.wl { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1rem; margin-block: 1.5rem; padding: 0; list-style: none; }
+.wl li { overflow: hidden; border: 1px solid var(--sl-color-hairline); border-radius: 0.55rem; background: var(--sl-color-gray-6); }
+.wl a { display: block; padding: 0.55rem 1rem; color: var(--sl-color-white); font-weight: 600; text-decoration: none; }
+.wl a:hover { color: var(--sl-color-text-accent); }
+.wl p { margin: 0; padding: 0.55rem 1rem 0.7rem; color: var(--sl-color-gray-3); font-size: 0.875rem; line-height: 1.5; }
+
+/* The default footer, part by part */
+.df { padding: 0.7rem 0.75rem; background: #07090c; }
+.df-row { display: flex; flex-wrap: wrap; }
+.df-row button { padding: 0; border: 1px solid transparent; border-radius: 0.35rem; background: none; cursor: pointer; }
+.df-row button:hover { border-color: #33425a; }
+.df-row button[aria-pressed="true"] { border-color: var(--sl-color-accent); background: #132434; }
+.df-row .fr { container-type: normal; padding: 0.1rem 0.45rem; background: none; }
+.df-row .fr-rows { font-size: 0.84rem; }
+.df-tells { padding: 0.8rem 1rem 0.95rem; border-top: 1px solid var(--sl-color-hairline); }
+.df-tells strong { color: var(--sl-color-white); }
+.df-tells p { margin: 0.15rem 0 0.35rem; }
+.df-tells a { color: var(--sl-color-text-accent); }
+
+/* Themes */
+.tl { display: grid; gap: 0.75rem; margin-block: 1.25rem 1.75rem; }
+.tl button { overflow: hidden; padding: 0; border: 1px solid var(--sl-color-hairline); border-radius: 0.55rem; background: var(--sl-color-gray-6); color: var(--sl-color-white); font: inherit; text-align: start; cursor: pointer; }
+.tl button:hover { border-color: #4a6080; }
+.tl button[aria-pressed="true"] { border-color: var(--sl-color-accent); }
+.tl-name { display: flex; justify-content: space-between; align-items: center; padding: 0.45rem 1rem; font-weight: 600; }
+.tl-name small { color: #3fb950; font-weight: 400; font-size: 0.82rem; }
+.sl-markdown-content td > kbd, .sl-markdown-content p > kbd, .sl-markdown-content li > kbd { display: inline-block; min-width: 1.6em; padding: 0.1em 0.45em; border: 1px solid #3c4e6b; border-bottom-width: 2px; border-radius: 0.3rem; background: #1f2b3d; color: var(--sl-color-white); font: 0.8em/1.45 var(--sl-font-mono); text-align: center; }
+.df-row + .df-row { margin-top: 0.45rem; padding-top: 0.45rem; border-top: 1px solid #161e2a; }

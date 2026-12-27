@@ -1,4 +1,36 @@
 ---
 title: Lines
-description: Add, move and remove the widgets of each row.
+description: Add, move, copy and remove the widgets in each row of the cxstatusline footer.
 ---
+The footer has one to three rows. <kbd>a</kbd> adds a row, <kbd>d</kbd> deletes one after asking, <kbd>m</kbd> moves it
+with <kbd>↑</kbd> <kbd>↓</kbd> and <kbd>Enter</kbd>, and <kbd>Enter</kbd> opens it.
+
+## In a row
+
+| Key | Does |
+|---|---|
+| <kbd>a</kbd> <kbd>i</kbd> | Add a widget after the selected one, or insert it before. Type to search, or choose a category. |
+| <kbd>←</kbd> <kbd>→</kbd> | Change the selected widget into another one, keeping its options |
+| <kbd>Enter</kbd> | Move it: <kbd>↑</kbd> <kbd>↓</kbd>, then <kbd>Enter</kbd> |
+| <kbd>k</kbd> | Copy it |
+| <kbd>d</kbd> | Delete it |
+| <kbd>c</kbd> | Clear the whole row, after asking |
+| <kbd>r</kbd> | Raw value: without its label, `main` instead of `⎇ main` |
+| <kbd>m</kbd> | Merge it with the next widget: no separator between them. Again: no padding either. Again: not merged. |
+| <kbd>Space</kbd> | On a separator: change its character |
+| <kbd>x</kbd> | With Powerline's **Align Widgets**: leave this widget and those after it out of the alignment |
+
+## Keys of most widgets
+
+| Key | Does |
+|---|---|
+| <kbd>e</kbd> | Edit its label. <kbd>Tab</kbd> puts the default back. |
+| <kbd>h</kbd> | Choose when it hides, for example outside a Git repository or while its value is zero |
+| <kbd>.</kbd> | Number style: `precise` (1.0M), `compact` (1M) or `whole` (1M, no decimals) |
+
+Many widgets have more. Each [widget page](/docs/widgets/) shows them with the widget, ready to press.
+
+## Separators
+
+A plain separator stands between two widgets. A **flex separator** takes all the free space of the row, so everything
+after it moves to the right edge. With Powerline on, plain separators are kept but not shown.

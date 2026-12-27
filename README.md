@@ -95,7 +95,7 @@ Includes 34 widgets across several categories:
 - **Session & Limits**: 5-hour & weekly usage quotas, reset countdown timers, session clock and session name.
 - **Custom Widgets**: Show your own static text, custom glyphs, or run your own shell commands in the background.
 
-👉 See the **[Usage Guide (docs/usage.md)](docs/usage.md)** for every widget, how custom commands run, environment variables, and terminal width.
+👉 The **[documentation](https://cxstatusline.adrijshikhar.dev/docs/)** shows [every widget](https://cxstatusline.adrijshikhar.dev/docs/widgets/) with its options to try out, all [Powerline themes](https://cxstatusline.adrijshikhar.dev/docs/editor/powerline/), the editor's keys and `settings.json`. You can [arrange your footer there](https://cxstatusline.adrijshikhar.dev/docs/your-footer/) and import it.
 
 ## 🔄 Update & Revert
 
@@ -163,8 +163,8 @@ Start with `cxstatusline doctor`.
 
 ## ⚠️ Known Limits
 
-- Codex does not tell the footer how wide it is. The Terminal Width widget and the `full-until-compact` and `full-minus-40` layouts look it up from your own `codex` process. It is too large while a side panel is open. See [terminal width](docs/usage.md#terminal-width).
-- Custom commands see only the variables Codex passes on. See [environment variables](docs/usage.md#environment-variables).
+- Codex does not tell the footer how wide it is. The Terminal Width widget and the `full-until-compact` and `full-minus-40` layouts look it up from your own `codex` process. It is too large while a side panel is open. See [terminal width](https://cxstatusline.adrijshikhar.dev/docs/editor/terminal-width/).
+- Custom commands see only the variables Codex passes on. See [environment variables](https://cxstatusline.adrijshikhar.dev/docs/reference/environment-variables/).
 - Git change counts need Git 2.26 or later.
 - Dim text shows as a muted colour.
 - A long gradient may have fewer colour steps.

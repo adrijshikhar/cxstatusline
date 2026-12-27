@@ -19,10 +19,12 @@ import { TerminalButton } from "./ui/terminal-button";
       <div class="intro-actions desktop-only">
         <TerminalButton id="edit" className="hero-action" hidden>Edit layout</TerminalButton>
         <TerminalButton className="hero-action" render={createElement("a", { href: "#install" })}>Installation guide</TerminalButton>
+        <TerminalButton className="hero-action" render={createElement("a", { href: "/docs/" })}>Documentation</TerminalButton>
         <TerminalButton className="hero-action" render={createElement("a", { href: "https://github.com/adrijshikhar/cxstatusline" })}>GitHub source</TerminalButton>
       </div>
       <div class="intro-actions mobile-only">
         <TerminalButton className="hero-action" render={createElement("a", { href: "#install" })}>Install</TerminalButton>
+        <TerminalButton className="hero-action" render={createElement("a", { href: "/docs/" })}>Documentation</TerminalButton>
         <TerminalButton className="hero-action" render={createElement("a", { href: "https://github.com/adrijshikhar/cxstatusline" })}>View source</TerminalButton>
       </div>
     </div>

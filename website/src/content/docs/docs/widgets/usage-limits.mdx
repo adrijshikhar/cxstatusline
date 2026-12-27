@@ -1,4 +1,29 @@
 ---
 title: Usage limits
-description: How much of your limits is used, and when they reset.
+description: How much of your Codex limits is used, and when they reset, in the footer.
 ---
+import Widget from "../../../../docs/Widget.astro";
+
+How much of your Codex plan's limits you have used, and when they start again. The numbers come from Codex; until it has
+sent them, these widgets have no data.
+
+## Weekly Usage
+
+<Widget type="weekly-usage" />
+
+## Weekly Reset Timer
+
+The time until the week starts again, or the date.
+
+<Widget type="weekly-reset-timer" />
+
+**Date and time** brings more keys: 12 or 24 hours, the weekday, a time zone and a language. As a bar, the timer can
+also be filled the other way.
+
+## 5h Usage
+
+<Widget type="five-hour-usage" />
+
+## 5h Reset Timer
+
+<Widget type="five-hour-reset-timer" />

@@ -1,6 +1,24 @@
 ---
 title: Know your footer
-description: What each part of the cxstatusline footer means, and how to change it.
+description: What each part of the cxstatusline footer in Codex means, and how to change it.
 sidebar:
   label: Overview
 ---
+import DefaultFooter from "../../../docs/DefaultFooter.astro";
+
+This is what a new installation shows under your Codex prompt. Choose any part to see what it means.
+
+<DefaultFooter />
+
+## Make it yours
+
+1. [Install](/docs/install/) cxstatusline. It takes two commands.
+2. Look through the [widgets](/docs/widgets/) and add what you need. Your footer at the bottom of the page follows.
+3. Arrange it on [Your footer](/docs/your-footer/), choose a theme, and take the settings to Codex.
+
+Or change everything in the terminal: run `cxstatusline`, and the [editor](/docs/editor/) opens.
+
+## What it does to Codex
+
+Nothing. Codex has a status line feature of its own, and cxstatusline is the program it asks for the rows. Codex stays as
+you installed it, the model never sees the footer, and Git, `gh` and your own commands run in the background.
