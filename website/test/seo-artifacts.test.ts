@@ -4,13 +4,15 @@ import { execSync } from "node:child_process";
 import { beforeAll, describe, expect, test } from "bun:test";
 
 const distDir = join(import.meta.dir, "../dist");
+/** A build of the whole site, on GitHub's machines too. */
+const SITE_BUILD_MS = 60_000;
 
 describe("SEO Artifacts and Discovery Verification", () => {
   beforeAll(() => {
     if (!existsSync(join(distDir, "index.html"))) {
       execSync("bun run build", { cwd: join(import.meta.dir, ".."), stdio: "ignore" });
     }
-  });
+  }, SITE_BUILD_MS);
   test("sitemap-index.xml and sitemap-0.xml exist and are non-empty", () => {
     const sitemapIndex = join(distDir, "sitemap-index.xml");
     const sitemap0 = join(distDir, "sitemap-0.xml");
@@ -181,5 +183,5 @@ import SEO from "../components/SEO.astro";
       rmSync(testPagePath, { force: true });
       rmSync(tempOutDir, { recursive: true, force: true });
     }
-  });
+  }, SITE_BUILD_MS);
 });

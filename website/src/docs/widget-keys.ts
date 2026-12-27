@@ -207,12 +207,27 @@ function fieldFor(item: WidgetItem, action: string): Field | undefined {
   }
 }
 
-/** Puts only the fields back that a key opened, on the widget as it is now. */
-export function restore(item: WidgetItem, action: string, before: readonly Field[]): WidgetItem {
-  return before.reduce((now, { value, usual }, i) => {
-    const field = fieldsFor(now, action)[i]!;
-    return usual ? field.clear!() : field.set(value);
-  }, item);
+/** Every place the fields of a key write to: fields of the item, and keys of its metadata. */
+function placesOf(item: WidgetItem, action: string): { fields: string[]; metadata: string[] } {
+  if (action === "edit-symbol-override") {
+    const ids = (SYMBOLS[item.type] ?? []).map(({ id }) => id);
+    return { fields: ids.filter((id) => id === "character"), metadata: ids.filter((id) => id !== "character") };
+  }
+  const { field, metadata } = OPTIONS[action]!;
+  // A number of folders takes the short form away.
+  return { fields: field ? [field] : [], metadata: action === "edit-segments" ? ["segments", "fishStyle"] : metadata ? [metadata] : [] };
+}
+
+/** Puts back what a key opened, as it was `before`, on the widget as it is now. */
+export function restore(item: WidgetItem, action: string, before: WidgetItem): WidgetItem {
+  const { fields, metadata } = placesOf(item, action);
+  const take = (now: object = {}, then: object = {}, keys: readonly string[]) => ({
+    ...Object.fromEntries(Object.entries(now).filter(([key]) => !keys.includes(key))),
+    ...Object.fromEntries(Object.entries(then).filter(([key]) => keys.includes(key))),
+  });
+  const values = take(item.metadata, before.metadata, metadata);
+  const { metadata: _, ...rest } = take(item, before, fields) as WidgetItem;
+  return Object.keys(values).length > 0 ? { ...rest, metadata: values } : rest;
 }
 
 function dropEmpty(item: WidgetItem): WidgetItem {

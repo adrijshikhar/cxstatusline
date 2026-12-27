@@ -96,7 +96,7 @@ function FieldInput({ name, field, focus, onChange, onClear, onClose }: { name: 
 export function KeyRow({ item, onChange, children }: { item: WidgetItem; onChange(item: WidgetItem): void; children?: ReactNode }): ReactNode {
   const root = useRef<HTMLDivElement>(null);
   const [asking, setAsking] = useState<string | null>(null);
-  const before = useRef<readonly Field[]>([]);
+  const before = useRef(item);
   const { down, push, release } = useKeyDown();
   const widget = getWidget(item.type)!;
   const { displayText, modifierText } = widget.getEditorDisplay(item);
@@ -107,9 +107,8 @@ export function KeyRow({ item, onChange, children }: { item: WidgetItem; onChang
 
   function use({ key, action }: Key): void {
     push(key);
-    const opened = fieldsFor(item, action);
-    if (opened.length > 0) {
-      before.current = opened;
+    if (fieldsFor(item, action).length > 0) {
+      before.current = item;
       setAsking(asking === action ? null : action);
     }
     else {

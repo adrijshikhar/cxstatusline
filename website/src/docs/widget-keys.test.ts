@@ -84,16 +84,23 @@ describe("the keys of a widget in the docs", () => {
   });
 
   test("giving up puts back what a key opened, and nothing else", () => {
-    const start = item("git-branch", { character: "x", maxWidth: 9 });
-    for (const [action, typed] of [["edit-symbol-override", "y"], ["edit-max-width", "3"], ["edit-hide-states", "no-git"]] as const) {
-      const before = fieldsFor(start, action);
-      const meanwhile = { ...before[0]!.set(typed), color: "red" };
-      expect(restore(meanwhile, action, before), action).toEqual({ ...start, color: "red" });
+    const start: [WidgetItem, string, string][] = [
+      [item("git-branch", { character: "x", maxWidth: 9 }), "edit-symbol-override", "y"],
+      [item("git-branch", { character: "x", maxWidth: 9 }), "edit-max-width", "3"],
+      [item("git-branch"), "edit-hide-states", "no-git"],
+      [item("git-changes", { metadata: { symbolDeletions: "↓" } }), "edit-symbol-override", "↑"],
+      [item("model"), "edit-label", "AI: "],
+      [item("custom-text", { customText: "[PROD]" }), "edit-text", ""],
+      // What the fields here would not write themselves, but an imported file may have.
+      [item("custom-symbol", { customSymbol: "AB" }), "edit-symbol", "★"],
+      [item("custom-command", { refreshMs: 0 }), "edit-refresh", "5000"],
+      [item("current-working-dir", { metadata: { fishStyle: "true" } }), "edit-segments", "2"],
+    ];
+    for (const [before, action, typed] of start) {
+      const meanwhile = { ...fieldsFor(before, action)[0]!.set(typed), color: "red" };
+      expect(meanwhile, action).not.toEqual({ ...before, color: "red" });
+      expect(restore(meanwhile, action, before), action).toEqual({ ...before, color: "red" });
     }
-    const text = item("custom-text", { customText: "[PROD]" });
-    expect(restore(item("custom-text", { customText: "" }), "edit-text", fieldsFor(text, "edit-text"))).toEqual(text);
-    const usual = fieldsFor(item("model"), "edit-label");
-    expect(restore(usual[0]!.set("AI: "), "edit-label", usual)).toEqual(item("model"));
   });
 
   test("a number that no file can hold is no number", () => {
