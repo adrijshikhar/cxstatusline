@@ -24,9 +24,18 @@ function Piece({ run }: { run: Run }): ReactNode {
   ));
 }
 
-export function Rows({ settings, context, empty }: { settings: Settings; context: RenderContext; empty?: ReactNode }): ReactNode {
-  if (!settings.lines.some((row) => row.length > 0)) return <span className="fr-note">{empty}</span>;
-  return renderStatusLines(settings, context).map((row, i) => (
-    <span className="fr-row" key={i}>{runsOf(row).map((run, j) => <Piece key={j} run={run} />)}</span>
-  ));
+/** The footer as in a terminal. A long row makes the text smaller first, and can be scrolled once that is not enough. */
+export function FooterRows({ settings, context, note }: { settings: Settings; context: RenderContext; note?: ReactNode }): ReactNode {
+  if (note) return <div className="fr"><span className="fr-note">{note}</span></div>;
+  const rows = renderStatusLines(settings, context).map(runsOf);
+  const columns = Math.max(...rows.map((runs) => runs.reduce((sum, { text }) => sum + [...text].length, 0)));
+  return (
+    <div className="fr">
+      <div className="fr-rows" style={{ "--columns": columns } as CSSProperties}>
+        {rows.map((runs, i) => <span className="fr-row" key={i}>{runs.map((run, j) => <Piece key={j} run={run} />)}</span>)}
+      </div>
+    </div>
+  );
 }
+
+export const isEmpty = ({ lines }: Settings): boolean => lines.every((row) => row.length === 0);

@@ -30,7 +30,8 @@ function gzipBytes(files: Set<string>, extension: string): number {
 test("the landing page's JavaScript and CSS stay within documented gzip budgets", () => {
   const files = assetsOf("index.html");
   expect([...files].some((file) => file.startsWith("playground."))).toBe(true);
-  expect(gzipBytes(files, ".js")).toBeLessThanOrEqual(415000);
+  // 0.3 % above the former 415000: the editor's code is split up, so that the documentation can share it.
+  expect(gzipBytes(files, ".js")).toBeLessThanOrEqual(417000);
   expect(gzipBytes(files, ".css")).toBeLessThanOrEqual(8500);
 });
 

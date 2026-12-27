@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { Rows } from "./Rows";
+import { FooterRows, isEmpty } from "./Rows";
 import { sample } from "./sample";
 import { SoundToggle } from "./SoundToggle";
 import { undo, useCanUndo, useYourFooter } from "./use-your-footer";
@@ -20,7 +20,7 @@ export function YourFooterBar(): ReactNode {
   }, []);
   return (
     <aside className="yf-bar not-content" ref={bar} aria-label="Your footer">
-      <div className="fr"><Rows settings={settings} context={sample()} empty="Your footer is empty. Add a widget from any example." /></div>
+      <FooterRows settings={settings} context={sample()} note={isEmpty(settings) && "Your footer is empty. Add a widget from any example."} />
       <div className="yf-actions">
         {canUndo && <button type="button" className="ex-link" onClick={undo}>Undo</button>}
         <a href="/docs/your-footer/">Open your footer</a>

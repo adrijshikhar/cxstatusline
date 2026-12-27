@@ -1,0 +1,139 @@
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import type { Settings } from "../../../src/types/Settings";
+import type { WidgetItem } from "../../../src/types/Widget";
+import { getWidget } from "../../../src/utils/widgets";
+import { playKey } from "./sound";
+import { changeFooter } from "./use-your-footer";
+import { find, move, remove, ROWS, widgetsOf } from "./your-footer";
+
+/** Less than this is a click with an unsteady hand. */
+const DRAG_STARTS_AFTER_PX = 5;
+const ARROWS: Record<string, readonly [row: number, column: number]> = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] };
+
+interface Place { row: number; index: number }
+interface Drag { id: string; from: { x: number; y: number }; by: { x: number; y: number }; box: DOMRect; to: Place | null }
+
+export const nameOf = (item: WidgetItem): string => getWidget(item.type)?.getDisplayName() ?? item.type;
+
+/** The row under the pointer, before the first piece whose middle is to the right of it. */
+function placeAt(board: HTMLElement, x: number, y: number): Place {
+  const lanes = [...board.querySelectorAll(".re-lane")];
+  const below = lanes.findIndex((lane) => y < lane.getBoundingClientRect().bottom);
+  const row = below < 0 ? lanes.length - 1 : below;
+  const pieces = [...lanes[row]!.querySelectorAll(".re-piece")];
+  const index = pieces.findIndex((piece) => {
+    const box = piece.getBoundingClientRect();
+    return y < box.top || (y <= box.bottom && x < box.left + box.width / 2);
+  });
+  return { row, index: index < 0 ? pieces.length : index };
+}
+
+/** The widgets of every row. They are dragged, or moved as in the editor: Enter, arrows, Enter. */
+export function RowsEditor({ settings, selected, onSelect }: { settings: Settings; selected: string | undefined; onSelect(id: string | undefined): void }): ReactNode {
+  const board = useRef<HTMLDivElement>(null);
+  const focusNext = useRef(false);
+  const [moving, setMoving] = useState(false);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const [said, setSaid] = useState("");
+  const rows = Array.from({ length: ROWS }, (_, row) => widgetsOf(settings.lines[row] ?? []));
+
+  useEffect(() => {
+    if (!focusNext.current) return;
+    focusNext.current = false;
+    board.current!.querySelector<HTMLElement>('.re-piece[aria-pressed="true"]')?.focus();
+  });
+  useEffect(() => {
+    if (!drag) return;
+    const cancel = (event: globalThis.KeyboardEvent) => { if (event.key === "Escape") setDrag(null); };
+    addEventListener("keydown", cancel);
+    return () => removeEventListener("keydown", cancel);
+  }, [drag !== null]);
+
+  function select(id: string | undefined): void {
+    focusNext.current = true;
+    onSelect(id);
+  }
+  function moveTo(id: string, { row, index }: Place): void {
+    changeFooter((now) => {
+      const next = move(now, id, row, index);
+      const at = find(next, id)!;
+      setSaid(`${nameOf(at.item)}: row ${at.row + 1}, place ${at.index + 1} of ${widgetsOf(next.lines[at.row]!).length}`);
+      return next;
+    });
+    select(id);
+  }
+
+  function onPointerDown(event: PointerEvent<HTMLButtonElement>, id: string): void {
+    if (event.button !== 0) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDrag({ id, from: { x: event.clientX, y: event.clientY }, by: { x: 0, y: 0 }, box: event.currentTarget.getBoundingClientRect(), to: null });
+  }
+  function onPointerMove({ clientX, clientY }: PointerEvent): void {
+    if (!drag) return;
+    const by = { x: clientX - drag.from.x, y: clientY - drag.from.y };
+    if (!drag.to && Math.hypot(by.x, by.y) < DRAG_STARTS_AFTER_PX) return;
+    setDrag({ ...drag, by, to: placeAt(board.current!, clientX, clientY) });
+  }
+  function onPointerUp(): void {
+    if (drag?.to) {
+      moveTo(drag.id, drag.to);
+      void playKey("press", " ");
+    }
+    setDrag(null);
+  }
+
+  function onKeyDown(event: KeyboardEvent, id: string): void {
+    const at = find(settings, id)!;
+    const arrow = ARROWS[event.key];
+    if (event.key === "Enter") setMoving(!moving);
+    else if (event.key === "Escape" && moving) setMoving(false);
+    else if (event.key === "Delete" || event.key === "Backspace") {
+      const all = rows.flat();
+      const next = all[all.findIndex((item) => item.id === id) + 1] ?? all.at(-2);
+      changeFooter((now) => remove(now, id));
+      setSaid(`${nameOf(at.item)} removed`);
+      select(next?.id);
+    } else if (arrow && moving) {
+      const row = Math.min(ROWS - 1, Math.max(0, at.row + arrow[0]));
+      if (row !== at.row) moveTo(id, { row, index: Math.min(at.index, rows[row]!.length) });
+      else if (arrow[1] < 0 && at.index > 0) moveTo(id, { row, index: at.index - 1 });
+      else if (arrow[1] > 0 && at.index < rows[row]!.length - 1) moveTo(id, { row, index: at.index + 2 });
+    } else if (arrow) {
+      const all = rows.flat();
+      const next = all[all.findIndex((item) => item.id === id) + (arrow[0] || arrow[1])];
+      if (next) select(next.id);
+    } else return;
+    event.preventDefault();
+  }
+
+  const dragged = drag?.to && find(settings, drag.id)?.item;
+  return (
+    <div className="re" ref={board}>
+      {rows.map((items, row) => (
+        <div className="re-lane" key={row}>
+          <span className="re-row">Row {row + 1}</span>
+          <div className="re-pieces" role="group" aria-label={`Row ${row + 1}`}>
+            {items.map((item, index) => {
+              const on = item.id === selected;
+              return [
+                drag?.to?.row === row && drag.to.index === index && <i key="mark" className="re-mark" />,
+                <button key={item.id} type="button" className={`re-piece${on && moving ? " moving" : ""}${dragged && drag.id === item.id ? " lifted" : ""}`} aria-pressed={on} tabIndex={on || (!selected && row === 0 && index === 0) ? 0 : -1}
+                  onClick={() => { setMoving(false); select(item.id); }} onKeyDown={(event) => onKeyDown(event, item.id)}
+                  onPointerDown={(event) => onPointerDown(event, item.id)} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => setDrag(null)}>
+                  {on && moving ? "◆ " : ""}{nameOf(item)}
+                </button>,
+              ];
+            })}
+            {drag?.to?.row === row && drag.to.index >= items.length && <i className="re-mark" />}
+            {items.length === 0 && drag?.to?.row !== row && <span className="fr-note">Empty, Codex does not show it</span>}
+          </div>
+        </div>
+      ))}
+      <p className="re-how">
+        {moving ? "Arrow keys move it, also to another row. Enter to finish." : <><span className="with-keyboard">Drag a widget to move it, or press Enter and use the arrow keys, as in the editor. Delete removes it.</span><span className="with-finger">Drag a widget to move it, also to another row.</span></>}
+      </p>
+      <p className="sr-only" aria-live="polite">{said}</p>
+      {dragged && <span className="re-piece ghost" aria-hidden style={{ left: drag.box.left, top: drag.box.top, width: drag.box.width, translate: `${drag.by.x}px ${drag.by.y}px` }}>{nameOf(dragged)}</span>}
+    </div>
+  );
+}

@@ -42,7 +42,9 @@
 .sound-toggle[aria-pressed="true"] { color: var(--sl-color-text-accent); }
 
 /* The footer, as in a terminal */
-.fr { overflow-x: auto; padding: 0.85rem 1rem; background: #07090c; font: 0.84rem/1.55 var(--sl-font-mono); color: var(--sl-color-text); }
+.fr { container-type: inline-size; overflow-x: auto; padding: 0.85rem 1rem; background: #07090c; font: 0.84rem/1.55 var(--sl-font-mono); color: var(--sl-color-text); }
+/* A character of a monospaced font is 0.602 of its size wide. */
+.fr-rows { font-size: clamp(0.62rem, 100cqi / (var(--columns) * 0.61), 0.84rem); }
 .fr-row { display: block; width: max-content; white-space: pre; }
 .fr-filled, .fr-shape { display: inline-block; height: 1.55em; vertical-align: top; }
 .fr-shape { width: 1ch; }
@@ -93,7 +95,8 @@
 .yf-bar .fr { flex: 1; min-width: 0; padding: 0.7rem 1.5rem; }
 .yf-actions { display: flex; align-items: center; gap: 1rem; padding: 0.7rem 1.5rem; font-size: 0.875rem; white-space: nowrap; }
 .yf-actions a { color: var(--sl-color-text-accent); text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
-.main-frame, .sidebar-pane, .right-sidebar { padding-bottom: var(--bar-height, 0px); }
+.main-frame, .sidebar-pane { padding-bottom: var(--bar-height, 0px); }
+@media (min-width: 72rem) { .right-sidebar { padding-bottom: var(--bar-height, 0px); } }
 /* The header has it on wide screens. */
 .yf-actions .sound-toggle { display: none; }
 @media (max-width: 50rem) {
@@ -107,3 +110,33 @@
 /* Above the sidebar: the page's own layer would keep the bar below it. */
 .main-pane { isolation: auto; }
 .sidebar-content a[aria-current="page"], .sidebar-content a[aria-current="page"]:hover { background: none; color: var(--sl-color-text-accent); }
+
+/* "Your footer": the rows with their widgets */
+.re { padding: 0.9rem 1rem 0.35rem; border-top: 1px solid var(--sl-color-hairline); }
+.re-lane { display: flex; align-items: flex-start; gap: 0.75rem; padding-block: 0.3rem; font-size: 0.875rem; }
+.re-row { flex: none; width: 3.4rem; padding-top: 0.28rem; color: var(--sl-color-gray-3); }
+.re-pieces { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 0.4rem; min-height: 2.1rem; }
+.re-piece { padding: 0.25rem 0.7rem; border: 1px solid var(--sl-color-hairline); border-radius: 0.4rem; background: #141b25; color: var(--sl-color-text); font: inherit; white-space: nowrap; cursor: grab; touch-action: none; user-select: none; }
+.re-piece:hover { border-color: #4a6080; }
+.re-piece[aria-pressed="true"] { border-color: var(--sl-color-accent); color: var(--sl-color-text-accent); }
+.re-piece.moving { background: var(--sl-color-text-accent); color: #06131c; }
+.re-piece.lifted { opacity: 0.35; }
+.re-piece.ghost { position: fixed; z-index: 20; border-color: var(--sl-color-accent); background: #1d2b3d; color: var(--sl-color-white); font-size: 0.875rem; text-align: center; box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.45); cursor: grabbing; pointer-events: none; }
+.re-mark { width: 3px; align-self: stretch; margin-inline: -0.2rem; border-radius: 2px; background: var(--sl-color-accent); }
+.re-how { margin: 0.35rem 0 0.6rem; color: var(--sl-color-gray-3); font-size: 0.875rem; }
+.yf-remove { margin-top: 0.85rem; font-size: 0.875rem; }
+.yf-options label select { margin-inline-start: 0.35rem; }
+.yf-options select { max-width: 14rem; padding: 0.3rem 0.5rem; border: 1px solid #33425a; border-radius: 0.35rem; background: var(--sl-color-bg); color: var(--sl-color-white); font: inherit; }
+.yf-take { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; margin-block: 1rem 1.5rem; }
+.yf-download { padding: 0.55rem 1.1rem; border: 0; border-radius: 0.4rem; background: var(--sl-color-text-accent); color: #06131c; font: inherit; font-weight: 600; cursor: pointer; }
+.yf-download:hover { background: #a9e4ff; }
+
+/* Sizes: Starlight's own are made for wide pages of text */
+:root { --sl-text-h1: 2.25rem; --sl-text-h2: 1.5rem; --sl-text-h3: 1.2rem; --sl-text-h4: 1.05rem; }
+.content-panel h1, .sl-markdown-content :is(h2, h3, h4) { letter-spacing: -0.03em; }
+.pagination-links a { padding: 0.7rem 0.9rem; font-size: 0.8rem; line-height: 1.45; box-shadow: none; }
+.pagination-links .link-title { font-size: 0.95rem; }
+.pagination-links svg { font-size: 1.1rem; }
+
+/* "Your footer" shows whole rows, so it takes the room of the missing table of contents. */
+:root:not([data-has-toc]) { --sl-content-width: 72rem; }
