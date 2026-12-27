@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.27.0](https://github.com/adrijshikhar/cxstatusline/compare/v0.26.0...v0.27.0) (2026-12-27)
+
+
+### Features
+
+* show the footer through Codex's own status line ([#276](https://github.com/adrijshikhar/cxstatusline/issues/276)) ([e8699c6](https://github.com/adrijshikhar/cxstatusline/commit/e8699c6881e061cbb587467870e67ee8dab1a1b4))
+
+
+### Bug Fixes
+
+* clarify wrapper restore hook message ([#273](https://github.com/adrijshikhar/cxstatusline/issues/273)) ([cc244d9](https://github.com/adrijshikhar/cxstatusline/commit/cc244d933f052e42711d7f0f68a17b43eb6e4028))
+
 ## [0.26.0](https://github.com/adrijshikhar/cxstatusline/compare/v0.25.0...v0.26.0) (2026-12-24)
 
 
