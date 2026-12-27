@@ -56,6 +56,7 @@ export default defineConfig({
     title: "cxstatusline docs",
     favicon: "/favicon.svg",
     disable404Route: true,
+    expressiveCode: { defaultProps: { frame: "none" }, styleOverrides: { borderRadius: "0.65rem" } },
     sidebar,
     customCss: ["./src/styles/docs.css"],
     social: [{ icon: "github", label: "GitHub", href: "https://github.com/adrijshikhar/cxstatusline" }],

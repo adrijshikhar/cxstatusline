@@ -179,6 +179,30 @@ for (const width of [320, 390, 768, 1280]) {
   });
 }
 
+test("the keyboard never ends up behind the bar", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+  await page.locator(".ex button").first().focus();
+  for (let i = 0; i < 45; i++) {
+    const hidden = await page.evaluate(() => {
+      const element = document.activeElement!, box = element.getBoundingClientRect();
+      return element !== document.body && !element.closest(".yf-bar") && box.bottom > document.querySelector(".yf-bar")!.getBoundingClientRect().top + 1 ? element.textContent : "";
+    });
+    expect(hidden).toBe("");
+    await page.keyboard.press("Tab");
+  }
+});
+
+test("the field of Hide takes the keyboard", async ({ page }) => {
+  await open(page);
+  const branch = example(page, "Git Branch");
+  await branch.locator(".kr-name").click();
+  await expect(branch.locator(".kr-live")).toBeVisible();
+  await page.keyboard.press("h");
+  await page.keyboard.press("Space");
+  await expect(branch.getByRole("checkbox")).toBeChecked();
+});
+
 test("the overview explains the part that is chosen", async ({ page }) => {
   await open(page, "/docs/");
   const tells = page.locator(".df-tells");

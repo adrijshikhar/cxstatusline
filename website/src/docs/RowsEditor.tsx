@@ -8,10 +8,12 @@ import { find, move, remove, ROWS, widgetsOf } from "./your-footer";
 
 /** Less than this is a click with an unsteady hand. */
 const DRAG_STARTS_AFTER_PX = 5;
+/** A finger that moves earlier than this wants to scroll the page. */
+const HOLD_TO_LIFT_MS = 250;
 const ARROWS: Record<string, readonly [row: number, column: number]> = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] };
 
 interface Place { row: number; index: number }
-interface Drag { id: string; pointer: number; from: { x: number; y: number }; by: { x: number; y: number }; box: DOMRect; to: Place | null }
+interface Drag { id: string; lifted: boolean; pointer: number; from: { x: number; y: number }; by: { x: number; y: number }; box: DOMRect; to: Place | null }
 
 export const nameOf = (item: WidgetItem): string => getWidget(item.type)?.getDisplayName() ?? item.type;
 
@@ -32,6 +34,8 @@ function placeAt(board: HTMLElement, x: number, y: number): Place {
 export function RowsEditor({ settings, selected, onSelect }: { settings: Settings; selected: string | undefined; onSelect(id: string | undefined): void }): ReactNode {
   const board = useRef<HTMLDivElement>(null);
   const focusNext = useRef(false);
+  const lifted = useRef(false);
+  const hold = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [moving, setMoving] = useState(false);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [said, setSaid] = useState("");
@@ -44,10 +48,21 @@ export function RowsEditor({ settings, selected, onSelect }: { settings: Setting
   });
   useEffect(() => {
     if (!drag) return;
-    const cancel = (event: globalThis.KeyboardEvent) => { if (event.key === "Escape") setDrag(null); };
+    const cancel = (event: globalThis.KeyboardEvent) => { if (event.key === "Escape") letGo(); };
     addEventListener("keydown", cancel);
     return () => removeEventListener("keydown", cancel);
   }, [drag !== null]);
+
+  useEffect(() => {
+    // The page scrolls under a finger until a widget is lifted. React's own listener could not hold it back.
+    const element = board.current!;
+    const keepStill = (event: TouchEvent): void => { if (lifted.current) event.preventDefault(); };
+    element.addEventListener("touchmove", keepStill, { passive: false });
+    return () => {
+      element.removeEventListener("touchmove", keepStill);
+      clearTimeout(hold.current);
+    };
+  }, []);
 
   function select(id: string | undefined): void {
     focusNext.current = true;
@@ -68,12 +83,22 @@ export function RowsEditor({ settings, selected, onSelect }: { settings: Setting
   function onPointerDown(event: PointerEvent<HTMLButtonElement>, id: string): void {
     // One finger at a time.
     if (event.button !== 0 || drag) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    setDrag({ id, pointer: event.pointerId, from: { x: event.clientX, y: event.clientY }, by: { x: 0, y: 0 }, box: event.currentTarget.getBoundingClientRect(), to: null });
+    const touch = event.pointerType === "touch";
+    if (!touch) event.currentTarget.setPointerCapture(event.pointerId);
+    setDrag({ id, lifted: !touch, pointer: event.pointerId, from: { x: event.clientX, y: event.clientY }, by: { x: 0, y: 0 }, box: event.currentTarget.getBoundingClientRect(), to: null });
+    if (touch) hold.current = setTimeout(() => {
+      lifted.current = true;
+      setDrag((now) => now && { ...now, lifted: true });
+      void playKey("press", " ");
+    }, HOLD_TO_LIFT_MS);
   }
   function onPointerMove({ clientX, clientY, pointerId }: PointerEvent): void {
     if (drag?.pointer !== pointerId) return;
     const by = { x: clientX - drag.from.x, y: clientY - drag.from.y };
+    if (!drag.lifted) {
+      if (Math.hypot(by.x, by.y) >= DRAG_STARTS_AFTER_PX) letGo();
+      return;
+    }
     if (!drag.to && Math.hypot(by.x, by.y) < DRAG_STARTS_AFTER_PX) return;
     setDrag({ ...drag, by, to: placeAt(board.current!, clientX, clientY) });
   }
@@ -83,6 +108,11 @@ export function RowsEditor({ settings, selected, onSelect }: { settings: Setting
       moveTo(drag.id, drag.to);
       void playKey("press", " ");
     }
+    letGo();
+  }
+  function letGo(): void {
+    clearTimeout(hold.current);
+    lifted.current = false;
     setDrag(null);
   }
 
@@ -111,7 +141,7 @@ export function RowsEditor({ settings, selected, onSelect }: { settings: Setting
     event.preventDefault();
   }
 
-  const dragged = drag?.to && find(settings, drag.id)?.item;
+  const dragged = drag && (drag.to || (drag.lifted && lifted.current)) && find(settings, drag.id)?.item;
   return (
     <div className="re" ref={board}>
       {rows.map((items, row) => (
@@ -124,7 +154,7 @@ export function RowsEditor({ settings, selected, onSelect }: { settings: Setting
                 drag?.to?.row === row && drag.to.index === index && <i key="mark" className="re-mark" />,
                 <button key={item.id} type="button" className={`re-piece${on && moving ? " moving" : ""}${dragged && drag.id === item.id ? " lifted" : ""}`} aria-pressed={on} tabIndex={on || (!selected && row === 0 && index === 0) ? 0 : -1}
                   onClick={() => { setMoving(false); select(item.id); }} onKeyDown={(event) => onKeyDown(event, item.id)}
-                  onPointerDown={(event) => onPointerDown(event, item.id)} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => setDrag(null)}>
+                  onPointerDown={(event) => onPointerDown(event, item.id)} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={letGo}>
                   {on && moving ? "◆ " : ""}{nameOf(item)}
                 </button>,
               ];
@@ -134,9 +164,9 @@ export function RowsEditor({ settings, selected, onSelect }: { settings: Setting
           </div>
         </div>
       ))}
-      <p className="re-how">
-        {moving ? "Arrow keys move it, also to another row. Enter to finish." : <><span className="with-keyboard">Drag a widget to move it, or press Enter and use the arrow keys, as in the editor. Delete removes it.</span><span className="with-finger">Drag a widget to move it, also to another row.</span></>}
-      </p>
+      {settings.lines.some((row) => row.length > 0) && <p className="re-how">
+        {moving ? "Arrow keys move it, also to another row. Enter to finish." : <><span className="with-keyboard">Drag a widget to move it, or press Enter and use the arrow keys, as in the editor. Delete removes it.</span><span className="with-finger">Hold a widget, then drag it, also to another row.</span></>}
+      </p>}
       <p className="sr-only" aria-live="polite">{said}</p>
       {dragged && <span className="re-piece ghost" aria-hidden style={{ left: drag.box.left, top: drag.box.top, width: drag.box.width, translate: `${drag.by.x}px ${drag.by.y}px` }}>{nameOf(dragged)}</span>}
     </div>

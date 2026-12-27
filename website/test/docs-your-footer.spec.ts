@@ -78,7 +78,7 @@ test("options, theme and new widgets end up in the file, and cxstatusline accept
   await open(page);
   await piece(page, "Git Branch").click();
   await page.getByRole("group", { name: "Keys of Git Branch" }).getByRole("button", { name: "Short" }).click();
-  await choose(page, /^Theme/, "Nord Aurora");
+  await choose(page, /theme/, "Nord Aurora");
   await choose(page, "Add a widget", "Git Root Dir");
   await expect(piece(page, "Git Root Dir")).toHaveAttribute("aria-pressed", "true");
   const { settings, error } = await downloaded(page);
@@ -94,7 +94,12 @@ test("the list of widgets is searched by typing, and works by keyboard alone", a
   await page.locator(".yf-options").getByRole("combobox", { name: "Add a widget" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("option")).toHaveCount(34);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  // Letters on the closed list, and faster than it opens, search as well. They once added a widget each.
   await page.keyboard.type("branch");
+  await expect(page.getByRole("combobox", { name: "Search: Add a widget" })).toHaveValue("branch");
+  await expect(pieces(page, 1)).toHaveCount(before);
   await expect(page.getByRole("option")).toHaveText([/^Git Branch/]);
   await page.keyboard.type("zzz");
   await expect(page.getByText("Nothing found")).toBeVisible();
@@ -119,16 +124,18 @@ test("a time zone is chosen from a list, whose letters are not taken for keys of
   expect(settings.lines.flat().find(({ type }) => type === "weekly-reset-timer")!.metadata).toMatchObject({ absolute: "true", timezone: "Asia/Tokyo" });
 });
 
-test("an emptied footer says so, and its file is still valid", async ({ page }) => {
+test("an emptied footer says so, cannot be taken away, and the default comes back", async ({ page }) => {
   await open(page);
   await piece(page, "Model").click();
   while (await page.locator(".re .re-piece").count()) await page.keyboard.press("Delete");
   await expect(page.locator(".ex > .fr")).toHaveText("Your footer is empty. Add a widget below.");
-  const { settings, error } = await downloaded(page);
-  expect(error).toBeFalsy();
-  expect(settings.lines).toEqual([[]]);
+  await expect(page.getByRole("button", { name: "Download settings" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Copy settings" })).toBeDisabled();
   await choose(page, "Add a widget", "Version");
   await expect(pieces(page, 1)).toHaveText(["Version"]);
+  await page.getByRole("button", { name: "Start again with the default footer" }).click();
+  await expect(pieces(page, 1).first()).toHaveText("Model");
+  await expect(page.getByRole("button", { name: "Start again with the default footer" })).toHaveCount(0);
 });
 
 test("copy gives the same settings as the file, and says when it cannot", async ({ page, context }) => {
@@ -150,17 +157,17 @@ test("letters keep their size, and a row without room ends in an ellipsis, as in
   const before = await size();
   await expect(footer(page).first()).toHaveText(/^Model: .*…\s*$/);
   await expect(footer(page).nth(2)).not.toContainText("…");
-  await expect(page.locator(".fr-about")).toContainText(/room for \d+ columns/);
+  await expect(page.locator(".fr-about")).toContainText(/\d+ columns fit here/);
 
   await choose(page, "Add a widget", "Git Root Dir");
   await page.locator(".re").evaluate((rows) => rows.scrollIntoView({ block: "center" }));
   await drag(page, "Context Bar", await middle(page, (await pieces(page, 3).first().textContent())!));
-  await choose(page, /^Theme/, "Nord");
+  await choose(page, /theme/, "Nord");
   await expect(strip.locator(".fr-shape").first()).toBeVisible();
   expect(await size()).toBe(before);
   expect(await strip.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
 
-  await choose(page, /^Theme/, "Without Powerline");
+  await choose(page, /theme/, "None");
   await page.setViewportSize({ width: 1900, height: 800 });
   await expect(strip).not.toContainText("…");
   await expect(page.locator(".fr-about")).toHaveCount(0);
@@ -196,3 +203,41 @@ for (const width of [320, 390]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 }
+
+test.describe("with a finger", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  /** A touch as the browser gets it, so that it decides itself whether the page scrolls. */
+  async function swipe(page: Page, from: { x: number; y: number }, to: { x: number; y: number }, holdMs: number): Promise<void> {
+    const client = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", at?: { x: number; y: number }) => client.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [at] : [] });
+    await touch("touchStart", from);
+    await page.waitForTimeout(holdMs);
+    for (let step = 1; step <= 10; step++) {
+      await touch("touchMove", { x: from.x + ((to.x - from.x) * step) / 10, y: from.y + ((to.y - from.y) * step) / 10 });
+      await page.waitForTimeout(16);
+    }
+    await touch("touchEnd");
+  }
+
+  test("a swipe over the widgets scrolls the page and moves nothing", async ({ page }) => {
+    await open(page);
+    await page.locator(".re").evaluate((rows) => rows.scrollIntoView({ block: "center" }));
+    const start = await pieces(page, 1).allTextContents();
+    const at = await middle(page, "Context Bar");
+    const before = await page.evaluate(() => scrollY);
+    await swipe(page, at, { x: at.x, y: at.y - 200 }, 0);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before + 100);
+    expect(await pieces(page, 1).allTextContents()).toEqual(start);
+  });
+
+  test("a widget that is held is lifted, and dragged without scrolling", async ({ page }) => {
+    await open(page);
+    await page.locator(".re").evaluate((rows) => rows.scrollIntoView({ block: "center" }));
+    const before = await page.evaluate(() => scrollY);
+    const third = await middle(page, (await pieces(page, 3).first().textContent())!);
+    await swipe(page, await middle(page, "Model"), { x: third.x - 30, y: third.y }, 400);
+    await expect(pieces(page, 3).first()).toHaveText("Model");
+    expect(await page.evaluate(() => scrollY)).toBe(before);
+  });
+});

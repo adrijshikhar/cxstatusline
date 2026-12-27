@@ -53,8 +53,8 @@ function Take({ settings }: { settings: Settings }): ReactNode {
   }
   return (
     <div className="yf-take not-content">
-      <button type="button" className="yf-download" onClick={download}>Download settings</button>
-      <button type="button" className="ex-link" onClick={() => void copy()}>Copy settings</button>
+      <button type="button" className="yf-download" disabled={isEmpty(settings)} onClick={download}>Download settings</button>
+      <button type="button" className="pk-trigger yf-copy" disabled={isEmpty(settings)} onClick={() => void copy()}>Copy settings</button>
       <a className="ex-link yf-full" href="/#playground">Open in the full editor</a>
       <span role="status">{copied}</span>
     </div>
@@ -85,7 +85,7 @@ export function YourFooterEditor({ children }: { children?: ReactNode }): ReactN
       <div className="ex not-content">
         {isEmpty(settings)
           ? <FooterNote>Your footer is empty. Add a widget below.</FooterNote>
-          : <FooterRows settings={settings} context={sample()} about={(columns) => <p className="fr-about">This page has room for {columns} columns. In a terminal of that width, Codex ends a longer row with … too.</p>} />}
+          : <FooterRows settings={settings} context={sample()} about={(columns) => <p className="fr-about">{columns} columns fit here. Codex cuts a longer row with … in the same way.</p>} />}
         <RowsEditor settings={settings} selected={selected} onSelect={setChosen} />
         {at && (
           <KeyRow key={at.item.id} item={at.item} onChange={(next) => changeFooter((now) => replace(now, next))}>
@@ -93,9 +93,10 @@ export function YourFooterEditor({ children }: { children?: ReactNode }): ReactN
           </KeyRow>
         )}
         <div className="ex-foot yf-options">
-          <PickOne label="Theme" value={theme} choices={[{ value: "", label: "Without Powerline" }, ...themes.map((name) => ({ value: name, label: themeName(name) }))]} onChoose={(name) => changeFooter((now) => withTheme(now, name))} />
+          <PickOne label="Powerline theme" value={theme} choices={[{ value: "", label: "None" }, ...themes.map((name) => ({ value: name, label: themeName(name) }))]} onChoose={(name) => changeFooter((now) => withTheme(now, name))} />
           <PickFrom label="Add a widget" groups={WIDGETS} onChoose={(type) => add(type as WidgetType)} />
           {canUndo && <button type="button" className="ex-link" onClick={undo}>Undo</button>}
+          {JSON.stringify(settings.lines) !== JSON.stringify(DEFAULT_SETTINGS.lines) && <button type="button" className="ex-link" onClick={() => changeFooter(() => DEFAULT_SETTINGS)}>Start again with the default footer</button>}
         </div>
       </div>
       {children}

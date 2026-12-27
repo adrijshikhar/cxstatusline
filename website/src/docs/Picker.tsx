@@ -1,7 +1,7 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { Select } from "@base-ui/react/select";
-import { Check, ChevronDown, Search } from "lucide-react";
-import type { ReactNode } from "react";
+import { Check, ChevronDown, Plus, Search } from "lucide-react";
+import { useState, type ReactNode } from "react";
 
 export interface Choice {
   value: string;
@@ -39,11 +39,21 @@ export function PickOne({ label, value, choices, onChoose }: { label: string; va
 
 /** One of many, found by typing. Without a `value` it is a list to add from. */
 export function PickFrom({ label, value, groups, defaultOpen, onChoose }: { label: string; value?: string; groups: readonly ChoiceGroup[]; defaultOpen?: boolean; onChoose(value: string): void }): ReactNode {
+  const [open, setOpen] = useState(defaultOpen ?? false);
+  const [typed, setTyped] = useState("");
   const chosen = groups.flatMap(({ items }) => items).find((choice) => choice.value === value) ?? null;
   return (
-    <Combobox.Root items={groups} value={chosen} defaultOpen={defaultOpen} onValueChange={(next) => next && onChoose(next.value)} isItemEqualToValue={(a: Choice, b: Choice) => a.value === b.value}>
-      <Combobox.Trigger className="pk-trigger" aria-label={chosen ? `${label}: ${chosen.label}` : label}>
-        <Combobox.Value placeholder={label} /><Combobox.Icon><ChevronDown size={16} aria-hidden /></Combobox.Icon>
+    <Combobox.Root items={groups} value={chosen} open={open} onOpenChange={setOpen} inputValue={typed} onInputValueChange={setTyped} onValueChange={(next) => next && onChoose(next.value)} isItemEqualToValue={(a: Choice, b: Choice) => a.value === b.value}>
+      <Combobox.Trigger className={value === undefined ? "pk-trigger pk-add" : "pk-trigger"} aria-label={chosen ? `${label}: ${chosen.label}` : label}
+        onKeyDown={(event) => {
+          // On its own, a letter would choose the first match at once. Here it starts the search.
+          if (event.key.length !== 1 || event.key === " " || event.metaKey || event.ctrlKey || event.altKey) return;
+          event.preventBaseUIHandler();
+          event.preventDefault();
+          setOpen(true);
+          setTyped((before) => before + event.key);
+        }}>
+        {value === undefined && <Plus size={16} aria-hidden />}<Combobox.Value placeholder={label} />{value !== undefined && <Combobox.Icon><ChevronDown size={16} aria-hidden /></Combobox.Icon>}
       </Combobox.Trigger>
       <Combobox.Portal>
         <Combobox.Positioner className="pk-positioner" align="start" sideOffset={6}>

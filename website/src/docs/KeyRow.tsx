@@ -47,6 +47,12 @@ function useKeyDown(): { down: string | null; push(key: string): void; release()
 function FieldInput({ name, field, focus, onChange, onClose }: { name: string; field: Field; focus: boolean; onChange(value: string): void; onClose(keep: boolean): void }): ReactNode {
   const hint = useId();
   const input = useId();
+  const box = useRef<HTMLDivElement & HTMLFieldSetElement>(null);
+  useEffect(() => {
+    // The bar at the bottom would cover a field that opens behind it.
+    box.current!.scrollIntoView({ block: "nearest" });
+    if (focus) box.current!.querySelector<HTMLElement>('[role="checkbox"]')?.focus();
+  }, []);
   const close = (event: KeyboardEvent): void => {
     event.stopPropagation();
     if (event.key === "Enter" || event.key === "Escape") onClose(event.key === "Enter");
@@ -54,11 +60,11 @@ function FieldInput({ name, field, focus, onChange, onClose }: { name: string; f
   if (field.kind === "checks") {
     const on = field.value.split(",").filter(Boolean);
     return (
-      <fieldset className="kr-field" onKeyDown={close}>
+      <fieldset className="kr-field" ref={box} onKeyDown={close}>
         <legend>{name}</legend>
-        {field.options!.map(({ value, label }, i) => (
+        {field.options!.map(({ value, label }) => (
           <label key={value}>
-            <Checkbox.Root className="kr-check" autoFocus={focus && i === 0} checked={on.includes(value)} onCheckedChange={() => onChange((on.includes(value) ? on.filter((other) => other !== value) : [...on, value]).join(","))}>
+            <Checkbox.Root className="kr-check" checked={on.includes(value)} onCheckedChange={() => onChange((on.includes(value) ? on.filter((other) => other !== value) : [...on, value]).join(","))}>
               <Checkbox.Indicator><Check size={13} strokeWidth={3} aria-hidden /></Checkbox.Indicator>
             </Checkbox.Root>
             {label}
@@ -69,14 +75,14 @@ function FieldInput({ name, field, focus, onChange, onClose }: { name: string; f
   }
   if (field.kind === "select") {
     return (
-      <div className="kr-field" onKeyDown={(event) => event.stopPropagation()}>
+      <div className="kr-field" ref={box} onKeyDown={(event) => event.stopPropagation()}>
         <span>{name}</span>
         <PickFrom label={name} value={field.value} groups={[{ label: "", items: field.options! }]} defaultOpen onChoose={onChange} />
       </div>
     );
   }
   return (
-    <div className="kr-field" onKeyDown={close}>
+    <div className="kr-field" ref={box} onKeyDown={close}>
       <label htmlFor={input}>{name}</label>
       <input id={input} autoFocus={focus} type="text" inputMode={field.kind === "number" ? "numeric" : undefined} value={field.value} aria-describedby={hint} onChange={(event) => onChange(field.kind === "number" ? event.target.value.replace(/\D/g, "") : event.target.value)} />
       {field.usual && field.value !== field.usual && <button type="button" className="ex-link" onClick={() => onChange(field.usual!)}>Usual</button>}
@@ -123,7 +129,7 @@ export function KeyRow({ item, onChange, children }: { item: WidgetItem; onChang
       onClick={(event) => { if (!(event.target as Element).closest("button, input, select, label")) root.current?.focus(); }}>
       <div className="kr-name">
         <span>{`▶  ${displayText}${modifiers ? ` ${modifiers}` : ""}`}</span>
-        <small><span className="with-keyboard">Click here and press a key, as in the editor</span><span className="with-finger">Tap a key</span></small>
+        <small className="with-keyboard"><span className="kr-idle">Press a key, or click one</span><span className="kr-live">Keys are live</span></small><small className="with-finger">Tap a key</small>
       </div>
       {keys.length > 0 && (
         <div className="kr-keys">
