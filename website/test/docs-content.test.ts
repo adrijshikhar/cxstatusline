@@ -19,10 +19,20 @@ const pages = new Map(readdirSync(join(dist, "docs"), { recursive: true, encodin
   .filter((file) => file.endsWith("index.html"))
   .map((file) => [`/docs/${file.replace(/index\.html$/, "")}`, readFileSync(join(dist, "docs", file), "utf8").replaceAll("&#x27;", "'")]));
 const page = (path: string): string => pages.get(path)!;
-const textOf = (html: string): string => html.replace(/<(script|style)\b.*?<\/\1>/gs, "").replace(/<[^>]+>/g, "").replaceAll("&amp;", "&");
+/** The text a reader sees. */
+function textOf(html: string): string {
+  const shown = new HTMLRewriter().on("script, style", { element: (element) => { element.remove(); } }).transform(html);
+  let text = "";
+  new HTMLRewriter().on("*", { text: (chunk) => { text += chunk.text; } }).transform(shown);
+  return text.replaceAll("&amp;", "&");
+}
 const codes = (path: string): string[] => [...page(path).matchAll(/<code[^>]*>([^<]+)<\/code>/g)].map(([, code]) => code!);
 
 describe("the documentation is complete", () => {
+  test("only what a reader sees counts as text", () => {
+    expect(textOf("<p>Save &amp; Exit</p><script>hidden</script><style>hidden</style>")).toBe("Save & Exit");
+  });
+
   test("every page has a text, a title and a description of its own", () => {
     expect(pages.size).toBe(23);
     const descriptions = [...pages.values()].map((html) => /<meta name="description" content="([^"]+)"/.exec(html)![1]);
