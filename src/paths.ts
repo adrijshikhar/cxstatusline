@@ -1,4 +1,5 @@
-import { join } from "node:path";
+import { readlinkSync, realpathSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import type { Env } from "./env";
 
 /** Every on-disk location cxstatusline reads or writes. Nothing else may hardcode a path. */
@@ -7,12 +8,8 @@ export interface Paths {
   readonly configDir: string;
   readonly settingsFile: string;
   readonly stateDir: string;
-  readonly stateFile: string;
-  readonly stateBackupFile: string;
-  readonly lockFile: string;
-  readonly patchLog: string;
-  readonly shareDir: string;
-  readonly sourceDir: string;
+  /** What `install` has to remember: the provider selected before ours. */
+  readonly nativeStateFile: string;
   readonly libexecDir: string;
   /** One immutable directory per installed pair. Never reused, never rewritten. */
   readonly generationsDir: string;
@@ -20,14 +17,19 @@ export interface Paths {
   readonly currentGeneration: string;
   /** Legacy flat layout, kept so `revert` can still clean up installs made before generations. */
   readonly patchedBin: string;
-  readonly patchedCodeModeHost: string;
   readonly binDir: string;
   readonly wrapperPath: string;
-  readonly rendererLink: string;
   readonly codexHome: string;
   readonly hooksFile: string;
   readonly commandCacheDir: string;
-  readonly downloadCacheDir: string;
+}
+
+/** Through symlinks, also for a file or folder that is not there yet: the name stays the same once it is. */
+export function realFile(file: string): string {
+  try { return realpathSync(file); } catch { /* not there, or a link to nowhere */ }
+  try { return realFile(resolve(dirname(file), readlinkSync(file))); } catch { /* not a link */ }
+  const parent = dirname(file);
+  return parent === file ? file : join(realFile(parent), basename(file));
 }
 
 export function resolvePaths(env: Env): Paths {
@@ -36,9 +38,7 @@ export function resolvePaths(env: Env): Paths {
   const cacheBase = env.XDG_CACHE_HOME ?? join(home, ".cache");
   const configDir = join(env.XDG_CONFIG_HOME ?? join(home, ".config"), "cxstatusline");
   const commandCacheDir = join(cacheBase, "cxstatusline", "commands");
-  const downloadCacheDir = join(cacheBase, "cxstatusline", "downloads");
   const stateDir = join(env.XDG_STATE_HOME ?? join(home, ".local", "state"), "cxstatusline");
-  const shareDir = join(env.XDG_DATA_HOME ?? join(home, ".local", "share"), "cxstatusline");
   const libexecDir = join(home, ".local", "libexec", "cxstatusline");
   const binDir = join(home, ".local", "bin");
   const codexHome = env.CODEX_HOME ?? join(home, ".codex");
@@ -46,24 +46,16 @@ export function resolvePaths(env: Env): Paths {
     home,
     configDir,
     commandCacheDir,
-    downloadCacheDir,
     settingsFile: join(configDir, "settings.json"),
     stateDir,
-    stateFile: join(stateDir, "state.json"),
-    stateBackupFile: join(stateDir, "state.json.bak"),
-    lockFile: join(stateDir, "patch.lock"),
-    patchLog: join(stateDir, "patch.log"),
-    shareDir,
-    sourceDir: join(shareDir, "codex"),
+    nativeStateFile: join(stateDir, "native.json"),
     libexecDir,
     // Deliberately siblings: `rename(2)` of the pointer is only atomic within one filesystem.
     generationsDir: join(libexecDir, "generations"),
     currentGeneration: join(libexecDir, "current"),
     patchedBin: join(libexecDir, "codex"),
-    patchedCodeModeHost: join(libexecDir, "codex-code-mode-host"),
     binDir,
     wrapperPath: join(binDir, "codex"),
-    rendererLink: join(binDir, "cxstatusline"),
     codexHome,
     hooksFile: join(codexHome, "hooks.json"),
   };

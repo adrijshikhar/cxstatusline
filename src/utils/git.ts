@@ -4,13 +4,15 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
+import type { ProgramRunner } from '../native/run-program';
 import type { RenderContext } from '../types/RenderContext';
 import { resolveExecutable } from './executable-path';
 import {
   GIT_HARDENING_ARGS,
+  FILTER_CONFIG_PATTERN,
+  GIT_HARDENING_ENV,
   getFilterOverrideArgs,
   parseFilterConfig,
-  type FilterConfigEntry,
 } from './git-hardening';
 
 export interface GitChangeCounts {
@@ -53,7 +55,6 @@ export const GIT_EXEC_TIMEOUT = 5_000;
 const GIT_COMMAND_TIMEOUT_MS = GIT_EXEC_TIMEOUT;
 
 const gitCommandCache = new Map<string, GitCacheEntry>();
-const filterOverrideCache = new Map<string, string[] | null>();
 
 const WORK_TREE_COMMAND_ARGS = new Map<string, string[]>([
   ['status', ['--ignore-submodules=dirty']],
@@ -61,6 +62,14 @@ const WORK_TREE_COMMAND_ARGS = new Map<string, string[]>([
 ]);
 
 const GIT_CONFIG_NO_MATCH_STATUS = 1;
+// Git itself says which filters apply where it is run. It finds its config in too
+// many ways (.git files, commondir, symlinks, includes) to work that out here.
+const FILTER_LOOKUP_ARGS = [
+  ...GIT_HARDENING_ARGS, 'config', '--includes', '--show-scope', '-z', '--get-regexp', FILTER_CONFIG_PATTERN,
+];
+// In any other locale the pattern silently passes over a name whose bytes are not
+// text there, which Git would still run.
+const FILTER_LOOKUP_LOCALE = { LC_ALL: 'C' };
 
 function getCacheDir(): string {
   const base = process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache');
@@ -134,7 +143,7 @@ function discoverGitDir(startDir: string): string | null {
   }
 }
 
-function findWorkTreeRoot(startDir: string): string | null {
+export function findWorkTreeRoot(startDir: string): string | null {
   let current = startDir;
 
   for (;;) {
@@ -150,81 +159,35 @@ function findWorkTreeRoot(startDir: string): string | null {
   }
 }
 
-function readTextFile(filePath: string): string {
-  try {
-    return fs.readFileSync(filePath, 'utf-8');
-  } catch {
-    return '';
-  }
-}
-
-function mayDefineFilters(gitDir: string): boolean {
-  const commonDir = readTextFile(path.join(gitDir, 'commondir')).trim();
-  const configDirs = [gitDir, ...(commonDir ? [path.resolve(gitDir, commonDir)] : [])];
-  const configText = configDirs
-    .flatMap(dir => [path.join(dir, 'config'), path.join(dir, 'config.worktree')])
-    .map(readTextFile)
-    .join('\n');
-
-  return /filter|include/i.test(configText);
+/** The environment of every Git started here. */
+function gitEnv(): NodeJS.ProcessEnv {
+  return { ...process.env, GIT_OPTIONAL_LOCKS: '0', ...GIT_HARDENING_ENV };
 }
 
 function gitExecOptions(cwd: string | undefined) {
   return {
     encoding: 'utf8' as const,
     stdio: ['pipe', 'pipe', 'ignore'] as ['pipe', 'pipe', 'ignore'],
-    env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
+    env: gitEnv(),
     timeout: GIT_COMMAND_TIMEOUT_MS,
     windowsHide: true,
     ...(cwd ? { cwd } : {}),
   };
 }
 
-function readFilterConfig(args: string[], cwd: string | undefined): string | null {
-  try {
-    return execFileSync(
-      resolveExecutable('git'),
-      [...GIT_HARDENING_ARGS, 'config', ...args, '-z', '--get-regexp', '^filter\\.'],
-      gitExecOptions(cwd)
-    );
-  } catch (error) {
-    return (error as { status?: unknown }).status === GIT_CONFIG_NO_MATCH_STATUS ? '' : null;
-  }
-}
-
-function readRepositoryFilterConfig(cwd: string | undefined): FilterConfigEntry[] | null {
-  const scoped = readFilterConfig(['--includes', '--show-scope'], cwd);
-  if (scoped !== null) {
-    return parseFilterConfig(scoped, true);
-  }
-
-  const local = readFilterConfig(['--local', '--includes'], cwd);
-  if (local === null) {
-    return null;
-  }
-  const worktree = readFilterConfig(['--worktree', '--includes'], cwd) ?? '';
-  return [...parseFilterConfig(local, false), ...parseFilterConfig(worktree, false)];
-}
-
+// Never cached: the repository can gain a filter between two commands. null when
+// Git could not say, or a filter could not be turned off.
 function getRepositoryFilterOverrideArgs(cwd: string | undefined): string[] | null {
-  const cacheKey = cwd ?? '';
-  const cached = filterOverrideCache.get(cacheKey);
-  if (cached !== undefined || filterOverrideCache.has(cacheKey)) {
-    return cached ?? null;
+  let output: string;
+  try {
+    output = execFileSync(resolveExecutable('git'), FILTER_LOOKUP_ARGS, {
+      ...gitExecOptions(cwd),
+      env: { ...gitEnv(), ...FILTER_LOOKUP_LOCALE },
+    });
+  } catch (error) {
+    return (error as { status?: unknown }).status === GIT_CONFIG_NO_MATCH_STATUS ? [] : null;
   }
-
-  const startDir = normalizeDirectory(cwd ?? process.cwd()) ?? process.cwd();
-  const gitDir = discoverGitDir(startDir);
-  let overrides: string[] | null = [];
-  if (gitDir && mayDefineFilters(gitDir)) {
-    const entries = readRepositoryFilterConfig(cwd);
-    overrides = entries === null
-      ? null
-      : getFilterOverrideArgs(entries, findWorkTreeRoot(startDir) ?? startDir);
-  }
-
-  filterOverrideCache.set(cacheKey, overrides);
-  return overrides;
+  return getFilterOverrideArgs(parseFilterConfig(output));
 }
 
 export function execGit(args: string[], cwd: string | undefined, encoding: 'utf8' | 'latin1' = 'utf8'): string {
@@ -240,6 +203,76 @@ export function execGit(args: string[], cwd: string | undefined, encoding: 'utf8
     [...GIT_HARDENING_ARGS, ...filterArgs, subcommand, ...(workTreeArgs ?? []), ...rest],
     { ...gitExecOptions(cwd), encoding }
   );
+}
+
+function runGitProgram(
+  args: readonly string[],
+  cwd: string | undefined,
+  encoding: 'utf8' | 'latin1',
+  run: ProgramRunner,
+  signal: AbortSignal,
+  env: NodeJS.ProcessEnv = gitEnv()
+) {
+  return run({
+    file: resolveExecutable('git'),
+    args,
+    env,
+    encoding,
+    signal,
+    ...(cwd ? { cwd } : {}),
+  });
+}
+
+async function readFilterOverrideArgsAsync(
+  cwd: string | undefined,
+  run: ProgramRunner,
+  signal: AbortSignal
+): Promise<string[] | 'failed' | 'refused'> {
+  const env = { ...gitEnv(), ...FILTER_LOOKUP_LOCALE };
+  const result = await runGitProgram(FILTER_LOOKUP_ARGS, cwd, 'utf8', run, signal, env);
+  if (result.status === GIT_CONFIG_NO_MATCH_STATUS && !result.errorCode) {
+    return [];
+  }
+  if (result.status !== 0 || result.errorCode) {
+    return 'failed';
+  }
+  return getFilterOverrideArgs(parseFilterConfig(result.stdout)) ?? 'refused';
+}
+
+export type GitAnswer =
+  /** `output` is null when Git printed nothing. */
+  | { readonly status: 'ok'; readonly output: string | null }
+  /** `exitCode` is null when Git did not run to its end. */
+  | { readonly status: 'failed'; readonly exitCode: number | null }
+  /** Not run: it could have started a filter program. */
+  | { readonly status: 'refused' };
+
+/** execGit for the background: it never throws, and says why there is no output. */
+export async function execGitAsync(
+  args: readonly string[],
+  cwd: string | undefined,
+  encoding: 'utf8' | 'latin1',
+  run: ProgramRunner,
+  signal: AbortSignal
+): Promise<GitAnswer> {
+  const [subcommand = '', ...rest] = args;
+  const workTreeArgs = WORK_TREE_COMMAND_ARGS.get(subcommand);
+  const filterArgs = workTreeArgs ? await readFilterOverrideArgsAsync(cwd, run, signal) : [];
+  if (filterArgs === 'refused') {
+    return { status: 'refused' };
+  }
+  if (filterArgs === 'failed') {
+    return { status: 'failed', exitCode: null };
+  }
+
+  const result = await runGitProgram(
+    [...GIT_HARDENING_ARGS, ...filterArgs, subcommand, ...(workTreeArgs ?? []), ...rest], cwd, encoding, run, signal
+  );
+  if (result.status !== 0 || result.errorCode) {
+    return { status: 'failed', exitCode: result.errorCode ? null : result.status };
+  }
+  const output = encoding === 'utf8' ? result.stdout.trimEnd() : result.stdout;
+  return { status: 'ok', output: output.length > 0 ? output : null };
 }
 
 function getGitRepoMetadata(cwd: string | undefined): GitRepoMetadata | null {
@@ -477,6 +510,10 @@ export function runGitArgsEncoded(
   encoding: 'utf8' | 'latin1'
 ): string | null {
   const cwd = resolveGitCwd(context);
+  if (context.background) {
+    return context.background.git(args, cwd, encoding) ?? null;
+  }
+
   const commandToken = cacheCommand ?? args.join('\0');
   const cacheToken = encoding === 'utf8' ? commandToken : `${encoding}\0${commandToken}`;
   const memoryCacheKey = `${cacheToken}|${cwd ?? ''}`;
@@ -518,7 +555,6 @@ export function runGitArgsEncoded(
 
 export function clearGitCache(): void {
   gitCommandCache.clear();
-  filterOverrideCache.clear();
 }
 
 export function isInsideGitWorkTree(context: RenderContext): boolean {
@@ -560,12 +596,16 @@ export function getGitChangeCounts(context: RenderContext): { insertions: number
 
 export const defaultGitRunner: GitRunner = (args: string[], cwd: string): string => {
   const gitExecutable = resolveExecutable('git');
-  const result = spawnSync(gitExecutable, [...GIT_HARDENING_ARGS, ...args], {
+  const filterArgs = WORK_TREE_COMMAND_ARGS.has(args[0] ?? '') ? getRepositoryFilterOverrideArgs(cwd) : [];
+  if (filterArgs === null) {
+    throw new Error("The repository's filter drivers could not be turned off");
+  }
+  const result = spawnSync(gitExecutable, [...GIT_HARDENING_ARGS, ...filterArgs, ...args], {
     cwd,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
     timeout: GIT_EXEC_TIMEOUT,
-    env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
+    env: gitEnv(),
     windowsHide: true,
   });
 

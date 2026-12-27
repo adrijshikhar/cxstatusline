@@ -1,16 +1,13 @@
 /**
- * Release verification before publishing npm package and creating v<CX> source release.
+ * Release verification before publishing the npm package.
  *
  * Verifies that:
  * 1. The git tag matches v<package.json version>
- * 2. The compiled bundle dist/cxstatusline.js contains the embedded source commit SHA
- * 3. The native release for the candidate Codex version exists
+ * 2. The compiled bundle dist/main.js contains the embedded source commit SHA
  */
-import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { releaseTag } from "../src/distribution";
-import { parseFlags, required } from "./prebuilt/env";
+import { parseArgs } from "node:util";
 
 const root = resolve(import.meta.dir, "..");
 
@@ -19,8 +16,6 @@ export interface ReleaseIdentityInput {
   readonly packageVersion: string;
   readonly headSha: string;
   readonly bundle: string;
-  readonly candidate: string;
-  readonly nativeReleaseExists: (tag: string) => boolean;
 }
 
 export function assertReleaseIdentity(input: ReleaseIdentityInput): void {
@@ -30,45 +25,20 @@ export function assertReleaseIdentity(input: ReleaseIdentityInput): void {
   if (!input.bundle.includes(input.headSha)) {
     throw new Error(`bundle does not contain embedded source commit ${input.headSha}`);
   }
-  const expectedTag = releaseTag(input.candidate);
-  if (!input.nativeReleaseExists(expectedTag)) {
-    throw new Error(`no native release found for tag ${expectedTag}`);
-  }
 }
 
-export function checkNativeRelease(tag: string): boolean {
-  try {
-    execFileSync("gh", ["release", "view", tag], { stdio: "ignore" });
-    return true;
-  } catch {
-    return false;
-  }
-}
+export function runCheck(args: string[]): void {
+  const { values } = parseArgs({ args, options: { tag: { type: "string" }, sha: { type: "string" } } });
+  if (!values.tag) throw new Error("--tag is required");
+  if (!values.sha) throw new Error("--sha is required");
 
-export function runCheck(flags: Record<string, string>): void {
-  const tag = required(flags, "tag");
-  const headSha = required(flags, "sha");
-
-  const pkgPath = join(root, "package.json");
-  const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as { version?: unknown };
+  const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { version?: unknown };
   if (typeof pkg.version !== "string") throw new Error("package.json has no version string");
 
-  const bundlePath = join(root, "dist", "cxstatusline.js");
-  if (!existsSync(bundlePath)) throw new Error("dist/cxstatusline.js does not exist; run build first");
-  const bundle = readFileSync(bundlePath, "utf8");
+  const bundlePath = join(root, "dist", "main.js");
+  if (!existsSync(bundlePath)) throw new Error("dist/main.js does not exist; run build first");
 
-  const manifestPath = join(root, "patches", "manifest.json");
-  const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { candidate?: unknown };
-  if (typeof manifest.candidate !== "string") throw new Error("patches/manifest.json has no candidate string");
-
-  assertReleaseIdentity({
-    tag,
-    packageVersion: pkg.version,
-    headSha,
-    bundle,
-    candidate: manifest.candidate,
-    nativeReleaseExists: checkNativeRelease,
-  });
+  assertReleaseIdentity({ tag: values.tag, packageVersion: pkg.version, headSha: values.sha, bundle: readFileSync(bundlePath, "utf8") });
 }
 
 if (import.meta.main) {
@@ -78,8 +48,7 @@ if (import.meta.main) {
     process.exit(2);
   }
   try {
-    const flags = parseFlags(rest);
-    runCheck(flags);
+    runCheck(rest);
   } catch (e) {
     console.error(e instanceof Error ? e.message : String(e));
     process.exit(1);

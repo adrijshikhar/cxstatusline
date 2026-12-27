@@ -11,7 +11,7 @@ cxstatusline doctor`;
 <section id="install" class="marketing-section content-section install-section" aria-labelledby="install-title">
   <div class="install-heading">
     <h2 id="install-title">In your terminal.</h2>
-    <p>Install cxstatusline, then configure your statusline in the terminal editor.</p>
+    <p>Install cxstatusline, start a new Codex conversation, then configure your statusline in the terminal editor.</p>
     <p>The playground is an optional demo. You can create and edit your entire layout locally.</p>
   </div>
   <div class="install-grid">
@@ -20,7 +20,7 @@ cxstatusline doctor`;
       <CopyInstallButton commands={commands} client:load />
     </Card>
     <p class="install-disclosure">
-      cxstatusline installs a patched build matching your supported Codex version; Codex does not currently provide a native statusline extension hook. Check <a href="#compatibility">compatibility</a> below; see the <a href="https://github.com/adrijshikhar/cxstatusline/blob/main/wiki.md">revert procedure</a>.
+      cxstatusline uses Codex's own status line feature and does not change or replace your Codex. <code>cxstatusline install</code> registers the footer and selects it; if another footer tool is selected, it asks first. Install with npm, not <code>npx</code>: Codex starts the footer from the installed files. Check <a href="#compatibility">compatibility</a> below.
     </p>
     <div class="install-copy">
       <h3>Open the terminal editor</h3>

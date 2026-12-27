@@ -85,8 +85,7 @@ Upstream changes to dev-dependencies, build configurations, linting rules, or re
 - `cxstatusline` uses **Bun** as its primary test runner and build runtime, targeting Node >=22.
 - Upstream dev-dependency updates (e.g. TypeScript, Biome, Chalk, React, Ink) must be evaluated independently for compatibility with:
   1. Bun's native module loader and test runner (`bun test`)
-  2. Patched dependencies (e.g. `patches/ink@6.2.0.patch`)
-  3. Prebuilt single-binary compilation workflows
+  2. The bundles of `scripts/bundles.ts`, run by Node
 - Do not blindly upgrade dev-dependencies if they introduce breaking changes, runtime incompatibilities, or unnecessary churn.
 
 **Handling Action:**

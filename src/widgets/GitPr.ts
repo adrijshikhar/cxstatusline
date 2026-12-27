@@ -7,7 +7,7 @@ const LABEL = 'PR #';
 
 export class GitPrWidget implements Widget {
   getDefaultColor(): string { return 'cyan'; }
-  getDescription(): string { return 'Shows the pull request number supplied by Codex'; }
+  getDescription(): string { return 'Shows the open pull request number of the branch, found with gh'; }
   getDisplayName(): string { return 'Git PR/MR'; }
   getCategory(): string { return 'Git'; }
   getEditorDisplay(_item: WidgetItem): WidgetEditorDisplay { return { displayText: this.getDisplayName() }; }

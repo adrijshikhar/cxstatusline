@@ -1,5 +1,6 @@
 ---
 import rootPkg from "../../../package.json";
+import { MINIMUM_CODEX_VERSION, minimumNodeVersion } from "../release-info";
 
 interface Props {
   title?: string;
@@ -45,8 +46,8 @@ const jsonLd = {
         "https://github.com/adrijshikhar/cxstatusline",
         "https://www.npmjs.com/package/cxstatusline"
       ],
-      "softwareRequirements": "OpenAI Codex CLI, Node.js >= 22, macOS or Linux",
-      "featureList": "Interactive TUI configurator, 34 statusline widgets, real-time token tracking, git branch and diff status, 8 powerline themes, zero-overhead caching, OpenAI Codex CLI integration",
+      "softwareRequirements": `OpenAI Codex CLI ${MINIMUM_CODEX_VERSION} or later, Node.js >= ${minimumNodeVersion}, macOS or Linux`,
+      "featureList": "Interactive TUI configurator, 34 statusline widgets, real-time token tracking, git branch and diff status, 10 powerline themes, custom commands, OpenAI Codex CLI status line provider",
       "image": ogImageURL,
       "offers": {
         "@type": "Offer",

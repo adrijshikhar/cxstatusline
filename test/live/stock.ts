@@ -1,0 +1,73 @@
+/** The stock Codex the live tests run: installed once per version into a temporary folder. */
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, isAbsolute, join } from "node:path";
+
+const installs = new Map<string, Promise<string>>();
+
+/** A stock Codex of `version` (a number or `latest`), or `CODEX_BIN`. Never the one on `PATH`. */
+export async function stockCodex(version: string): Promise<string> {
+  const chosen = process.env.CODEX_BIN;
+  if (chosen) {
+    // A bare name would be looked up on PATH, which is the one Codex that must not run.
+    if (!isAbsolute(chosen)) throw new Error(`CODEX_BIN must be an absolute path, got ${chosen}`);
+    return chosen;
+  }
+  const running = installs.get(version) ?? install(version);
+  installs.set(version, running);
+  return running;
+}
+
+async function npm(args: readonly string[], home: string): Promise<string> {
+  const proc = Bun.spawn(["npm", ...args], {
+    cwd: home,
+    env: { HOME: home, PATH: process.env.PATH!, npm_config_cache: join(home, "..", "npm-cache") },
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [out, errors, status] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
+  if (status !== 0) throw new Error(`npm ${args.join(" ")} failed: ${errors.trim()}`);
+  return out.trim();
+}
+
+/** A broken download that reached the cache would be used by every later run. */
+async function checkRuns(binary: string, version: string, home: string): Promise<void> {
+  const proc = Bun.spawn([binary, "--version"], { cwd: home, env: { HOME: home, CODEX_HOME: home, PATH: process.env.PATH! }, stdout: "pipe", stderr: "pipe" });
+  const [out, errors, status] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
+  if (status !== 0 || out.trim() !== `codex-cli ${version}`) throw new Error(`the installed Codex ${version} does not run: ${(errors || out).trim()}`);
+}
+
+/** Installs beside the final folder and renames, so another process never sees half an install. */
+async function install(wanted: string): Promise<string> {
+  const cache = join(tmpdir(), "cxstatusline-stock-codex");
+  mkdirSync(cache, { recursive: true });
+  const staging = mkdtempSync(join(cache, "staging-"));
+  try {
+    const version = wanted === "latest" ? await npm(["view", "@openai/codex", "version"], staging) : wanted;
+    if (!/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(version)) throw new Error(`not a Codex version: ${version}`);
+    const target = join(cache, version);
+    const binary = join(target, "node_modules", ".bin", "codex");
+    if (existsSync(binary)) return binary;
+    await npm(["install", "--prefix", join(staging, "package"), "--ignore-scripts", "--no-audit", "--no-fund", `@openai/codex@${version}`], staging);
+    await checkRuns(join(staging, "package", "node_modules", ".bin", "codex"), version, staging);
+    try {
+      renameSync(join(staging, "package"), target);
+    } catch (error) {
+      // Another process installed the same version first; its copy is as good as ours.
+      if (!existsSync(binary)) throw error;
+    }
+    return binary;
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Whether a command line is that of the Codex under test. An npm install runs a binary elsewhere
+ * in its `node_modules`, under the folder's real path; a `CODEX_BIN` of its own runs as named.
+ */
+export function isUnderTest(codex: string): (command: string) => boolean {
+  const folder = dirname(dirname(codex));
+  const installed = folder.endsWith("node_modules") ? realpathSync(folder) : undefined;
+  return (command) => command.includes(codex) || (installed !== undefined && command.includes(installed));
+}

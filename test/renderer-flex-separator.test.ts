@@ -4,7 +4,7 @@ import type { Settings } from "../src/types/Settings";
 import { CURRENT_VERSION } from "../src/types/Settings";
 import type { WidgetItem } from "../src/types/Widget";
 import { stripSgrCodes } from "../src/utils/ansi";
-import { renderStatusLine, type PreRenderedWidget } from "../src/utils/renderer";
+import { renderStatusLine, renderStatusLines, type PreRenderedWidget } from "../src/utils/renderer";
 
 function createSettings(overrides: Partial<Settings> = {}): Settings {
   return {
@@ -154,5 +154,70 @@ describe("renderer flex separator collapse", () => {
     };
     const out = renderStatusLine(widgets, settings, context, preRendered, []);
     expect(out).toBe("");
+  });
+});
+
+describe("renderer flex marker", () => {
+  const MARKER = "\u0001";
+  const widgets: WidgetItem[] = [
+    { id: "a", type: "custom-text", customText: "left" },
+    { id: "flex", type: "flex-separator" },
+    { id: "b", type: "custom-text", customText: "right" },
+  ];
+  const contextFor = (terminalWidth: number | null, flexMarker?: string): RenderContext => ({
+    data: { payload_version: 1 },
+    now: new Date("2026-09-02T12:00:00Z"),
+    terminalWidth,
+    isPreview: false,
+    ...(flexMarker === undefined ? {} : { flexMarker }),
+  });
+  const powerline = createSettings({
+    colorLevel: 3,
+    powerline: { ...createSettings().powerline, enabled: true },
+  });
+
+  for (const terminalWidth of [null, 100]) {
+    it(`puts one marker and no padding where the separator was, width ${terminalWidth}`, () => {
+      const out = renderStatusLine(widgets, createSettings(), contextFor(terminalWidth, MARKER));
+      expect(out).toBe(`left${MARKER}right`);
+    });
+
+    it(`puts one marker and no padding in a Powerline row, width ${terminalWidth}`, () => {
+      const out = stripSgrCodes(renderStatusLine(widgets, powerline, contextFor(terminalWidth, MARKER)));
+      expect(out).toBe(`left${MARKER}right`);
+    });
+  }
+
+  it("leaves the output without a marker as it was", () => {
+    for (const settings of [createSettings(), powerline]) {
+      expect(stripSgrCodes(renderStatusLine(widgets, settings, contextFor(100)))).toBe(`left${" ".repeat(85)}right`);
+    }
+    expect(renderStatusLine(widgets, createSettings(), contextFor(null))).toBe("left | right");
+    expect(stripSgrCodes(renderStatusLine(widgets, powerline, contextFor(null)))).toBe("left right");
+  });
+
+  it("shortens a long row as before, counting the marker as zero columns", () => {
+    for (const settings of [createSettings(), powerline]) {
+      // 'full' mode reserves six columns, so nine are left for "left" + "right".
+      const fits = stripSgrCodes(renderStatusLine(widgets, settings, contextFor(15, MARKER)));
+      expect(fits).toBe(`left${MARKER}right`);
+      const cut = stripSgrCodes(renderStatusLine(widgets, settings, contextFor(14, MARKER)));
+      expect(cut).toBe(`left${MARKER}r...`);
+    }
+  });
+
+  it("cannot be forged by Custom Text", () => {
+    const forged: WidgetItem[] = [{ id: "a", type: "custom-text", customText: `le${MARKER}ft` }];
+    for (const settings of [createSettings(), powerline]) {
+      const out = stripSgrCodes(renderStatusLine(forged, settings, contextFor(100, MARKER)));
+      expect(out).toBe("left");
+    }
+  });
+
+  it("drops a row that holds nothing but a marker", () => {
+    const settings = createSettings({
+      lines: [[{ id: "e", type: "custom-text", customText: "" }, { id: "flex", type: "flex-separator" }]],
+    });
+    expect(renderStatusLines(settings, contextFor(100, MARKER))).toEqual(["codex"]);
   });
 });

@@ -1,21 +1,23 @@
 # cxstatusline
 
-> A customizable, low-overhead statusline and widget system for OpenAI Codex CLI. Renders real-time telemetry (model info, Git branch and diff, context token tracking, 5-hour and weekly rate limits, session timers, and custom commands) directly in your terminal footer with Powerline themes and an interactive TUI configurator.
+> A customizable statusline and widget system for OpenAI Codex CLI. Shows model info, Git branch and changes, context usage, 5-hour and weekly usage limits, session timers, and custom commands in Codex's footer, with Powerline themes and an interactive TUI configurator. It uses Codex's own status line feature and does not change or replace Codex.
 
 ## Main sections
 
 - [Online Playground & Configurator](https://cxstatusline.adrijshikhar.dev): Live browser-based terminal preview to arrange widgets, choose themes, and export configuration JSON.
-- [GitHub Repository](https://github.com/adrijshikhar/cxstatusline): Source code, release binaries, issue tracker, discussions, and developer documentation.
-- [npm Package](https://www.npmjs.com/package/cxstatusline): Official package registry distribution for `npx -y cxstatusline@latest` or `bunx -y cxstatusline@latest`.
-- [Widget Catalog](https://github.com/adrijshikhar/cxstatusline#-widgets-catalog): Full list of 34 widgets including model, thinking effort, Git status, context usage, and custom shell commands.
-- [Compatibility Matrix](https://github.com/adrijshikhar/cxstatusline#-requirements): Support matrix and prebuilt binaries for official OpenAI Codex CLI releases on macOS and Linux.
+- [GitHub Repository](https://github.com/adrijshikhar/cxstatusline): Source code, releases, issue tracker, discussions, and developer documentation.
+- [npm Package](https://www.npmjs.com/package/cxstatusline): Install with `npm install -g cxstatusline`, then `cxstatusline install`, then start a new Codex conversation.
+- [Widget Catalog](https://github.com/adrijshikhar/cxstatusline/blob/main/docs/usage.md#widget-catalog): Full list of 34 widgets including model, thinking effort, Git status, context usage, and custom shell commands.
+- [Supported Versions](https://github.com/adrijshikhar/cxstatusline#%EF%B8%8F-supported-versions): Supported Codex CLI versions and systems.
 
 ## Key facts
 
-- **Purpose**: Replaces the default fixed Codex CLI footer with a fully customizable, multi-row statusline.
-- **Widgets**: 34 built-in widgets across 1 to 3 rows, including model name, thinking effort, Git branch, Git diff (+/-), context token count, 5-hour usage percentage, 5-hour reset timer, weekly usage percentage, weekly reset timer, session duration, token speeds, memory, and custom shell commands.
-- **ccstatusline Interoperability**: Preset syntax and widget IDs match `ccstatusline` (the Claude Code statusline tool), enabling effortless transition and configuration import between Claude Code and OpenAI Codex CLI.
-- **Performance**: Zero noticeable latency on prompt redraws via cached local telemetry files (`~/.config/cxstatusline/settings.json`) and compiled prebuilt patch binaries.
-- **Platform Support**: Verified on macOS (Apple Silicon darwin-arm64, Intel darwin-x64) and Linux (linux-x64, linux-arm64).
-- **Engine & Runtime**: Built with TypeScript and Node.js >= 22 / Bun >= 1.4; runtime supports Node.js >= 18 and Bun >= 1.2.
+- **Purpose**: Shows a customizable, multi-row statusline in the Codex CLI footer through Codex's own status line feature.
+- **Requirements**: Codex 0.178.0 or later, already installed. macOS or Linux, any processor. Windows is not supported yet. Node.js 22 or later.
+- **Commands**: `cxstatusline` (editor), `install`, `update`, `doctor`, `revert`, `render`. `cxstatusline revert` removes the footer, puts back what was selected before, and keeps settings.
+- **Widgets**: 34 built-in widgets across 1 to 3 rows, including model name, thinking effort, Git branch, Git diff (+/-), context token count, 5-hour usage percentage, 5-hour reset timer, weekly usage percentage, weekly reset timer, session duration, token speeds, memory, and custom shell commands. 10 Powerline themes.
+- **ccstatusline Interoperability**: Widget IDs match `ccstatusline` (the Claude Code statusline tool), and its presets import.
+- **Refresh**: About once a second. Git, pull request, and custom commands run in the background.
+- **Limits**: Outside fullscreen, Codex shows only one of the rows.
+- **Privacy**: The model never sees cxstatusline, and it adds nothing to the conversation.
 - **License**: MIT open source.

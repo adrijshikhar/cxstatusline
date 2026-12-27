@@ -8,4 +8,4 @@ contact_links:
     about: Preview, test, and configure statusline widgets and themes in your browser.
   - name: Documentation & Architecture
     url: https://github.com/adrijshikhar/cxstatusline/blob/main/docs/usage.md
-    about: Read the full widget catalog, formatting reference, and technical architecture guide.
+    about: Read the full widget catalog, custom commands, environment variables and terminal width.

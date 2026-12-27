@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULT_SETTINGS } from "../../src/types/Settings";
@@ -368,5 +368,23 @@ describe("Speed widgets", () => {
         rmSync(tempDir, { recursive: true, force: true });
       }
     });
+  });
+
+  test("widgets of one render add one sample for that moment", () => {
+    const cacheDir = mkdtempSync(join(tmpdir(), "speed-"));
+    const context: RenderContext = {
+      data: { payload_version: 1, session: { id: "one" }, usage: { input_tokens: 10, output_tokens: 1 } },
+      now: new Date("2026-09-23T12:00:00Z"),
+      terminalWidth: 120,
+      isPreview: false,
+      commandCacheDir: cacheDir,
+    };
+    try {
+      new InputSpeedWidget().render({ id: "i", type: "input-speed" }, context, DEFAULT_SETTINGS);
+      new OutputSpeedWidget().render({ id: "o", type: "output-speed" }, context, DEFAULT_SETTINGS);
+      expect(JSON.parse(readFileSync(join(cacheDir, "speed-one.json"), "utf8")).samples).toHaveLength(1);
+    } finally {
+      rmSync(cacheDir, { recursive: true, force: true });
+    }
   });
 });

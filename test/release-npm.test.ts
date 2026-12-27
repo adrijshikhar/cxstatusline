@@ -11,8 +11,6 @@ describe("assertReleaseIdentity", () => {
     packageVersion: "0.1.1",
     headSha: "a".repeat(40),
     bundle: `// compiled bundle\nconst CXSTATUSLINE_SOURCE_COMMIT = "${"a".repeat(40)}";\n`,
-    candidate: "0.153.4",
-    nativeReleaseExists: (tag: string) => tag === "codex-v0.153.4",
   };
 
   test("happy path passes with valid matching inputs", () => {
@@ -34,14 +32,6 @@ describe("assertReleaseIdentity", () => {
     ).toThrow(/embedded source commit/);
   });
 
-  test("missing native release throws", () => {
-    expect(() =>
-      assertReleaseIdentity({
-        ...valid,
-        nativeReleaseExists: () => false,
-      }),
-    ).toThrow(/no native release/);
-  });
 });
 
 describe("release-npm CLI", () => {

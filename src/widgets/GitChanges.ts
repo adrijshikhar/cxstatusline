@@ -1,5 +1,5 @@
 import type React from 'react';
-import type { RenderContext } from '../types/RenderContext';
+import type { BackgroundSource, RenderContext } from '../types/RenderContext';
 import type { Settings } from '../types/Settings';
 import type {
   CustomKeybind,
@@ -37,11 +37,22 @@ export class GitChangesWidget implements Widget {
     const del = getSlotSymbol(item, DELETIONS_SLOT);
     if (context.isPreview) return `(${ins}42,${del}10)`;
     const cwd = context.data.session?.cwd ?? context.data.session?.project_root;
-    const shouldCheckLive = Boolean(context.commandCacheDir || context.liveGit || !context.data.git?.changes);
-    const liveChanges = shouldCheckLive ? getGitDiffChanges(cwd) : null;
-    const changes = liveChanges ?? context.data.git?.changes;
+    const changes = context.background
+      ? this.getBackgroundChanges(cwd, context.background)
+      : this.getChanges(cwd, context);
+    // undefined is "not known yet", which must not read as "no git".
+    if (changes === undefined) return null;
     if (!changes) return isHideStateEnabled(item, NO_GIT_HIDEABLE_STATE) ? null : '(no git)';
     return `(${ins}${changes.additions},${del}${changes.deletions})`;
+  }
+  private getChanges(cwd: string | undefined, context: RenderContext) {
+    const shouldCheckLive = Boolean(context.commandCacheDir || context.liveGit || !context.data.git?.changes);
+    const liveChanges = shouldCheckLive ? getGitDiffChanges(cwd) : null;
+    return liveChanges ?? context.data.git?.changes ?? null;
+  }
+  // Never the payload's counts here: they are the committed changes, for custom commands.
+  private getBackgroundChanges(cwd: string | undefined, background: BackgroundSource) {
+    return cwd ? background.changes(cwd) : null;
   }
   supportsRawValue(): boolean { return false; }
   supportsColors(_item: WidgetItem): boolean { return true; }

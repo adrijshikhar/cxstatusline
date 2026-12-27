@@ -1,8 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { renderBox, renderHeader, renderSectionTitle, symbols } from "../src/ui/box";
-import { formatDoctorPretty, singleLineSummary } from "../src/commands/doctor-format";
-import { line } from "../src/commands/doctor";
-import { renderInstallFailure, renderInstallHeader, renderInstallHookError, renderInstallSuccess } from "../src/ui/install-format";
+import { renderBox, renderHeader } from "../src/ui/box";
+import { formatChecks } from "../src/commands/doctor-format";
 
 describe("UI Box & Cards", () => {
   test("renderBox draws rounded borders and fits content", () => {
@@ -19,75 +17,27 @@ describe("UI Box & Cards", () => {
     expect(header).toContain("Test Subtitle");
     expect(header).toContain("v1.0.0");
   });
-
-  test("renderSectionTitle renders pointer and title", () => {
-    const sec = renderSectionTitle("Core & Environment");
-    expect(sec).toContain("Core & Environment");
-  });
 });
 
-describe("Doctor & Install UI Formatters", () => {
-  test("formatDoctorPretty formats sections and summary for healthy state", () => {
-    const lines = [
-      line("renderer", "/bin/cli (0.2.0)"),
-      line("upstream", "/bin/codex 0.154.0", true),
-      line("drift", "none", true),
-      line("toolchain", "present", null),
-    ];
-    const out = formatDoctorPretty(lines);
+describe("Doctor formatter", () => {
+  test("formatChecks marks each level and puts the fix on a line of its own", () => {
+    const out = formatChecks([
+      { level: "ok", text: "Codex 0.180.0" },
+      { level: "note", text: "a note" },
+      { level: "warn", text: "a warning", fix: "do this" },
+      { level: "bad", text: "broken\nover two lines", fix: "do that" },
+    ]);
     expect(out).toContain("cxstatusline doctor");
-    expect(out).toContain("Core & Environment");
-    expect(out).toContain("All systems operational");
+    expect(out).toContain("✔ Codex 0.180.0\n");
+    expect(out).toContain("ℹ a note\n");
+    expect(out).toContain("▲ a warning\n      do this\n");
+    expect(out).toContain("✖ broken\n      over two lines\n      do that\n");
+    expect(out).toContain("1 issue detected");
   });
 
-  test("formatDoctorPretty surfaces issues when checks fail", () => {
-    const lines = [
-      line("upstream", "not found", false),
-      line("drift", "install due", false),
-    ];
-    const out = formatDoctorPretty(lines);
-    expect(out).toContain("2 issues detected");
+  test("formatChecks sums up warnings, and calls a setup with notes healthy", () => {
+    expect(formatChecks([{ level: "warn", text: "w", fix: "f" }])).toContain("1 warning");
+    expect(formatChecks([{ level: "note", text: "n" }])).toContain("All systems operational");
   });
 
-  test("singleLineSummary condenses multiline cargo errors into one line", () => {
-    const multiline = `failed 0.154.0 at 2026-09-11T14:00:40.557Z:
-The following warnings were emitted during compilation:
-warning: clang: warning: ...
-error: failed to run custom build command for \`v8 v150.4.0\`
---- stderr
-thread 'main' panicked at 'assertion failed'`;
-
-    const summary = singleLineSummary(multiline);
-    expect(summary).toBe(
-      "failed 0.154.0 at 2026-09-11T14:00:40.557Z: error: failed to run custom build command for `v8 v150.4.0`",
-    );
-  });
-
-  test("singleLineSummary preserves single line strings unchanged", () => {
-    expect(singleLineSummary("ok 0.154.0")).toBe("ok 0.154.0");
-  });
-
-  test("renderInstallSuccess formats success card", () => {
-    const card = renderInstallSuccess({
-      version: "0.154.0",
-      source: "prebuilt",
-      reused: false,
-      hookAction: "added",
-      hookFile: "~/.codex/hooks.json",
-    });
-    expect(card).toContain("Installation Complete");
-    expect(card).toContain("0.154.0");
-    expect(card).toContain("prebuilt release");
-    expect(card).toContain("Start Codex once and accept the cxstatusline hook when prompted.");
-  });
-
-  test("renderInstallFailure formats failure card with advice", () => {
-    const card = renderInstallFailure(
-      { kind: "refused", reason: "disk space insufficient" },
-      ["Free up 2 GiB disk space."],
-    );
-    expect(card).toContain("Installation Incomplete");
-    expect(card).toContain("disk space insufficient");
-    expect(card).toContain("Free up 2 GiB disk space.");
-  });
 });

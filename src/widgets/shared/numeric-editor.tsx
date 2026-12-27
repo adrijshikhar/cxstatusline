@@ -13,7 +13,7 @@ import { shouldInsertInput } from '../../utils/input-guards';
 import { BlinkingCursor } from './BlinkingCursor';
 
 export interface NumericEditorOptions {
-    field: 'maxWidth' | 'timeout' | 'refreshMs';
+    field: 'maxWidth' | 'refreshMs';
     prompt: string;
     hint: string;
 }

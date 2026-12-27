@@ -21,7 +21,8 @@ export class TerminalWidthWidget implements Widget {
     }
 
     render(item: WidgetItem, context: RenderContext, settings: Settings): string | null {
-        const width = context.terminalWidth ?? getTerminalWidth();
+        // Measuring runs programs, which a background render must not do.
+        const width = context.terminalWidth ?? (context.background ? null : getTerminalWidth());
         if (context.isPreview) {
             const detectedWidth = width ?? '??';
             return formatRawOrLabeledValue(item, this.getLabelPrefix(), `${detectedWidth}`);

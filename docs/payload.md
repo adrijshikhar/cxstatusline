@@ -1,44 +1,60 @@
 # Payload contract v1
 
-`cxstatusline render` reads exactly one JSON object on stdin and prints exactly one line on stdout.
-This is the only interface between Codex and the renderer. It is **frozen**: new keys may be added,
-`payload_version` changes only on a breaking change, and the renderer ignores keys it does not know.
+This is the JSON cxstatusline's renderer works from. `cxstatusline render` reads exactly one such
+object on stdin and prints one to three lines on stdout. Custom commands receive the same JSON on
+stdin.
 
-Every key except `payload_version` is optional. Absent and `null` mean the same thing: Codex does
-not have that value right now. The renderer must still print a sane line.
+In Codex, you do not build it yourself. Codex sends a snapshot of the session to cxstatusline, which
+turns it into this payload and adds what it finds on your machine (Git, the pull request, the host
+name). The contract is **frozen**: new keys may be added, `payload_version` changes only on a breaking
+change, and the renderer ignores keys it does not know.
 
-Values are **typed, never pre-formatted**. Enum-valued fields carry Codex's own serde/strum
-identifiers, not display text, so the renderer can style and translate them and so the payload
-survives migration to upstream's native `status_line_command`.
+Every key except `payload_version` is optional. Absent and `null` mean the same thing: there is no
+value right now. The renderer must still print a sane line.
 
-| Key | Type | Source in Codex |
+Values are **typed, never pre-formatted**. Enum-valued fields carry identifiers, not display text, so
+the renderer can style and translate them.
+
+The last column says where each value comes from in the footer. Names such as `thread.id` are fields
+of Codex's snapshot.
+
+| Key | Type | Source in the footer |
 |---|---|---|
 | `payload_version` | `1` | constant |
-| `model.name` | string | `model_display_name()` |
-| `model.reasoning` | string | `reasoning_display_name()` — `"default"` when unset |
-| `git.branch` | string | async branch lookup |
-| `git.changes` | `{additions, deletions}` | `GitBranchDiffStats` |
-| `git.pr` | number | open PR for HEAD |
-| `usage.context_used` | 0..1 | `status_line_context_used_percent()/100` |
-| `usage.context_remaining` | 0..1 | `status_line_context_remaining_percent()/100` |
-| `usage.used_tokens` | integer | `TokenUsage::blended_total()` |
-| `usage.five_hour.used` | 0..1 | `RateLimitWindowDisplay.used_percent/100` (5h window) |
-| `usage.five_hour.resets_at` | ISO-8601 UTC | `resets_at_unix` (added by the patch) |
+| `model.name` | string | `thread.model.display_name` |
+| `model.reasoning` | string | `thread.model.reasoning_level` |
+| `git.branch` | string | `git`, run in the background |
+| `git.changes` | `{additions, deletions}` | `git`: committed changes against the default branch |
+| `git.pr` | number | open pull request for the branch, from `gh pr view` |
+| `usage.context_used` | 0..1 | `thread.usage.context.used_percentage` / 100 |
+| `usage.context_remaining` | 0..1 | 100 minus the used percentage, / 100 |
+| `usage.context_tokens` | integer | `thread.usage.context.used_tokens` |
+| `usage.context_window` | integer | `thread.usage.context.context_window_size` |
+| `usage.used_tokens` | integer | uncached input (including cache writes) plus output |
+| `usage.input_tokens` | integer | `thread.usage.total.total_input_tokens` |
+| `usage.output_tokens` | integer | `thread.usage.total.output_tokens` |
+| `usage.cached_input_tokens` | integer | `thread.usage.total.cache_read_input_tokens` |
+| `usage.five_hour.used` | 0..1 | the 5-hour window of the `codex` entry in `account.rate_limits` |
+| `usage.five_hour.resets_at` | ISO-8601 UTC | the same window's reset time |
 | `usage.weekly.*` | as above | weekly window |
-| `session.id` | string | `thread_id` |
-| `session.cwd` | path | `status_line_cwd()` |
-| `session.project_root` | path | `status_line_project_root_for_cwd()` |
-| `session.hostname` | string | `os_host_name()` |
-| `session.approval_mode` | `untrusted\|on-request\|granular\|never` | `config.permissions.approval_policy.value().to_string()` — the `AskForApproval` strum name |
-| `session.permissions` | `read-only\|workspace-write\|danger-full-access\|external-sandbox` | `config.legacy_sandbox_policy().to_string()` — the `SandboxPolicy` strum name |
-| `session.run_state` | `starting\|ready\|working\|thinking\|waiting` | `run_state_status_text()` lowercased |
-| `session.codex_version` | string | `CODEX_CLI_VERSION` |
+| `session.id` | string | `thread.id` |
+| `session.thread_title` | string | `thread.name` |
+| `session.cwd` | path | `thread.workspace.cwd` |
+| `session.project_root` | path | the Git work tree that holds `cwd` |
+| `session.hostname` | string | this machine's host name |
+| `session.started_at` | ISO-8601 UTC | when the footer first saw the thread |
+| `session.approval_mode` | string, such as `on-request` | `thread.approval.policy`; left out when it is not a plain string |
+| `session.permissions` | `read-only\|workspace-write\|danger-full-access\|external-sandbox` | from `thread.permissions`; left out for custom profiles that cannot be told apart |
+| `session.run_state` | string, such as `ready` | `thread.agent.state` |
+| `session.codex_version` | string | `app.cli_version` |
 
-`approval_mode` and `permissions` are **identifiers, not sentences.** Codex's own
-`approval_mode_display()` / `permissions_display()` return UI text (`"Ask for approval"`,
-`"Workspace"`); the patch deliberately does not call them, because pre-formatted strings cannot be
-restyled, cannot be matched on, and would be a breaking change to fix later.
+In the footer, `git.branch` and `git.changes` are filled only when the layout has a custom command, and
+`git.pr` only when it has the Git PR/MR widget or a custom command. The Git branch and changes widgets
+look up what they show themselves.
 
-Exit codes: `0` printed a line · `2` bad payload (message on stderr, nothing on stdout).
+In the footer, custom commands may also get `terminal_width` (integer, columns). It is added only when
+the layout needs the width and the width is known.
+
+`render` exit codes: `0` printed a line · `2` bad payload (message on stderr, nothing on stdout).
 
 Golden fixture: `test/fixtures/payload-v1.json`.

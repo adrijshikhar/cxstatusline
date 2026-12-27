@@ -6,10 +6,42 @@ on:
 permissions:
   contents: read
 jobs:
+  # What runs under Node, on the oldest version we support and the newest.
+  node:
+    name: node (${{ matrix.node }})
+    runs-on: macos-15
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["22", "26"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.0"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ matrix.node }}
+      - run: bun install --frozen-lockfile
+      - run: bun test ./test ./src
+      - run: bun run build
+      - run: bun run check:package
+
+  # Branch protection requires a check of this name. It runs even when `node` fails, and fails
+  # with it: GitHub counts a skipped required check as passed.
   check:
+    needs: node
+    if: always()
     runs-on: macos-15
     timeout-minutes: 15
     steps:
+      - name: Require the Node checks
+        env:
+          RESULT: ${{ needs.node.result }}
+        run: test "$RESULT" = success
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -21,9 +53,7 @@ jobs:
           node-version: "26"
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
-      - run: bun test ./test ./src
       - run: bun run build
-      - run: bun run check:package
       - run: cd website && bun install --frozen-lockfile
       - run: cd website && bunx tsc --noEmit
       - run: cd website && bun run build

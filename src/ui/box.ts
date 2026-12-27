@@ -2,8 +2,6 @@ import chalk from "chalk";
 import { getVisibleWidth } from "../utils/ansi";
 
 export interface BoxOptions {
-  readonly title?: string;
-  readonly badge?: string;
   readonly borderColor?: (s: string) => string;
   readonly minWidth?: number;
 }
@@ -13,11 +11,6 @@ export const symbols = {
   warn: chalk.yellow("▲"),
   fail: chalk.red("✖"),
   info: chalk.cyan("ℹ"),
-  bullet: chalk.dim("●"),
-  activeBullet: chalk.green("●"),
-  dimBullet: chalk.dim("○"),
-  pointer: chalk.cyan("▸"),
-  diamond: chalk.magenta("◇"),
 };
 
 function splitLines(lines: readonly string[]): string[] {
@@ -30,22 +23,12 @@ export function renderBox(lines: readonly string[], options: BoxOptions = {}): s
   const minWidth = options.minWidth ?? 60;
 
   const contentWidth = flatLines.reduce((max, l) => Math.max(max, getVisibleWidth(l)), 0);
-  const titleWidth = options.title ? getVisibleWidth(options.title) + (options.badge ? getVisibleWidth(options.badge) + 2 : 0) : 0;
-  const innerWidth = Math.max(minWidth, contentWidth, titleWidth);
+  const innerWidth = Math.max(minWidth, contentWidth);
 
   const topBorder = `${border("╭─")}${border("─".repeat(innerWidth + 2))}${border("─╮")}`;
   const bottomBorder = `${border("╰─")}${border("─".repeat(innerWidth + 2))}${border("─╯")}`;
 
   const renderedLines: string[] = [topBorder];
-
-  if (options.title) {
-    const title = options.title;
-    const badge = options.badge ? `  ${options.badge}` : "";
-    const headerVisible = getVisibleWidth(title) + getVisibleWidth(badge);
-    const rightPad = " ".repeat(Math.max(0, innerWidth - headerVisible));
-    renderedLines.push(`${border("│")}  ${title}${rightPad}${badge}  ${border("│")}`);
-    renderedLines.push(`${border("├─")}${border("─".repeat(innerWidth + 2))}${border("─┤")}`);
-  }
 
   for (const line of flatLines) {
     const pad = " ".repeat(Math.max(0, innerWidth - getVisibleWidth(line)));
@@ -80,8 +63,4 @@ export function renderHeader(title: string, subtitle?: string, badge?: string, m
   }
   lines.push(bottomBorder);
   return lines.join("\n");
-}
-
-export function renderSectionTitle(title: string): string {
-  return `  ${symbols.pointer} ${chalk.bold.white(title)}`;
 }

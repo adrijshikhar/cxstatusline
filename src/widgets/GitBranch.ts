@@ -11,7 +11,7 @@ import type {
   WidgetEditorProps,
   WidgetItem,
 } from '../types/Widget';
-import { getGitShortSha, resolveGitCwd, runGit } from '../utils/git';
+import { findWorkTreeRoot, getGitShortSha, resolveGitCwd, runGit } from '../utils/git';
 import { isInsideJjRepo } from '../utils/jj';
 import { makeModifierText } from './shared/editor-display';
 import { isHideStateEnabled, NO_GIT_HIDEABLE_STATE } from './shared/hideable';
@@ -76,12 +76,15 @@ export class GitBranchWidget implements Widget {
     const payloadBranch = context.data.git?.branch;
     const branch = payloadBranch ?? (cwd ? this.getGitBranch(context) : null);
 
+    if (!branch && this.isStillLoading(context, ['symbolic-ref', 'HEAD'])) return null;
+
     // A detached HEAD (rebase, bisect, tag checkout) has no branch, so
     // show its commit in parentheses, as git prompts do. jj keeps git's
     // HEAD detached in a colocated repo, on a commit the user never
     // checked out, so there it's no branch at all.
     const ref = branch ?? (cwd ? (this.isColocatedJjRepo(context) ? null : getGitShortSha(context)) : null);
     if (!ref) {
+      if (this.isStillLoading(context, ['rev-parse', '--short', 'HEAD'])) return null;
       return isHideStateEnabled(item, NO_GIT_HIDEABLE_STATE) ? null : `${prefix}no git`;
     }
 
@@ -89,6 +92,13 @@ export class GitBranchWidget implements Widget {
     const value = branch ?? `(${ref})`;
     const displayValue = branch === null || branch === undefined ? value : this.abbreviateBranch(value, fishStyle);
     return applyMaxWidth(item.rawValue ? displayValue : `${prefix}${displayValue}`, item.maxWidth);
+  }
+
+  // runGit answers null both for "nothing there" and "not known yet", so ask
+  // the source which it was.
+  private isStillLoading(context: RenderContext, args: readonly string[]): boolean {
+    const cwd = resolveGitCwd(context);
+    return Boolean(cwd) && context.background !== undefined && context.background.git(args, cwd, 'utf8') === undefined;
   }
 
   private getGitBranch(context: RenderContext): string | null {
@@ -113,7 +123,10 @@ export class GitBranchWidget implements Widget {
   // root, so `jj root` also succeeds in a plain git repo anywhere under a jj
   // workspace. The repo is colocated only when its work tree holds the .jj.
   private isColocatedJjRepo(context: RenderContext): boolean {
-    const topLevel = runGit('rev-parse --show-toplevel', context);
+    const cwd = resolveGitCwd(context);
+    const topLevel = context.background
+      ? cwd && findWorkTreeRoot(cwd)
+      : runGit('rev-parse --show-toplevel', context);
     if (!topLevel) {
       return false;
     }
@@ -126,7 +139,8 @@ export class GitBranchWidget implements Widget {
       return false;
     }
 
-    return isInsideJjRepo(context);
+    // In the background jj cannot be asked, so the `.jj` folder is enough.
+    return context.background !== undefined || isInsideJjRepo(context);
   }
 
   getCustomKeybinds(): CustomKeybind[] {

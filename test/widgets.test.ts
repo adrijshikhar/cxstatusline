@@ -216,3 +216,7 @@ test("widgets with getLabelPrefix render custom label override from metadata", (
   const widget = getWidget("model");
   expect(widget.render(item, fullContext, DEFAULT_SETTINGS)).toBe("MyModel: gpt-5-codex");
 });
+
+test("version shows a current Codex version in previews", () => {
+  expect(render("version", { ...fullContext, isPreview: true })).toBe("v0.180.0");
+});

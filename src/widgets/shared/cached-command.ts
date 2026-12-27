@@ -185,6 +185,14 @@ export function processResult(
     return getVisibleText(text).trim().length > 0 ? text : null;
 }
 
+/** What a command reads on stdin: Codex's JSON, plus the width when it is known. */
+function commandInput(context: RenderContext): string {
+    const payload = context.rawData ?? context.data;
+    return JSON.stringify(typeof context.terminalWidth === 'number'
+        ? { ...payload, terminal_width: context.terminalWidth }
+        : payload);
+}
+
 /** Synchronous execution path: takes budget, spawns command, refunds unused budget, processes result */
 export function runSynchronously(
     item: WidgetItem,
@@ -200,10 +208,7 @@ export function runSynchronously(
         return '[Budget]';
     }
 
-    const payload = context.rawData ?? context.data;
-    const input = JSON.stringify(typeof context.terminalWidth === 'number'
-        ? { ...payload, terminal_width: context.terminalWidth }
-        : payload);
+    const input = commandInput(context);
     const cwd = context.data.session?.cwd;
     const start = performance.now();
     const result = runner({
@@ -233,10 +238,7 @@ function runCached(
     const cwdStr = cwd && cwd.length > 0 ? cwd : '';
     const key = cacheKey(item.commandPath, cwdStr);
     const docPath = join(context.commandCacheDir, `${key}.json`);
-    const payload = context.rawData ?? context.data;
-    const input = JSON.stringify(typeof context.terminalWidth === 'number'
-        ? { ...payload, terminal_width: context.terminalWidth }
-        : payload);
+    const input = commandInput(context);
 
     const doc = readDocument(docPath, deps.now);
     const now = deps.now();
@@ -318,6 +320,11 @@ export function resolveCommandText(
 ): string | null {
     if (!item.commandPath) {
         return null;
+    }
+    if (context.background) {
+        const cwd = context.data.session?.cwd;
+        const result = context.background.command(item, commandInput(context), cwd || undefined);
+        return result === undefined ? LOADING_TOKEN : processResult(result, item, result.timedOut);
     }
     if (item.refreshMs === undefined || !context.commandCacheDir || context.isPreview) {
         return runSynchronously(item, context, runner);

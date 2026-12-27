@@ -8,7 +8,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { execGh, ghJson, ghText, type GhRunner } from "./prebuilt/gh";
+import { execGh, ghJson, ghText, type GhRunner } from "./gh";
 
 export type TriageCategory = "A (Direct)" | "B (Adapt)" | "C (Skip)" | "D (Tooling)";
 
