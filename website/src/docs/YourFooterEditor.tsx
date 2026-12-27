@@ -96,7 +96,7 @@ export function YourFooterEditor({ children }: { children?: ReactNode }): ReactN
           <PickOne label="Powerline theme" value={theme} choices={[{ value: "", label: "None" }, ...themes.map((name) => ({ value: name, label: themeName(name) }))]} onChoose={(name) => changeFooter((now) => withTheme(now, name))} />
           <PickFrom label="Add a widget" groups={WIDGETS} onChoose={(type) => add(type as WidgetType)} />
           {canUndo && <button type="button" className="ex-link" onClick={undo}>Undo</button>}
-          {JSON.stringify(settings.lines) !== JSON.stringify(DEFAULT_SETTINGS.lines) && <button type="button" className="ex-link" onClick={() => changeFooter(() => DEFAULT_SETTINGS)}>Start again with the default footer</button>}
+          {JSON.stringify(settings) !== JSON.stringify(DEFAULT_SETTINGS) && <button type="button" className="ex-link" onClick={() => changeFooter(() => DEFAULT_SETTINGS)}>Start again with the default footer</button>}
         </div>
       </div>
       {children}

@@ -64,6 +64,12 @@ export function RowsEditor({ settings, selected, onSelect }: { settings: Setting
     };
   }, []);
 
+  const gone = drag !== null && !find(settings, drag.id);
+  useEffect(() => {
+    // Another tab removed the widget, so no pointer will report its end here.
+    if (gone) letGo();
+  }, [gone]);
+
   function select(id: string | undefined): void {
     focusNext.current = true;
     onSelect(id);
@@ -152,9 +158,9 @@ export function RowsEditor({ settings, selected, onSelect }: { settings: Setting
               const on = item.id === selected;
               return [
                 drag?.to?.row === row && drag.to.index === index && <i key="mark" className="re-mark" />,
-                <button key={item.id} type="button" className={`re-piece${on && moving ? " moving" : ""}${dragged && drag.id === item.id ? " lifted" : ""}`} aria-pressed={on} tabIndex={on || (!selected && row === 0 && index === 0) ? 0 : -1}
+                <button key={item.id} type="button" className={`re-piece${on && moving ? " moving" : ""}${dragged && drag.id === item.id ? " lifted" : ""}`} aria-pressed={on} tabIndex={on || (selected === undefined && row === 0 && index === 0) ? 0 : -1}
                   onClick={() => { setMoving(false); select(item.id); }} onKeyDown={(event) => onKeyDown(event, item.id)}
-                  onPointerDown={(event) => onPointerDown(event, item.id)} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={letGo}>
+                  onPointerDown={(event) => onPointerDown(event, item.id)} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={(event) => { if (drag?.pointer === event.pointerId) letGo(); }}>
                   {on && moving ? "◆ " : ""}{nameOf(item)}
                 </button>,
               ];

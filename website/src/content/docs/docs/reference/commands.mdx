@@ -15,7 +15,8 @@ description: Every cxstatusline command, and what it changes.
 ## render
 
 `render` prints the footer once and then ends, so it waits for [custom commands](/docs/widgets/custom/#custom-command):
-300 ms for each, or its own `timeout`, and 600 ms for all of them together. Then it shows `[Budget]`. Commands with an interval of their own run in
+300 ms for each, or its own `timeout` between 50 and 600 ms, and 600 ms for all of them together. One that takes too long
+shows `[Timeout]`, and one that no time is left for shows `[Budget]`. Commands with an interval of their own run in
 the background, and their output is kept under `~/.cache/cxstatusline/commands/`.
 
 ## What goes over the network

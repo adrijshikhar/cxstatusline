@@ -8,7 +8,7 @@ import { getHideModifierText } from "../../../src/widgets/shared/hideable";
 import { getLabelModifierText } from "../../../src/widgets/shared/raw-or-labeled";
 import { PickFrom } from "./Picker";
 import { playKey } from "./sound";
-import { fieldsFor, keysOf, press, type Field, type Key } from "./widget-keys";
+import { fieldsFor, keysOf, press, restore, type Field, type Key } from "./widget-keys";
 
 /** A key that was only clicked still has to be seen going down. */
 const SHORTEST_PRESS_MS = 120;
@@ -44,7 +44,7 @@ function useKeyDown(): { down: string | null; push(key: string): void; release()
 }
 
 /** Escape gives up what was typed since the field was opened. */
-function FieldInput({ name, field, focus, onChange, onClose }: { name: string; field: Field; focus: boolean; onChange(value: string): void; onClose(keep: boolean): void }): ReactNode {
+function FieldInput({ name, field, focus, onChange, onClear, onClose }: { name: string; field: Field; focus: boolean; onChange(value: string): void; onClear(): void; onClose(keep: boolean): void }): ReactNode {
   const hint = useId();
   const input = useId();
   const box = useRef<HTMLDivElement & HTMLFieldSetElement>(null);
@@ -55,7 +55,8 @@ function FieldInput({ name, field, focus, onChange, onClose }: { name: string; f
   }, []);
   const close = (event: KeyboardEvent): void => {
     event.stopPropagation();
-    if (event.key === "Enter" || event.key === "Escape") onClose(event.key === "Enter");
+    // Enter on a button presses that button.
+    if (event.key === "Escape" || (event.key === "Enter" && !(event.target instanceof HTMLButtonElement))) onClose(event.key === "Enter");
   };
   if (field.kind === "checks") {
     const on = field.value.split(",").filter(Boolean);
@@ -85,7 +86,7 @@ function FieldInput({ name, field, focus, onChange, onClose }: { name: string; f
     <div className="kr-field" ref={box} onKeyDown={close}>
       <label htmlFor={input}>{name}</label>
       <input id={input} autoFocus={focus} type="text" inputMode={field.kind === "number" ? "numeric" : undefined} value={field.value} aria-describedby={hint} onChange={(event) => onChange(field.kind === "number" ? event.target.value.replace(/\D/g, "") : event.target.value)} />
-      {field.usual && field.value !== field.usual && <button type="button" className="ex-link" onClick={() => onChange(field.usual!)}>Usual</button>}
+      {field.clear && !field.usual && <button type="button" className="ex-link" onClick={onClear}>Usual</button>}
       {field.hint && <small id={hint}>{field.hint}</small>}
     </div>
   );
@@ -95,7 +96,7 @@ function FieldInput({ name, field, focus, onChange, onClose }: { name: string; f
 export function KeyRow({ item, onChange, children }: { item: WidgetItem; onChange(item: WidgetItem): void; children?: ReactNode }): ReactNode {
   const root = useRef<HTMLDivElement>(null);
   const [asking, setAsking] = useState<string | null>(null);
-  const before = useRef(item);
+  const before = useRef<readonly Field[]>([]);
   const { down, push, release } = useKeyDown();
   const widget = getWidget(item.type)!;
   const { displayText, modifierText } = widget.getEditorDisplay(item);
@@ -106,8 +107,9 @@ export function KeyRow({ item, onChange, children }: { item: WidgetItem; onChang
 
   function use({ key, action }: Key): void {
     push(key);
-    if (fieldsFor(item, action).length > 0) {
-      before.current = item;
+    const opened = fieldsFor(item, action);
+    if (opened.length > 0) {
+      before.current = opened;
       setAsking(asking === action ? null : action);
     }
     else {
@@ -141,9 +143,9 @@ export function KeyRow({ item, onChange, children }: { item: WidgetItem; onChang
         </div>
       )}
       {asked && fields.map((field, i) => (
-        <FieldInput key={`${asked.action}${i}`} name={field.name ?? asked.name} field={field} focus={i === 0} onChange={(value) => onChange(field.set(value))}
+        <FieldInput key={`${asked.action}${i}`} name={field.name ?? asked.name} field={field} focus={i === 0} onChange={(value) => onChange(field.set(value))} onClear={() => onChange(field.clear!())}
           onClose={(keep) => {
-            if (!keep) onChange(before.current);
+            if (!keep) onChange(restore(item, asked.action, before.current));
             setAsking(null);
             root.current?.focus();
           }} />

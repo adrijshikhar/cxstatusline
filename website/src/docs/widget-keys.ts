@@ -73,14 +73,16 @@ export interface Field {
   /** When a key opens several fields. */
   name?: string;
   value: string;
-  /** What the widget has on its own. Emptying the field is a choice too: then it shows none. */
-  usual?: string;
+  /** The field shows what the widget has on its own. `clear` goes back to that; emptying the field is a choice too: none. */
+  usual?: boolean;
+  clear?: () => WidgetItem;
   hint: string;
   options?: { value: string; label: string }[];
   set(value: string): WidgetItem;
 }
 
 function isOn(item: WidgetItem, { metadata, field }: Option): boolean {
+  if (field === "character") return (SYMBOLS[item.type] ?? []).some(({ id }) => ownSymbol(item, id) !== undefined);
   const value = metadata ? item.metadata?.[metadata] : field && item[field];
   // Going once through the kinds of bar ends at "time", which is no bar.
   return value !== undefined && value !== false && value !== "false" && !(metadata === "display" && value === "time");
@@ -119,7 +121,8 @@ const positive = (value: string): number | undefined => {
 
 /** One character, as in the editor: what is typed behind the old one takes its place. */
 function oneSymbol(value: string, old: string): string {
-  return getGraphemes(value !== old && value.startsWith(old) ? value.slice(old.length) : value)[0] ?? "";
+  const symbols = getGraphemes(value);
+  return (symbols.length > 1 && symbols[0] === old ? symbols[1] : symbols[0]) ?? "";
 }
 
 /** The symbols of a widget with their usual character: a field of the item, or keys of its metadata. */
@@ -129,19 +132,25 @@ const SYMBOLS: Partial<Record<WidgetItem["type"], { id: string; name?: string; u
   "git-changes": [{ id: "symbolInsertions", name: "Added lines", usual: "+" }, { id: "symbolDeletions", name: "Removed lines", usual: "-" }],
 };
 
+const ownSymbol = (item: WidgetItem, id: string): string | undefined => (id === "character" ? item.character : item.metadata?.[id]);
+
 function symbolField(item: WidgetItem, { id, name, usual }: { id: string; name?: string; usual: string }): Field {
-  const own = id === "character" ? item.character : item.metadata?.[id];
+  const own = ownSymbol(item, id);
   const value = own ?? usual;
+  const clear = (): WidgetItem => {
+    if (id !== "character") return dropEmpty(removeMetadataKeys(item, [id]));
+    const { character: _, ...rest } = item;
+    return rest;
+  };
   return {
-    kind: "text", name, value, usual, hint: "A character or emoji. Empty for none.",
+    kind: "text", name, value, hint: "A character or emoji. Empty for none.",
+    usual: own === undefined,
+    clear,
     set: (typed) => {
       const symbol = oneSymbol(typed, value);
-      if (id === "character") {
-        const { character: _, ...rest } = item;
-        return symbol === usual ? rest : { ...rest, character: symbol };
-      }
-      const rest = dropEmpty(removeMetadataKeys(item, [id]));
-      return symbol === usual ? rest : { ...rest, metadata: { ...rest.metadata, [id]: symbol } };
+      // As the editor does it, the usual symbol is not written down.
+      if (symbol === usual) return clear();
+      return id === "character" ? { ...item, character: symbol } : { ...item, metadata: { ...item.metadata, [id]: symbol } };
     },
   };
 }
@@ -161,7 +170,10 @@ function fieldFor(item: WidgetItem, action: string): Field | undefined {
   switch (action) {
     case "edit-label": {
       const usual = getWidget(item.type)?.getLabelPrefix?.(item) ?? "";
-      return { kind: "text", value: getLabel(item, usual), usual, hint: "Your own label. Empty for none.", set: (value) => (value === usual ? dropEmpty(clearLabel(item)) : setLabel(item, value)) };
+      return {
+        kind: "text", value: getLabel(item, usual), hint: "Your own label. Empty for none.", set: (value) => setLabel(item, value),
+        usual: item.metadata?.label === undefined, clear: () => dropEmpty(clearLabel(item)),
+      };
     }
     case "edit-symbol": return text(item.customSymbol, "A character or emoji.", (value) => withField(item, "customSymbol", oneSymbol(value, item.customSymbol ?? "")));
     case "edit-text": return text(item.customText, "Any text.", (value) => withField(item, "customText", value));
@@ -193,6 +205,14 @@ function fieldFor(item: WidgetItem, action: string): Field | undefined {
     }
     default: return undefined;
   }
+}
+
+/** Puts only the fields back that a key opened, on the widget as it is now. */
+export function restore(item: WidgetItem, action: string, before: readonly Field[]): WidgetItem {
+  return before.reduce((now, { value, usual }, i) => {
+    const field = fieldsFor(now, action)[i]!;
+    return usual ? field.clear!() : field.set(value);
+  }, item);
 }
 
 function dropEmpty(item: WidgetItem): WidgetItem {

@@ -73,6 +73,7 @@ export function replace(settings: Settings, item: WidgetItem): Settings {
 }
 
 export function withTheme(settings: Settings, theme: string): Settings {
+  if (!theme && !settings.powerline.enabled) return settings;
   if (!theme) {
     const { defaultPadding, ...rest } = settings;
     // The space around each widget came with the theme.

@@ -53,6 +53,11 @@ describe("the one footer of the docs", () => {
     expect(types(place(start, fresh(start, "version"), 0))).toEqual([["model", "separator", "version"]]);
   });
 
+  test("taking off a theme that is not on changes nothing", () => {
+    const own = { ...settings(["model"]), defaultPadding: " " };
+    expect(withTheme(own, "")).toBe(own);
+  });
+
   test("the next theme keeps the padding", () => {
     const own = { ...withTheme(settings(["model"]), "nord"), defaultPadding: "  " };
     expect(withTheme(own, "dracula")).toMatchObject({ defaultPadding: "  ", powerline: { theme: "dracula" } });

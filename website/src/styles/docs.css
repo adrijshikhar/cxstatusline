@@ -71,8 +71,9 @@
 
 .kr { padding: 0.8rem 1rem 0.9rem; border-top: 1px solid var(--sl-color-hairline); outline-offset: -3px; }
 .kr:focus { outline: none; box-shadow: inset 2px 0 0 var(--sl-color-text-accent); }
-.kr-live, .kr:focus-within .kr-idle { display: none; }
-.kr:focus-within .kr-live { display: inline; color: var(--sl-color-text-accent); }
+/* Not while a field takes the letters. */
+.kr-live, .kr:focus-within:not(:has(.kr-field :focus)) .kr-idle { display: none; }
+.kr:focus-within:not(:has(.kr-field :focus)) .kr-live { display: inline; color: var(--sl-color-text-accent); }
 .kr-name { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; margin-bottom: 0.65rem; color: #3fb950; font: 0.84rem/1.6 var(--sl-font-mono); }
 .kr-name > span { white-space: pre-wrap; }
 .kr-name small { color: var(--sl-color-gray-3); font: 0.82rem/1.65 var(--sl-font); }
@@ -122,7 +123,8 @@
   .yf-bar .fr-row:not(.fr-ruler + .fr-row) { display: none; }
   .yf-actions { position: static; gap: 0; padding: 0 0.25rem 0 0; box-shadow: none; }
   .yf-actions a, .yf-actions .sound-toggle { justify-content: center; width: 2.75rem; height: 2.75rem; margin: 0; }
-  .yf-actions a span, .yf-actions .ex-link { display: none; }
+  .yf-actions a span { display: none; }
+  .yf-actions .ex-link { padding-inline: 0.5rem; }
   .yf-actions a svg { display: block; }
 }
 
@@ -161,9 +163,9 @@
 /* "Your footer" shows whole rows, so it takes the room of the missing table of contents. */
 :root:not([data-has-toc]) { --sl-content-width: 72rem; }
 
-.tl button:is(:hover, :focus-visible) small, .tl button[aria-pressed="true"] small { opacity: 1; }
+@media (hover: hover) { .tl button:not([aria-pressed="true"]) small { opacity: 0; } }
+.tl button:not([aria-pressed="true"]):is(:hover, :focus-visible) small { opacity: 1; }
 .tl button[aria-pressed="true"] small { color: #3fb950; }
-@media (hover: none) { .tl-name small { opacity: 1; } }
 
 /* All widgets. A card is no terminal, so a long widget goes on in the next line. */
 .wl .fr-row { flex-wrap: wrap; white-space: pre-wrap; }
@@ -194,7 +196,7 @@
 .tl button:hover { border-color: #4a6080; }
 .tl button[aria-pressed="true"] { border-color: var(--sl-color-accent); }
 .tl-name { display: flex; justify-content: space-between; align-items: center; padding: 0.45rem 1rem; font-weight: 600; }
-.tl-name small { color: var(--sl-color-gray-3); opacity: 0; font-weight: 400; font-size: 0.82rem; }
+.tl-name small { color: var(--sl-color-gray-3); font-weight: 400; font-size: 0.82rem; }
 .sl-markdown-content td > kbd, .sl-markdown-content p > kbd, .sl-markdown-content li > kbd { display: inline-block; min-width: 1.6em; padding: 0 0.45em; vertical-align: 0.08em; border: 1px solid #3c4e6b; border-bottom-width: 2px; border-radius: var(--radius-key); background: #1f2b3d; color: var(--sl-color-white); font: 0.8em/1.35 var(--sl-font-mono); text-align: center; }
 .df-row + .df-row { margin-top: 0.45rem; padding-top: 0.45rem; border-top: 1px solid #161e2a; }
 

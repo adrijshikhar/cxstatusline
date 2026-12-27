@@ -51,7 +51,8 @@ test("Escape gives up what was typed, Enter keeps it, and the usual label comes 
   await page.keyboard.press("e");
   await model.getByLabel("Label", { exact: true }).fill("");
   await expect(model.locator(".fr")).toHaveText("GPT-5.6 Terra");
-  await model.getByRole("button", { name: "Usual" }).click();
+  await model.getByRole("button", { name: "Usual" }).focus();
+  await page.keyboard.press("Enter");
   await expect(model.locator(".fr")).toHaveText("Model: GPT-5.6 Terra");
 });
 
@@ -113,7 +114,7 @@ test("the landing page's editor starts from the footer of the docs", async ({ pa
   await page.locator("#edit").click();
   await expect(page.locator("#terminal")).toContainText("Main Menu", { timeout: 15_000 });
   // The editor's own sample value of Git Root Dir, in the second row.
-  await expect(page.locator("#terminal")).toContainText(/Thinking: high.*my-repo/);
+  await expect(page.locator("#terminal .xterm-rows > div").filter({ hasText: /Thinking: high.*my-repo/ })).toHaveCount(1);
 });
 
 test("reading alone changes nothing that was saved", async ({ page }) => {
@@ -191,6 +192,26 @@ test("the keyboard never ends up behind the bar", async ({ page }) => {
     expect(hidden).toBe("");
     await page.keyboard.press("Tab");
   }
+});
+
+test("what stands at the right edge of the last row is not covered by the links", async ({ page }) => {
+  await page.addInitScript(([key, value]) => localStorage.setItem(key!, value!), [STORAGE_KEY, JSON.stringify({
+    version: 3, lines: [[{ id: "1", type: "model" }, { id: "2", type: "flex-separator" }, { id: "3", type: "version" }]],
+  })]);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page);
+  const [end, links] = await bar(page).evaluate((element) => [element.querySelector(".fr-row")!.lastElementChild!.getBoundingClientRect().right, element.querySelector(".yf-actions")!.getBoundingClientRect().left]);
+  expect(end!).toBeLessThanOrEqual(links!);
+  expect(links! - end!).toBeLessThan(60);
+});
+
+test("a phone can undo as well", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await open(page);
+  const branch = example(page, "Git Branch");
+  await branch.getByRole("button", { name: "Short" }).click();
+  await bar(page).getByRole("button", { name: "Undo" }).click();
+  await expect(branch.locator(".fr")).toHaveText("⎇ feat/live-docs");
 });
 
 test("the field of Hide takes the keyboard", async ({ page }) => {

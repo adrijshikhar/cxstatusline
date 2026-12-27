@@ -47,7 +47,7 @@ export function Example({ type }: { type: WidgetType }): ReactNode {
   return (
     <div className="ex not-content">
       {hidden ? <FooterNote>Hidden: this widget shows nothing here.</FooterNote> : <FooterRows settings={only(item)} context={context} />}
-      <KeyRow item={item} onChange={(next) => (placed ? changeFooter((settings) => replace(settings, next)) : setOwn(next))} />
+      <KeyRow key={item.id} item={item} onChange={(next) => (placed ? changeFooter((settings) => replace(settings, next)) : setOwn(next))} />
       <div className="ex-foot">
         {situation && <button type="button" className="ex-link" onClick={() => setMissing(!missing)}>{missing ? "Show it with data again" : `Show it ${SITUATIONS[situation]}`}</button>}
         <RowButtons item={item} row={placed && find(yours, placed.id)?.row} />

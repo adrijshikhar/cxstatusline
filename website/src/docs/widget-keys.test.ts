@@ -3,7 +3,7 @@ import type { WidgetItem, WidgetType } from "../../../src/types/Widget";
 import { WIDGET_MANIFEST } from "../../../src/utils/widget-manifest";
 import { getWidget } from "../../../src/utils/widgets";
 import { renderStatusLines } from "../../../src/utils/renderer";
-import { fieldsFor, keysOf, press } from "./widget-keys";
+import { fieldsFor, keysOf, press, restore } from "./widget-keys";
 import { sample } from "./sample";
 import { DEFAULT_SETTINGS } from "../../../src/types/Settings";
 
@@ -51,8 +51,12 @@ describe("the keys of a widget in the docs", () => {
       for (const [i, field] of fields.entries()) {
         expect(drawn(item(type)), `${type} ${action}`).toContain(field.value);
         const none = field.set("");
-        if (field.usual) expect(drawn(none), `${type} ${action}`).not.toBe(drawn(item(type)));
-        expect(fieldsFor(none, action)[i]!.set(field.usual!), type).toEqual(item(type));
+        expect(field.usual, `${type} ${action}`).toBe(true);
+        if (field.value) {
+          expect(drawn(none), `${type} ${action}`).not.toBe(drawn(item(type)));
+          expect(keysOf(none).find((key) => key.action === action)!.on, `${type} ${action}`).toBe(true);
+        }
+        expect(fieldsFor(none, action)[i]!.clear!(), type).toEqual(item(type));
       }
     }
   });
@@ -69,6 +73,29 @@ describe("the keys of a widget in the docs", () => {
     expect(fieldsFor(item("custom-symbol", { customSymbol: "⚡" }), "edit-symbol")[0]!.set("⚡★")).toMatchObject({ customSymbol: "★" });
   });
 
+  test("a label typed like the usual one stays when the usual one changes", () => {
+    const typed = fieldsFor(item("context-percentage"), "edit-label")[0]!.set("Ctx Used: ");
+    expect(drawn(press(typed, "toggle-inverse"))).toStartWith("Ctx Used: ");
+  });
+
+  test("an emoji grows into a longer one", () => {
+    const woman = item("git-branch", { character: "👩" });
+    expect(fieldsFor(woman, "edit-symbol-override")[0]!.set("👩‍💻")).toMatchObject({ character: "👩‍💻" });
+  });
+
+  test("giving up puts back what a key opened, and nothing else", () => {
+    const start = item("git-branch", { character: "x", maxWidth: 9 });
+    for (const [action, typed] of [["edit-symbol-override", "y"], ["edit-max-width", "3"], ["edit-hide-states", "no-git"]] as const) {
+      const before = fieldsFor(start, action);
+      const meanwhile = { ...before[0]!.set(typed), color: "red" };
+      expect(restore(meanwhile, action, before), action).toEqual({ ...start, color: "red" });
+    }
+    const text = item("custom-text", { customText: "[PROD]" });
+    expect(restore(item("custom-text", { customText: "" }), "edit-text", fieldsFor(text, "edit-text"))).toEqual(text);
+    const usual = fieldsFor(item("model"), "edit-label");
+    expect(restore(usual[0]!.set("AI: "), "edit-label", usual)).toEqual(item("model"));
+  });
+
   test("a number that no file can hold is no number", () => {
     expect(fieldsFor(item("git-branch"), "edit-max-width")[0]!.set("9".repeat(400))).toEqual(item("git-branch"));
   });
@@ -76,9 +103,14 @@ describe("the keys of a widget in the docs", () => {
   test("the kind of bar is off again after the last one", () => {
     let each = item("weekly-usage");
     const seen: boolean[] = [];
-    do { each = press(each, "toggle-progress"); seen.push(keysOf(each).find(({ action }) => action === "toggle-progress")!.on); } while (seen.at(-1) && seen.length < 12);
-    expect(seen.length).toBeLessThan(12);
-    expect(seen.slice(0, -1).every(Boolean)).toBe(true);
+    const bars = new Set<string>();
+    for (let i = 0; i < 6; i++) {
+      each = press(each, "toggle-progress");
+      bars.add(drawn(each));
+      seen.push(keysOf(each).find(({ action }) => action === "toggle-progress")!.on);
+    }
+    expect(seen).toEqual([true, true, true, true, true, false]);
+    expect(bars.size).toBe(6);
   });
 
   test("hiding uses the widget's own states", () => {
