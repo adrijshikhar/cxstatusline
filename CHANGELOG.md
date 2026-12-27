@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.27.2](https://github.com/adrijshikhar/cxstatusline/compare/v0.27.1...v0.27.2) (2026-12-27)
+
+
+### Bug Fixes
+
+* make the width setting and Powerline fonts reachable in the editor ([#282](https://github.com/adrijshikhar/cxstatusline/issues/282)) ([1a875e1](https://github.com/adrijshikhar/cxstatusline/commit/1a875e1a251acda42f61ea85c212effdfb2f99d8))
+
 ## [0.27.1](https://github.com/adrijshikhar/cxstatusline/compare/v0.27.0...v0.27.1) (2026-12-27)
 
 
