@@ -19,7 +19,7 @@ export default function Faq() {
           <AccordionItem value={`item-${index + 1}`} key={question}>
             <AccordionTrigger className="py-5 text-lg md:text-xl">{question}</AccordionTrigger>
             <AccordionPanel className="text-base md:text-lg">
-              {question === "Which versions are supported?" ? <a href="https://github.com/adrijshikhar/cxstatusline#requirements">{answer}</a> : answer}
+              {question === "Which versions are supported?" ? <a href="https://github.com/adrijshikhar/cxstatusline#-requirements">{answer}</a> : answer}
             </AccordionPanel>
           </AccordionItem>
         ))}
