@@ -1,0 +1,69 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { tmpEnv } from "./helpers";
+import { createTui } from "./tui-harness";
+import { DEFAULT_SETTINGS } from "../src/types/Settings";
+import { PowerlineSetup } from "../src/tui/components/PowerlineSetup";
+
+const { HOME, PATH } = process.env;
+let home: string;
+let log: string;
+
+/** Stands in for git: writes down how it was called, and `script` decides what it does. */
+function fakeGit(script: string): void {
+  const bin = join(home, "bin");
+  mkdirSync(bin);
+  writeFileSync(join(bin, "git"), `#!/bin/sh\necho "$*" >> '${log}'\n${script}\n`);
+  chmodSync(join(bin, "git"), 0o755);
+  process.env.PATH = `${bin}:/usr/bin:/bin`;
+}
+
+/** Presses `i`, then Enter on Yes. */
+async function install(shows: string): Promise<string> {
+  const app = createTui(<PowerlineSetup settings={DEFAULT_SETTINGS} onUpdate={() => {}} onBack={() => {}} />);
+  try {
+    await app.shows("(i)");
+    await app.write("i");
+    await app.shows("https://github.com/powerline/fonts");
+    expect(existsSync(log)).toBe(false);
+    await app.write("\r");
+    await app.shows(shows);
+    const frame = app.lastFrame();
+    await app.write("x");
+    await app.shows("Powerline Setup");
+    return frame;
+  } finally {
+    app.cleanup();
+  }
+}
+
+/** The folder the fonts were downloaded to. */
+const downloadedTo = (): string => /^-C (\S+) init/.exec(readFileSync(log, "utf8"))![1]!;
+
+beforeEach(() => {
+  home = tmpEnv().root;
+  log = join(home, "git.log");
+  process.env.HOME = home;
+});
+afterEach(() => { Object.assign(process.env, { HOME, PATH }); });
+
+test("installs the fonts of one fixed commit, and removes the download", async () => {
+  fakeGit(`[ "$3" = checkout ] && printf '#!/bin/sh\\ntouch "$HOME/fonts-installed"\\n' > "$2/install.sh"; exit 0`);
+  await install("installed successfully");
+  expect(readFileSync(log, "utf8")).toMatch(/ fetch .*https:\/\/github\.com\/powerline\/fonts\.git [0-9a-f]{40}\n/);
+  expect(existsSync(join(home, "fonts-installed"))).toBe(true);
+  expect(existsSync(dirname(downloadedTo()))).toBe(true);
+  expect(existsSync(downloadedTo())).toBe(false);
+});
+
+test("a failed download says why, and leaves nothing", async () => {
+  fakeGit(`[ "$3" = fetch ] && { echo "no network" >&2; exit 1; }; exit 0`);
+  expect(await install("Failed to install Powerline fonts")).toContain("no network");
+  expect(existsSync(downloadedTo())).toBe(false);
+});
+
+test("says so when Git is missing", async () => {
+  process.env.PATH = home;
+  await install("Git is required");
+});

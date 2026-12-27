@@ -11,6 +11,7 @@ export function runJjArgs(args: string[], context: RenderContext): string | null
     const cwd = resolveGitCwd(context);
     // ui.color = "always" in the user's jj config colors jj's output even
     // into a pipe, and its codes would override the widget's own colors
+    // Without colours: jj's settings may switch them on, and the text can reach the terminal.
     const output = execFileSync(resolveExecutable('jj'), ['--color=never', ...args], {
       encoding: 'utf8',
       stdio: ['pipe', 'pipe', 'ignore'],

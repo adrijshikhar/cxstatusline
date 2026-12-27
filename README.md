@@ -83,7 +83,7 @@ Then start a new Codex conversation. You do not need to open `/statusline`.
 cxstatusline
 ```
 
-Running `cxstatusline` opens the interactive configurator TUI right in your terminal. Select widgets, change colors and Powerline symbols, preview changes live, and press `Ctrl+S` to save. Settings are stored at `~/.config/cxstatusline/settings.json`.
+Running `cxstatusline` opens the interactive configurator TUI right in your terminal. Select widgets, change colors and Powerline symbols, preview changes live, and press `Ctrl+S` to save. Powerline symbols need a font that has them: on the Powerline screen, `i` installs a set. Settings are stored at `~/.config/cxstatusline/settings.json`.
 
 For automated scripting, `cxstatusline render` reads a [JSON payload](docs/payload.md) on stdin and prints ANSI strings without launching the TUI.
 

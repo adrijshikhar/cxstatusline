@@ -1,6 +1,6 @@
 cxstatusline
 
-Portions of src/utils/{ansi,colors,context-window,executable-path,git,git-hardening,gradient,hyperlink,jj,powerline-settings,powerline-theme-index,renderer,separator-index,terminal,terminal-sanitize,usage-windows}.ts
+Portions of src/utils/{ansi,colors,context-window,executable-path,git,git-hardening,gradient,hyperlink,jj,powerline,powerline-settings,powerline-theme-index,renderer,separator-index,terminal,terminal-sanitize,usage-windows}.ts
 are derived from ccstatusline at commit 0c94df755665ed7794f082863821fd5f428cdf60 (v2.2.34).
 
 Portions of src/{types/{RenderContext.ts,SpeedMetrics.ts},utils/{widget-manifest.ts,widgets.ts,speed-metrics.ts,speed-window.ts},widgets/}

@@ -3,12 +3,12 @@ import * as childProcess from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { GIT_EXEC_TIMEOUT, defaultGitRunner, isDefinitelyOutsideGitRepository, runGit, clearGitCache } from "../src/utils/git";
+import { defaultGitRunner, isDefinitelyOutsideGitRepository, runGit, clearGitCache } from "../src/utils/git";
 import { GIT_HARDENING_ARGS } from "../src/utils/git-hardening";
 import type { RenderContext } from "../src/types/RenderContext";
 
 describe("git runner timeout", () => {
-  it("passes timeout: GIT_EXEC_TIMEOUT in spawnSync options", () => {
+  it("stops Git after 5 seconds", () => {
     const spy = spyOn(childProcess, "spawnSync").mockReturnValue({
       stdout: "clean\n",
       status: 0,
@@ -26,7 +26,7 @@ describe("git runner timeout", () => {
       expect(call?.[1]).toEqual([...GIT_HARDENING_ARGS, "status", "--porcelain"]);
       expect(call?.[2]).toMatchObject({
         cwd: "/mock/repo",
-        timeout: GIT_EXEC_TIMEOUT,
+        timeout: 5_000,
       });
     } finally {
       spy.mockRestore();

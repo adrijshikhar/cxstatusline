@@ -1,6 +1,6 @@
 /** Which processes a live run may stop. The developer's own Codex is on the same machine. */
 import { describe, expect, test } from "bun:test";
-import { parseProcesses, selectRun, stillRunning, type Running } from "./live/processes";
+import { listProcesses, parseProcesses, selectRun, stillRunning, type Running } from "./live/processes";
 
 const ROOT = "/private/tmp/cxh-AbC123";
 const SELF = 100;
@@ -63,6 +63,15 @@ describe("stillRunning", () => {
 });
 
 describe("the process listing", () => {
+  test("includes the process asking", () => {
+    expect(listProcesses().some((p) => p.pid === process.pid)).toBe(true);
+  });
+
+  test("throws when ps fails or says nothing usable, so that neither reads as nothing left", () => {
+    expect(() => listProcesses(["false"])).toThrow("failed");
+    expect(() => listProcesses(["true"])).toThrow("no processes");
+  });
+
   test("reads pid, parent, group, start time and command line", () => {
     expect(parseProcesses(`  12     1    12 Sun Dec  7 09:08:07 2026     /bin/codex app-server --listen unix://\n`)).toEqual([
       { pid: 12, ppid: 1, pgid: 12, started: "Sun Dec  7 09:08:07 2026", command: "/bin/codex app-server --listen unix://" },
