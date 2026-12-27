@@ -253,7 +253,7 @@ export function GlobalOverridesMenu({ settings, onUpdate, onBack }: GlobalOverri
       <Text>{powerline ? "Override BG: disabled while Powerline is active" : `Override BG: ${settings.overrideBackgroundColor ?? "none"} (b cycle, c clear)`}</Text>
       <Text>{powerline ? "Default Separator: disabled while Powerline is active" : `Default Separator: ${settings.defaultSeparator ? JSON.stringify(settings.defaultSeparator) : "none"} (s)`}</Text>
       {!powerline && <Text>{`Inherit Separator Colors: ${settings.inheritSeparatorColors ? "Enabled" : "Disabled"} (i)`}</Text>}
-      <Text dimColor>Escape to cancel these changes</Text>
+      <Text dimColor>Escape to go back</Text>
     </Box>
   );
 }

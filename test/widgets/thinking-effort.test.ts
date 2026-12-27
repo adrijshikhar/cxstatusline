@@ -4,6 +4,7 @@ import type { RenderContext } from "../../src/types/RenderContext";
 import type { WidgetItem } from "../../src/types/Widget";
 import { ThinkingEffortWidget } from "../../src/widgets/ThinkingEffort";
 import { formatThinkingEffort, type EffortDisplay } from "../../src/widgets/shared/effort-style";
+import { renderStatusLines } from "../../src/utils/renderer";
 
 describe("ThinkingEffortWidget", () => {
     const widget = new ThinkingEffortWidget();
@@ -60,5 +61,18 @@ describe("ThinkingEffortWidget", () => {
         expect(formatted).toContain("Thinking: ");
         expect(formatted).toContain("high");
         expect(formatted).toContain("\x1b[39m");
+    });
+});
+
+describe("level colors in a Powerline segment", () => {
+    it("go on in the segment's own color and keep its background", () => {
+        const settings = {
+            ...DEFAULT_SETTINGS,
+            lines: [[{ id: "t", type: "thinking-effort" as const, color: "red", backgroundColor: "bgBlue", metadata: { levelColors: "true", brackets: "()", bracketColor: "widget" } }]],
+            colorLevel: 1 as const,
+            powerline: { ...DEFAULT_SETTINGS.powerline, enabled: true, theme: "custom" },
+        };
+        const [row] = renderStatusLines(settings, { data: { payload_version: 1, model: { reasoning: "high" } }, isPreview: false, now: new Date(0), terminalWidth: 80 });
+        expect(row).toContain("\x1b[31m\x1b[44m(Thinking: \x1b[33mhigh\x1b[31m)");
     });
 });

@@ -128,7 +128,7 @@ export function LineSelector({
   return (
     <Box flexDirection="column">
       <Text bold>{title}</Text>
-      <Text dimColor>{allowEditing ? "Enter to edit; (a)dd, (d)elete, (m)ove; Escape to cancel" : "Enter to choose a line; Escape to cancel"}</Text>
+      <Text dimColor>{allowEditing ? "Enter to edit; (a)dd, (d)elete, (m)ove; Escape to go back" : "Enter to choose a line; Escape to go back"}</Text>
       {limitMessage && <Text color="yellow">{limitMessage}</Text>}
       <List
         marginTop={1}

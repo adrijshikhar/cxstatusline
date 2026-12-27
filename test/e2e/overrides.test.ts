@@ -1,6 +1,6 @@
 /** Global Overrides and Terminal Width: what holds for every row. */
-import { test } from "bun:test";
-import { BACKSPACE, bar, BASE, check, DOWN, edit, ENTER, ESC, expectKnownBug, halfIdle, LEFT, open, press, RIGHT, type Scenario, type Step, text, typing, UP, usePrograms, widget } from "./scenarios";
+import { expect, test } from "bun:test";
+import { BACKSPACE, bar, BASE, check, DOWN, edit, ENTER, ESC, halfIdle, LEFT, open, press, RIGHT, type Scenario, type Step, text, typing, UP, usePrograms, widget } from "./scenarios";
 
 usePrograms();
 
@@ -185,12 +185,12 @@ const LEAVING = [
   ["Lines", [...open("Lines", "Edit Lines"), ["m", "[MOVE MODE]"], [DOWN, "◆  Line 2"], [ENTER, "Enter to edit; (a)dd"]]],
 ] as const satisfies readonly (readonly [string, readonly Step[]])[];
 for (const [entry, change] of LEAVING) {
-  test.concurrent(`Known bug: ${entry} says that Escape cancels, and it keeps the changes`, () =>
+  test.concurrent(`${entry} > Escape goes back, as it says, and keeps the changes`, () =>
     edit({ lines: [pair.lines[0], []] }, async (editor) => {
       await press(editor, change);
-      const cancels = editor.screen().includes("Escape to cancel");
-      await press(editor, [[ESC, "Main Menu"]]);
-      expectKnownBug(cancels && editor.screen().includes("Main Menu (unsaved changes)"), { now: true, wanted: false });
+      expect(editor.screen()).toContain("Escape to go back");
+      expect(editor.screen()).not.toContain("cancel");
+      await press(editor, [[ESC, "Main Menu (unsaved changes)"]]);
     }));
 }
 

@@ -150,6 +150,17 @@ export function ItemsEditor({
   const [widgetPicker, setWidgetPicker] = useState<WidgetPickerState | null>(null);
   const [pickerNewWidget, setPickerNewWidget] = useState<Omit<WidgetItem, "type"> | null>(null);
   const [customEditor, setCustomEditor] = useState<CustomEditorWidgetState | null>(null);
+  // Keys can arrive faster than the row is drawn, and each must see what the one before did.
+  const latest = useRef({ widgets, selectedIndex });
+  latest.current = { widgets, selectedIndex };
+  const updateNow = (next: WidgetItem[]): void => {
+    latest.current = { ...latest.current, widgets: next };
+    onUpdate(next);
+  };
+  const selectNow = (index: number): void => {
+    latest.current = { ...latest.current, selectedIndex: index };
+    setSelectedIndex(index);
+  };
   const { stdout } = useStdout();
   const widgetCatalog = useMemo(buildCatalog, []);
   const widgetCategories = useMemo(() => ["All", ...new Set(widgetCatalog.map((entry) => entry.category))], [widgetCatalog]);
@@ -312,18 +323,17 @@ export function ItemsEditor({
       return;
     }
     if (moveMode) {
-      handleMoveInputMode({ key, widgets, selectedIndex, onUpdate, setSelectedIndex, setMoveMode });
+      handleMoveInputMode({ key, ...latest.current, onUpdate: updateNow, setSelectedIndex: selectNow, setMoveMode });
       return;
     }
     handleNormalInputMode({
       input,
       key,
-      widgets,
-      selectedIndex,
+      ...latest.current,
       separatorChars: ["|", "-", ",", " "],
       onBack,
-      onUpdate,
-      setSelectedIndex,
+      onUpdate: updateNow,
+      setSelectedIndex: selectNow,
       setMoveMode,
       setShowClearConfirm,
       openWidgetPicker,

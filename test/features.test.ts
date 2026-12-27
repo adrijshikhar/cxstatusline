@@ -22,7 +22,7 @@ const WIDGETS = [
   ["separator", "Separator", "", "", ""],
   ["flex-separator", "Separator", "", "", ""],
   ["model", "Model", "", "", "raw colors"],
-  ["thinking-effort", "Thinking Effort", "(b)rackets (c)olors", "", "raw colors"],
+  ["thinking-effort", "Thinking Effort", "(b)rackets (l)evel colors", "", "raw colors"],
   ["git-branch", "Git Branch", "(f)ish style (w)idth (g)lyph", "no-git", "raw colors editor"],
   ["git-changes", "Git Changes", "(g)lyph", "no-git", "colors editor"],
   ["git-review", "Git PR/MR", "", "", "raw colors"],

@@ -4,7 +4,7 @@ import { statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { git } from "../live/footer-setup";
 import { readFooter } from "./programs";
-import { BACKSPACE, bar, check, CTRL_LEFT, CTRL_RIGHT, DELETE, DOWN, edit, ENTER, ESC, expectKnownBug, footerStyled, halfIdle, LEFT, press, RIGHT, ROW, type Scenario, SHIFT_TAB, type Step, TAB, text, typing, UP, usePrograms, widget } from "./scenarios";
+import { BACKSPACE, bar, check, CTRL_LEFT, CTRL_RIGHT, DELETE, DOWN, edit, ENTER, ESC, footerStyled, halfIdle, LEFT, press, RIGHT, ROW, type Scenario, SHIFT_TAB, type Step, TAB, text, typing, UP, usePrograms, widget } from "./scenarios";
 
 usePrograms();
 
@@ -198,19 +198,22 @@ check("Thinking Effort", [
   },
 ]);
 
-test.concurrent("Known bug: Thinking Effort offers c for (c)olors, and c asks to clear the row", () =>
-  edit(one("thinking-effort"), async (editor) => {
-    await press(editor, [...ROW, ["c", /\(level colors\)|Clear every widget/]]);
-    expectKnownBug(/\(level colors\)|Clear every widget/.exec(editor.screen())?.[0], { now: "Clear every widget", wanted: "(level colors)" });
-  }));
-
-test.concurrent("Known bug: the footer writes the codes of the level colours instead of using them", () =>
-  edit(one("thinking-effort", { metadata: { levelColors: "true" } }), async (_, home) => {
-    expectKnownBug(footerStyled(await readFooter(home, () => {}, () => true)), {
-      now: ["[#875f87]Thinking: [38;5;178mhigh[39m"],
-      wanted: ["[#875f87]Thinking: [#d7af00]high"],
-    });
-  }));
+check("Thinking Effort's level colours", [
+  {
+    feature: "l colours the level, and the rest keeps the widget's colour",
+    start: one("thinking-effort", { metadata: { brackets: "()", bracketColor: "widget" } }),
+    steps: [...ROW, ["l", "level colors"]],
+    saved: one("thinking-effort", { metadata: { brackets: "()", bracketColor: "widget", levelColors: "true" } }),
+    styled: ["[#875f87](Thinking: [#d7af00]high[#875f87])"],
+  },
+  {
+    feature: "an override of the colour wins",
+    start: { ...one("thinking-effort", { metadata: { levelColors: "true" } }), overrideForegroundColor: "green" },
+    steps: [],
+    saved: {},
+    styled: ["[#5faf00]Thinking: high"],
+  },
+]);
 
 check("Sandbox Status", [
   {
@@ -441,10 +444,9 @@ check("5h Reset Timer", timer("five-hour-reset-timer", "5h Reset Timer", "5h Res
 check("Weekly Reset Timer", timer("weekly-reset-timer", "Weekly Reset Timer", "Weekly Reset", { long: "3d 4hr 5m", short: "3d4h5m", hours: "76h5m", bar: "[███████░░░░░░░░░] 45.3%" }));
 
 for (const [type, name] of [["five-hour-reset-timer", "5h Reset Timer"], ["weekly-reset-timer", "Weekly Reset Timer"]] as const) {
-  test.concurrent(`Known bug: ${name} names every bar in the row but the line`, () =>
+  test.concurrent(`${name} > p names the line bar`, () =>
     edit(one(type, { metadata: { display: "slider-only" } }), async (editor) => {
-      await press(editor, [...ROW, ["p", "━"]]);
-      expectKnownBug(/▶ {2}(.*)/.exec(editor.screen())?.[1], { now: name, wanted: `${name} (line bar)` });
+      await press(editor, [...ROW, ["p", `▶  ${name} (line bar)`]]);
     }));
 }
 
@@ -594,7 +596,7 @@ check("Speeds", [
 /** Every widget, by the name the picker gives it, and the keys the row editor offers for it. */
 const OFFERED: readonly (readonly [type: string, row: string, keys: string])[] = [
   ["model", "Model", "(e)dit label…"],
-  ["thinking-effort", "Thinking Effort", "(b)rackets, (c)olors, (e)dit label…"],
+  ["thinking-effort", "Thinking Effort", "(b)rackets, (l)evel colors, (e)dit label…"],
   ["git-branch", "Git Branch", "(f)ish style, (w)idth, (g)lyph, (h)ide…"],
   ["git-changes", "Git Changes", "(g)lyph, (h)ide…"],
   ["git-review", "Git PR/MR", "(e)dit label…"],

@@ -76,6 +76,19 @@ function resolveStyledText(
     return { text: content, styled: true };
 }
 
+/**
+ * A widget can colour some of its words, each ending with the default colour (`colorsOnlyItsRuns`).
+ * The rest goes on in the widget's own colour; an override wins over both.
+ */
+function continueColor(text: string, color: string | undefined, settings: Settings, colorLevel: ColorLevelString): string {
+    if (!text.includes('\x1b'))
+        return text;
+    const override = settings.overrideForegroundColor;
+    if (colorLevel === 'none' || (override && override !== 'none'))
+        return stripSgrCodes(text);
+    return text.split('\x1b[39m').join(getColorAnsiCode(color, colorLevel) || '\x1b[39m');
+}
+
 /** Render the configured non-empty rows, keeping layout state continuous across them. */
 export function renderStatusLines(settings: Settings, context: RenderContext): string[] {
     const colorLevel = getColorLevelString(settings.colorLevel);
@@ -405,7 +418,7 @@ function renderPowerlineStatusLine(
             }
 
             widgetElements.push({
-                content: paddedText,
+                content: isStyled ? paddedText : continueColor(paddedText, fgColor, settings, colorLevel),
                 bgColor,
                 fgColor: fgColor,
                 mergesWithNext,
@@ -962,7 +975,8 @@ export function preRenderAllWidgets(
                 const effectiveWidget = settings.minimalistMode ? { ...widget, rawValue: true } : widget;
                 const rawText = sanitizeTerminalText(widgetImpl.render(effectiveWidget, context, settings) ?? '');
                 styled = widgetImpl.emitsStyledOutput?.(effectiveWidget) === true && rawText.includes('\x1b');
-                widgetText = styled ? keepSgrOnly(rawText) : sanitizeRawText(rawText);
+                const keepsCodes = styled || widgetImpl.colorsOnlyItsRuns?.(effectiveWidget) === true;
+                widgetText = keepsCodes ? keepSgrOnly(rawText) : sanitizeRawText(rawText);
             } catch {
                 // Preserve index alignment with the configured widgets while skipping unknown output.
                 preRenderedLine.push({
@@ -1294,7 +1308,8 @@ export function renderStatusLine(
                         content = `${content}\x1b[0m`;
                     }
                 } else {
-                    content = applyColorsWithOverride(widgetText, widget.color ?? defaultColor, widget.backgroundColor, widget.bold, widget.dim);
+                    const color = widget.color ?? defaultColor;
+                    content = applyColorsWithOverride(continueColor(widgetText, color, settings, colorLevel), color, widget.backgroundColor, widget.bold, widget.dim);
                 }
                 elements.push({
                     content,

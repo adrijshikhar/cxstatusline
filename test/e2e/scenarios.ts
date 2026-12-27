@@ -161,15 +161,6 @@ export const complaints = (editor: Editor): string[] => [
   ...new Set(editor.output().match(/Maximum update depth|same key|unique "key"|Cannot update|Error: .*/g)),
 ];
 
-/**
- * What a known bug of the product gives now, where `wanted` would be right. Red as soon as it gives
- * anything else: the bug is repaired, and `wanted` is then to be expected plainly, or something else broke.
- */
-export function expectKnownBug<T>(given: T, { now, wanted }: { readonly now: T; readonly wanted: T }): void {
-  if (Bun.deepEquals(given, wanted)) throw new Error(`repaired: expect ${JSON.stringify(wanted)} here, without expectKnownBug`);
-  expect(given).toEqual(now);
-}
-
 export async function press(editor: Editor, steps: readonly Step[]): Promise<void> {
   for (const [keys, shows] of steps) await editor.press(keys, shows);
 }

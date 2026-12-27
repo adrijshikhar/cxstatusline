@@ -1,6 +1,6 @@
 /** Edit Lines: the rows, and the widgets in one of them. */
-import { test } from "bun:test";
-import { BACKSPACE, bar, check, DOWN, edit, ENTER, ESC, expectKnownBug, LEFT, NEW, open, press, RIGHT, ROW, text, typing, UP, usePrograms, widget } from "./scenarios";
+import { expect, test } from "bun:test";
+import { BACKSPACE, bar, check, DOWN, edit, ENTER, ESC, LEFT, NEW, open, press, RIGHT, ROW, text, typing, UP, usePrograms, widget } from "./scenarios";
 
 usePrograms();
 
@@ -74,11 +74,10 @@ check("Edit Lines", [
 ]);
 
 // A key held down over a slow connection arrives like this.
-test.concurrent("Known bug: of keys that arrive together only one counts", () =>
+test.concurrent("Edit Line > keys that arrive together all count", () =>
   edit({ lines: greek }, async (editor) => {
-    await press(editor, [...ROW, [DOWN + DOWN, /▶ {2}Custom Text \((beta|gamma)\)/]]);
-    for (const end = Date.now() + 1_000; !editor.screen().includes("▶  Custom Text (gamma)") && Date.now() < end;) await Bun.sleep(10);
-    expectKnownBug(/▶ {2}(.*)/.exec(editor.screen())?.[1], { now: "Custom Text (beta)", wanted: "Custom Text (gamma)" });
+    await press(editor, [...ROW, [DOWN + DOWN, "▶  Custom Text (gamma)"], [UP + UP + "d", "▶  Custom Text (beta)"]]);
+    expect(editor.screen()).not.toContain("Custom Text (alpha)");
   }));
 
 check("Edit Line", [
