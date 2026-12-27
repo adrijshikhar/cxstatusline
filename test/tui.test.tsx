@@ -101,6 +101,12 @@ describe("configuration TUI", () => {
       await app.write("\x1b[B");
       await app.write("\r");
       await app.shows("Enter compact threshold");
+      await app.write("\x1b");
+      await app.shows("Full width minus 40 (active)");
+      await app.write("\x1b[B");
+      await app.write("\r");
+      await app.shows("Enter compact threshold");
+      await app.write("5x");
       await app.write("\x7f");
       await app.write("\x7f");
       await app.write("75");

@@ -77,7 +77,9 @@ export function PowerlineSetup({ settings, onUpdate, onBack }: PowerlineSetupPro
   const manualSeparators = settings.lines.some((line) => line.some((item) => item.type === "separator"));
 
   useEffect(() => {
-    if (!browserRuntime) void checkPowerlineFontsAsync().then(setFont);
+    let current = true;
+    if (!browserRuntime) void checkPowerlineFontsAsync().then((status) => { if (current) setFont(status); });
+    return () => { current = false; };
   }, [browserRuntime, fontInstall]);
 
   useEffect(() => {

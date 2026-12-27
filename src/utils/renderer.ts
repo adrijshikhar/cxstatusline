@@ -173,9 +173,7 @@ function resolveEffectiveTerminalWidth(
         return remaining(40);
     }
     if (flexMode === 'full-until-compact') {
-        const threshold = settings.compactThreshold;
-        const contextPercentage = (context.data.usage?.context_used ?? 0) * 100;
-        return contextPercentage >= threshold
+        return (context.data.usage?.context_used ?? 0) >= settings.compactThreshold / 100
             ? remaining(40)
             : remaining(6);
     }

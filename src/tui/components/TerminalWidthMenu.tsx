@@ -55,7 +55,7 @@ export function buildTerminalWidthItems(
       value: "full",
       label: "Full width always",
       sublabel: getSublabel("full"),
-      description: "Uses the whole row. Codex shortens what does not fit with an ellipsis.",
+      description: "Uses the whole row, or all but its last 6 columns when the layout has the Terminal Width widget. What does not fit ends in an ellipsis.",
     },
     {
       value: "full-minus-40",
@@ -101,12 +101,13 @@ export const TerminalWidthMenu: React.FC<TerminalWidthMenuProps> = ({
         if (error) {
           setValidationError(error);
         } else {
-          const value = Number.parseInt(thresholdInput, 10);
+          const value = Number(thresholdInput);
+          setSelectedOption("full-until-compact");
           setCompactThreshold(value);
 
           const updatedSettings = {
             ...settings,
-            flexMode: selectedOption,
+            flexMode: "full-until-compact" as const,
             compactThreshold: value,
           };
           onUpdate(updatedSettings);
@@ -122,7 +123,7 @@ export const TerminalWidthMenu: React.FC<TerminalWidthMenuProps> = ({
         setValidationError(null);
       } else if (key.delete) {
         // For simple number inputs, forward delete does nothing since there's no cursor position
-      } else if (shouldInsertInput(input, key) && /\d/.test(input)) {
+      } else if (shouldInsertInput(input, key) && /^\d+$/.test(input)) {
         const newValue = thresholdInput + input;
         if (newValue.length <= 2) {
           setThresholdInput(newValue);
@@ -168,6 +169,12 @@ export const TerminalWidthMenu: React.FC<TerminalWidthMenuProps> = ({
               return;
             }
 
+            // Takes effect once its threshold is confirmed.
+            if (value === "full-until-compact") {
+              setEditingThreshold(true);
+              return;
+            }
+
             setSelectedOption(value);
 
             const updatedSettings = {
@@ -176,10 +183,6 @@ export const TerminalWidthMenu: React.FC<TerminalWidthMenuProps> = ({
               compactThreshold,
             };
             onUpdate(updatedSettings);
-
-            if (value === "full-until-compact") {
-              setEditingThreshold(true);
-            }
           }}
           showBackButton={true}
         />

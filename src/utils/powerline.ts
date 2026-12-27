@@ -1,4 +1,4 @@
-import { execFileSync, execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -10,6 +10,8 @@ export interface PowerlineFontStatus {
 
 // One fixed commit: its install.sh runs on the user's machine, so a later change there must not.
 const FONTS_COMMIT = 'a029626780dd4af32f15a3e708a5b00528c22f1d';
+// The editor stands still meanwhile
+const INSTALL_TIMEOUT_MS = 120_000;
 
 // Track if fonts were installed during this session (for DEBUG_FONT_INSTALL)
 let fontsInstalledThisSession = false;
@@ -199,13 +201,14 @@ export async function installPowerlineFonts(): Promise<{ success: boolean; messa
         const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cxstatusline-powerline-fonts-'));
 
         try {
-            // The editor stands still meanwhile, so never wait for a password or a dead connection
+            // A Git hook sets GIT_DIR and GIT_WORK_TREE: the download would replace the user's project
+            const ownEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_') || name.startsWith('GIT_SSL_')));
             const git = (...args: string[]) => execFileSync('git', ['-C', tempDir, ...args], {
                 stdio: 'pipe',
                 encoding: 'utf8',
                 windowsHide: true,
-                timeout: 120_000,
-                env: { ...process.env, GIT_TERMINAL_PROMPT: '0' }
+                timeout: INSTALL_TIMEOUT_MS,
+                env: { ...ownEnv, GIT_TERMINAL_PROMPT: '0' }
             });
             git('init', '-q');
             git('fetch', '-q', '--depth=1', 'https://github.com/powerline/fonts.git', FONTS_COMMIT);
@@ -219,26 +222,14 @@ export async function installPowerlineFonts(): Promise<{ success: boolean; messa
                     // Make script executable
                     fs.chmodSync(installScript, 0o755);
 
-                    // Run install script
+                    // Run install script; on Linux it updates the font cache too
                     execFileSync(installScript, [], {
                         cwd: tempDir,
                         stdio: 'pipe',
                         encoding: 'utf8',
-                        windowsHide: true
+                        windowsHide: true,
+                        timeout: INSTALL_TIMEOUT_MS
                     });
-
-                    // On Linux, update font cache
-                    if (platform === 'linux') {
-                        try {
-                            execSync('fc-cache -f -v', {
-                                stdio: 'pipe',
-                                encoding: 'utf8',
-                                windowsHide: true
-                            });
-                        } catch {
-                            // fc-cache might not be available
-                        }
-                    }
 
                     // Mark as installed for DEBUG_FONT_INSTALL mode
                     if (process.env.DEBUG_FONT_INSTALL === '1') {
@@ -299,11 +290,6 @@ export async function installPowerlineFonts(): Promise<{ success: boolean; messa
                     throw new Error('No fonts were installed');
                 }
             }
-
-            return {
-                success: false,
-                message: 'Platform-specific installation not implemented'
-            };
         } finally {
             // Clean up temporary directory
             if (fs.existsSync(tempDir)) {
@@ -318,7 +304,8 @@ export async function installPowerlineFonts(): Promise<{ success: boolean; messa
         const errorMessage = error instanceof Error ? error.message : String(error);
 
         // Provide helpful error messages
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        const { code, path: missing } = error as NodeJS.ErrnoException;
+        if (code === 'ENOENT' && missing === 'git') {
             return {
                 success: false,
                 message: 'Git is required to install Powerline fonts. Please install Git and try again.'
