@@ -3,6 +3,8 @@ import type { WidgetItem } from '../../types/Widget';
 import { getColorAnsiCode } from '../../utils/colors';
 import { removeMetadataKeys } from './metadata';
 import { getLabel } from './raw-or-labeled';
+import { stripSgrCodes } from '../../utils/ansi';
+import { sanitizeTerminalText } from '../../utils/terminal-sanitize';
 
 export type TranscriptThinkingEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
@@ -120,13 +122,16 @@ export interface EffortFormatOptions {
 }
 
 export function formatThinkingEffort(item: WidgetItem, effort: EffortDisplay, options: EffortFormatOptions): string {
-    const label = item.rawValue ? '' : getLabel(item, THINKING_EFFORT_LABEL);
+    // The renderer keeps the codes of this text, so only ours may be in it.
+    const clean = (text: string): string => stripSgrCodes(sanitizeTerminalText(text));
+    const label = item.rawValue ? '' : clean(getLabel(item, THINKING_EFFORT_LABEL));
+    const value = clean(effort.text);
     const brackets = getBracketStyle(item);
     const open = brackets?.[0] ?? '';
     const close = brackets?.[1] ?? '';
 
     if (!isLevelColorsEnabled(item) || options.colorsDisabled) {
-        return `${open}${label}${effort.text}${close}`;
+        return `${open}${label}${value}${close}`;
     }
 
     // Only the level's runs are painted, each ending with the default-foreground
@@ -139,5 +144,5 @@ export function formatThinkingEffort(item: WidgetItem, effort: EffortDisplay, op
     const valueColor = effort.level ? getLevelColor(item, effort.level, options.colorLevel) : null;
     const bracketColor = getBracketColorMode(item) === 'effort' ? valueColor : null;
 
-    return `${paint(open, bracketColor)}${label}${paint(effort.text, valueColor)}${paint(close, bracketColor)}`;
+    return `${paint(open, bracketColor)}${label}${paint(value, valueColor)}${paint(close, bracketColor)}`;
 }

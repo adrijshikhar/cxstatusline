@@ -151,8 +151,9 @@ export function ItemsEditor({
   const [pickerNewWidget, setPickerNewWidget] = useState<Omit<WidgetItem, "type"> | null>(null);
   const [customEditor, setCustomEditor] = useState<CustomEditorWidgetState | null>(null);
   // Keys can arrive faster than the row is drawn, and each must see what the one before did.
-  const latest = useRef({ widgets, selectedIndex });
-  latest.current = { widgets, selectedIndex };
+  // `leaving`: another screen opens, and the keys until it is drawn belong to neither.
+  const latest = useRef({ widgets, selectedIndex, moveMode, leaving: false });
+  latest.current = { widgets, selectedIndex, moveMode, leaving: false };
   const updateNow = (next: WidgetItem[]): void => {
     latest.current = { ...latest.current, widgets: next };
     onUpdate(next);
@@ -160,6 +161,14 @@ export function ItemsEditor({
   const selectNow = (index: number): void => {
     latest.current = { ...latest.current, selectedIndex: index };
     setSelectedIndex(index);
+  };
+  const moveNow = (on: boolean): void => {
+    latest.current = { ...latest.current, moveMode: on };
+    setMoveMode(on);
+  };
+  const leaveFor = <T,>(open: (next: T) => void) => (next: T): void => {
+    latest.current = { ...latest.current, leaving: true };
+    open(next);
   };
   const { stdout } = useStdout();
   const widgetCatalog = useMemo(buildCatalog, []);
@@ -200,6 +209,7 @@ export function ItemsEditor({
 
   const openWidgetPicker = (action: WidgetPickerAction): void => {
     if (widgetCatalog.length === 0) return;
+    const { widgets, selectedIndex } = latest.current;
     const currentType = widgets[selectedIndex]?.type;
     const selectedType = action === "change" ? currentType ?? null : null;
     const backgroundColor = action === "change"
@@ -322,23 +332,26 @@ export function ItemsEditor({
       });
       return;
     }
-    if (moveMode) {
-      handleMoveInputMode({ key, ...latest.current, onUpdate: updateNow, setSelectedIndex: selectNow, setMoveMode });
+    const now = latest.current;
+    if (now.leaving) return;
+    if (now.moveMode) {
+      handleMoveInputMode({ key, widgets: now.widgets, selectedIndex: now.selectedIndex, onUpdate: updateNow, setSelectedIndex: selectNow, setMoveMode: moveNow });
       return;
     }
     handleNormalInputMode({
       input,
       key,
-      ...latest.current,
+      widgets: now.widgets,
+      selectedIndex: now.selectedIndex,
       separatorChars: ["|", "-", ",", " "],
       onBack,
       onUpdate: updateNow,
       setSelectedIndex: selectNow,
-      setMoveMode,
-      setShowClearConfirm,
-      openWidgetPicker,
+      setMoveMode: moveNow,
+      setShowClearConfirm: leaveFor(setShowClearConfirm),
+      openWidgetPicker: leaveFor(openWidgetPicker),
       getWidgetImpl,
-      setCustomEditorWidget: setCustomEditor,
+      setCustomEditorWidget: leaveFor(setCustomEditor),
     });
   });
 

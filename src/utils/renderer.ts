@@ -84,7 +84,8 @@ function continueColor(text: string, color: string | undefined, settings: Settin
     if (!text.includes('\x1b'))
         return text;
     const override = settings.overrideForegroundColor;
-    if (colorLevel === 'none' || (override && override !== 'none'))
+    const overridden = override && override !== 'none' && !(colorLevel === 'ansi16' && isGradientSpec(override));
+    if (colorLevel === 'none' || overridden)
         return stripSgrCodes(text);
     return text.split('\x1b[39m').join(getColorAnsiCode(color, colorLevel) || '\x1b[39m');
 }

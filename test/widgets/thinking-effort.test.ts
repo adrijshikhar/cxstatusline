@@ -76,3 +76,19 @@ describe("level colors in a Powerline segment", () => {
         expect(row).toContain("\x1b[31m\x1b[44m(Thinking: \x1b[33mhigh\x1b[31m)");
     });
 });
+
+describe("level colors", () => {
+    const row = (reasoning: string, metadata: Record<string, string>, override: object = {}) => renderStatusLines(
+        { ...DEFAULT_SETTINGS, colorLevel: 1, lines: [[{ id: "t", type: "thinking-effort", metadata: { levelColors: "true", ...metadata } }]], ...override },
+        { data: { payload_version: 1, model: { reasoning } }, isPreview: false, now: new Date(0), terminalWidth: 80 }
+    )[0];
+
+    it("let no other code of the level or the label through", () => {
+        expect(row("high\x1b[8m", {})).not.toContain("\x1b[8m");
+        expect(row("high", { label: "Think\x1b[8m " })).not.toContain("\x1b[8m");
+    });
+
+    it("stay when the terminal is too simple for the gradient over the row", () => {
+        expect(row("high", {}, { overrideForegroundColor: "gradient:hex:FF0000,hex:0000FF" })).toContain("\x1b[33mhigh");
+    });
+});
