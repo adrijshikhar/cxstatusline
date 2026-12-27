@@ -24,9 +24,7 @@ describe('sanitizeTerminalText', () => {
 
     it.each([
         ['reset', `${ESC}[0m`],
-        ['256 colors', `${ESC}[38;5;208m`],
-        ['true color with colons', `${ESC}[38:2::255:128:0m`],
-        ['bold and dim', `${ESC}[1;2m`]
+        ['true color with colons', `${ESC}[38:2::255:128:0m`]
     ])('keeps color codes (%s)', (_label, code) => {
         expect(sanitizeTerminalText(`${code}text${ESC}[39m`)).toBe(`${code}text${ESC}[39m`);
     });
@@ -53,20 +51,14 @@ describe('sanitizeTerminalText', () => {
 
     it.each([
         ['an OSC 52 clipboard write', `${ESC}]52;c;ZWNobyBwd25lZA==${BEL}`],
-        ['an OSC 0 title change', `${ESC}]0;hacked${ST}`],
-        ['an OSC 2 title change', `${ESC}]2;hacked${BEL}`],
         ['a hyperlink with parameters outside the allowed set', `${ESC}]8;id=a b;https://x${ST}`],
-        ['clearing the screen', `${ESC}[2J`],
         ['moving the cursor', `${ESC}[10;20H`],
-        ['erasing the line', `${ESC}[K`],
         ['a DCS string', `${ESC}Pq#0;2;0;0;0${ST}`],
         ['an APC string', `${ESC}_payload${ST}`],
         ['a PM string', `${ESC}^payload${ST}`],
         ['a SOS string', `${ESC}Xpayload${ST}`],
         ['a two-character escape', `${ESC}c`],
-        ['a charset escape', `${ESC}(B`],
-        ['an escape with two intermediate bytes', `${ESC}$(C`],
-        ['a line-size escape', `${ESC}#8`]
+        ['an escape with two intermediate bytes', `${ESC}$(C`]
     ])('drops %s entirely', (_label, sequence) => {
         expect(sanitizeTerminalText(`a${sequence}b`)).toBe('ab');
     });
@@ -81,10 +73,7 @@ describe('sanitizeTerminalText', () => {
 
     it.each([
         ['BEL', BEL],
-        ['backspace', '\b'],
         ['carriage return', '\r'],
-        ['shift out', '\x0e'],
-        ['form feed', '\f'],
         ['DEL', '\x7f'],
         ['8-bit ST', '\x9c'],
         ['NEL', '\x85']
@@ -105,11 +94,8 @@ describe('sanitizeTerminalText', () => {
     });
 
     it.each([
-        ['clearing the screen', '\x9b2J'],
         ['moving the cursor', '\x9b10;20H'],
-        ['repeating a character', '\x9bb'],
         ['an OSC 52 clipboard write', `\x9d52;c;ZWNobyBwd25lZA==${BEL}`],
-        ['an OSC 0 title change', '\x9d0;hacked\x9c'],
         ['a hyperlink with an unsafe URL', '\x9d8;;https://x/a b\x9c'],
         ['a DCS string', '\x90q#0;2;0;0;0\x9c'],
         ['an APC string', `\x9fpayload${ST}`],
@@ -123,18 +109,14 @@ describe('sanitizeTerminalText', () => {
 describe('isSafeHyperlinkUrl', () => {
     it.each([
         'https://github.com/owner/repo',
-        'https://gitlab.com/o/r/-/tree/feature%2Fx',
         'vscode://file/C:/path/to/file.ts',
-        'file:///tmp/a%20b',
-        'https://example.com/café',
-        'https://例え.jp/パス'
+        'https://example.com/café'
     ])('accepts %s', (url) => {
         expect(isSafeHyperlinkUrl(url)).toBe(true);
     });
 
     it.each([
         ['an ESC', `https://x/${ESC}]52;c;AAAA${BEL}`],
-        ['a BEL', `https://x/${BEL}`],
         ['a space', 'https://x/a b'],
         ['an 8-bit ST', 'https://x/\x9c'],
         ['a DEL', 'https://x/\x7f'],

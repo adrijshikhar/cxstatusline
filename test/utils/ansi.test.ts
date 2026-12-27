@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'bun:test';
-import { getVisibleText, getVisibleWidth, truncateStyledText } from '../../src/utils/ansi';
+import {
+    getVisibleText,
+    getVisibleWidth,
+    keepSgrOnly,
+    restoreBackgroundAfterResets,
+    stripSgrCodes,
+    truncateStyledText
+} from '../../src/utils/ansi';
 
 describe('getVisibleWidth', () => {
     it('counts printable ASCII one column per character', () => {
@@ -49,6 +56,8 @@ describe('getVisibleText', () => {
         expect(getVisibleText('x\x9b31my')).toBe('xy');
         expect(getVisibleText('ab\x9d8;;https://x.test\x9ccd\x9d8;;\x9c')).toBe('abcd');
         expect(getVisibleText('\x1b]8;;https://x.test\x07link\x1b]8;;\x07 tail\x1b')).toBe('link tail');
+        // An OSC string that never ends stops at the next escape
+        expect(getVisibleText('a\x1b]52;c;AAAA\x1b[1mb')).toBe('ab');
     });
 
     it('hides an escape with intermediate bytes up to its final byte (e.g. tput sgr0 ESC ( B)', () => {
@@ -71,5 +80,23 @@ describe('truncateStyledText edge cases', () => {
             }
         }
         expect(getVisibleText(truncateStyledText(text, 9))).toBe('\u2764\uFE0F'.repeat(3) + '...');
+    });
+});
+
+describe('SGR codes', () => {
+    it('stripSgrCodes drops them, also 8-bit and with colons', () => {
+        expect(stripSgrCodes('\x9b31mred\x9b0m')).toBe('red');
+        expect(stripSgrCodes('\x1b[38:2::255:128:0mtruecolor\x1b[0m')).toBe('truecolor');
+    });
+
+    it('keepSgrOnly keeps them, in 7-bit form, and drops every other control character', () => {
+        const input = '\x9b31mred\x1b[0m \x1b]8;;http://x\x1b\\link\x1b]8;;\x07 bell\x07 nl\n tab\t \x1b[2Jclear \x9bKcsi \x1b[38;2;10;20;30;1mx';
+        expect(keepSgrOnly(input)).toBe('\x1b[31mred\x1b[0m link bell nl tab clear csi \x1b[38;2;10;20;30;1mx');
+    });
+
+    it('restoreBackgroundAfterResets draws the background again after each code that clears it', () => {
+        const BG = '\x1b[44m';
+        expect(restoreBackgroundAfterResets('\x9b31ma\x9b0mb\x9b49mc', BG)).toBe(`\x9b31ma\x9b0m${BG}b\x9b49m${BG}c`);
+        expect(restoreBackgroundAfterResets('\x1b[38:2::255:0:0;49mtest', BG)).toBe(`\x1b[38:2::255:0:0;49m${BG}test`);
     });
 });

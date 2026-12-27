@@ -32,8 +32,8 @@ interface Layout {
   readonly symlink?: boolean;
 }
 
+// One for each way through Codex's writer and ours; how withClears reads a layout is in native/config-change.test.ts.
 const LAYOUTS: readonly Layout[] = [
-  { name: "blank line before an inline selection", toml: `[tui]\nanimations = false\n\nstatus_line_provider = ${OTHER}\n` },
   { name: "comment before an inline selection", toml: `[tui]\n# mine\nstatus_line_provider = ${OTHER}\nanimations = false\n` },
   { name: "dotted selection", toml: `# mine\ntui.status_line_provider = ${OTHER}\n` },
   { name: "default under a comment", toml: `[tui]\n# mine\nstatus_line_provider = "default"\n` },
@@ -44,17 +44,15 @@ const LAYOUTS: readonly Layout[] = [
   { name: "server table", toml: `[mcp_servers.other]\ncommand = "a"\n\n# mine\n${HEADER}command = "old"\n`, keeps: "# mine" },
   { name: "inline env under our server's header", toml: `${HEADER}command = "old"\n# mine\nenv = { MINE = "1" }\n` },
   { name: "CRLF line ends", toml: `[tui]\r\n# mine\r\nstatus_line_provider = "default"\r\n` },
-  { name: "comment after the value", toml: `[tui]\nstatus_line_provider = "default" # mine\n` },
-  { name: "quoted keys", toml: `[tui]\n# mine\n"status_line_provider" = "default"\n` },
-  { name: "quoted header", toml: `# mine\n["tui".'status_line_provider']\nserver = "other"\ntool = "footer"\n` },
   { name: "empty file", toml: "" },
-  { name: "no final newline", toml: `[tui]\n# mine\nstatus_line_provider = "default"` },
   { name: "symlink", toml: `[tui]\n# mine\nstatus_line_provider = "default"\n`, symlink: true },
   { name: "no file", toml: null },
-  { name: "inline tools under our server's header", toml: `${HEADER}command = "old"\n# mine\ntools = { statusline = { approval_mode = "approve" } }\n` },
   { name: "inline tui table", toml: `# mine\ntui = { animations = false }\n`, refused: "tui" },
   { name: "inline server list", toml: `# mine\nmcp_servers = { other = { command = "a" } }\n`, refused: "mcp_servers" },
 ];
+
+// Putting the bytes back does not depend on what is in them, only on what the file is.
+const PUT_BACK = ["comment before an inline selection", "CRLF line ends", "empty file", "symlink", "no file"];
 
 type Obj = Record<string, unknown>;
 
@@ -210,7 +208,7 @@ describe.each(["0.178.0", "0.180.0"])("config.toml in Codex %s", (version) => {
     await checkInstallAndRevert(await stock, layout);
   }, 60_000);
 
-  test.concurrent.each(LAYOUTS.map((l) => [l.name, l] as const))("a failed install leaves the bytes: %s", async (_, layout) => {
+  test.concurrent.each(LAYOUTS.filter((l) => PUT_BACK.includes(l.name)).map((l) => [l.name, l] as const))("a failed install leaves the bytes: %s", async (_, layout) => {
     await checkFailedInstall(await stock, layout);
   }, 60_000);
 

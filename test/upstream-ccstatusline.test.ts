@@ -1,10 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   checkExistingParityIssue,
-  fetchCompare,
-  fetchLatestRelease,
   formatParityIssueBody,
-  loadUpstreamConfig,
   runCcstatuslineWatch,
   type CcCompare,
   type CcRelease,
@@ -43,12 +40,6 @@ describe("upstream-ccstatusline", () => {
     html_url: "https://github.com/sirmalloc/ccstatusline/compare/base...v2.2.29",
   };
 
-  it("loads config file properly", () => {
-    const config = loadUpstreamConfig();
-    expect(config.repo).toBe("sirmalloc/ccstatusline");
-    expect(config.baseCommit).toBe("0c94df755665ed7794f082863821fd5f428cdf60");
-  });
-
   it("formats parity issue body with release details and commit list", () => {
     const body = formatParityIssueBody(sampleConfig, sampleRelease, sampleCompare);
     expect(body).toContain("## 🔔 Upstream Parity Alert: `ccstatusline` v2.2.29");
@@ -74,62 +65,32 @@ describe("upstream-ccstatusline", () => {
     expect(found.url).toBe("https://github.com/owner/repo/issues/42");
   });
 
-  it("handles up-to-date state when total_commits is 0", async () => {
-    const mockGh: GhRunner = (args) => {
-      if (args[1]?.includes("/releases/latest")) {
-        return { status: 0, stdout: JSON.stringify(sampleRelease), stderr: "" };
+  /** `gh` with one release, `compare` and no open issue; `created` counts the issues made. */
+  function watch(compare: Partial<CcCompare>, dryRun = false) {
+    const made = { created: 0 };
+    const answers: readonly [string, unknown][] = [["/releases/latest", sampleRelease], ["/compare/", compare], ["list", []]];
+    const ghRunner: GhRunner = (args) => {
+      if (args[0] === "issue" && args[1] === "create") {
+        made.created += 1;
+        return { status: 0, stdout: "https://github.com/owner/repo/issues/43", stderr: "" };
       }
-      if (args[1]?.includes("/compare/")) {
-        return { status: 0, stdout: JSON.stringify({ total_commits: 0, commits: [], html_url: "" }), stderr: "" };
-      }
-      return { status: 0, stdout: "", stderr: "" };
+      const answer = answers.find(([part]) => args[1]?.includes(part))?.[1];
+      return { status: 0, stdout: answer === undefined ? "" : JSON.stringify(answer), stderr: "" };
     };
+    return { made, result: runCcstatuslineWatch({ ghRunner, dryRun }) };
+  }
 
-    const res = await runCcstatuslineWatch({ ghRunner: mockGh });
-    expect(res.action).toBe("up_to_date");
-    expect(res.newCommitsCount).toBe(0);
-  });
-
-  it("honors dryRun option", async () => {
-    const mockGh: GhRunner = (args) => {
-      if (args[1]?.includes("/releases/latest")) {
-        return { status: 0, stdout: JSON.stringify(sampleRelease), stderr: "" };
-      }
-      if (args[1]?.includes("/compare/")) {
-        return { status: 0, stdout: JSON.stringify(sampleCompare), stderr: "" };
-      }
-      return { status: 0, stdout: "", stderr: "" };
-    };
-
-    const res = await runCcstatuslineWatch({ ghRunner: mockGh, dryRun: true });
-    expect(res.action).toBe("dry_run");
-    expect(res.newCommitsCount).toBe(2);
-    expect(res.releaseTag).toBe("v2.2.29");
+  it("does nothing when there are no new commits, or in a dry run", async () => {
+    const upToDate = watch({ total_commits: 0, commits: [], html_url: "" });
+    expect(await upToDate.result).toMatchObject({ action: "up_to_date", newCommitsCount: 0 });
+    const dry = watch(sampleCompare, true);
+    expect(await dry.result).toMatchObject({ action: "dry_run", newCommitsCount: 2, releaseTag: "v2.2.29" });
+    expect(upToDate.made.created + dry.made.created).toBe(0);
   });
 
   it("creates issue when new commits exist and no issue is open", async () => {
-    let issueCreated = false;
-    const mockGh: GhRunner = (args) => {
-      if (args[1]?.includes("/releases/latest")) {
-        return { status: 0, stdout: JSON.stringify(sampleRelease), stderr: "" };
-      }
-      if (args[1]?.includes("/compare/")) {
-        return { status: 0, stdout: JSON.stringify(sampleCompare), stderr: "" };
-      }
-      if (args[0] === "issue" && args[1] === "list") {
-        return { status: 0, stdout: "[]", stderr: "" };
-      }
-      if (args[0] === "issue" && args[1] === "create") {
-        issueCreated = true;
-        return { status: 0, stdout: "https://github.com/owner/repo/issues/43", stderr: "" };
-      }
-      return { status: 0, stdout: "", stderr: "" };
-    };
-
-    const res = await runCcstatuslineWatch({ ghRunner: mockGh, dryRun: false });
-    expect(res.action).toBe("issue_created");
-    expect(res.releaseTag).toBe("v2.2.29");
-    expect(issueCreated).toBe(true);
-    expect(res.detail).toBe("https://github.com/owner/repo/issues/43");
+    const { made, result } = watch(sampleCompare);
+    expect(await result).toMatchObject({ action: "issue_created", releaseTag: "v2.2.29", detail: "https://github.com/owner/repo/issues/43" });
+    expect(made.created).toBe(1);
   });
 });

@@ -4,7 +4,7 @@ import type { Settings } from "../src/types/Settings";
 import { CURRENT_VERSION } from "../src/types/Settings";
 import type { WidgetItem } from "../src/types/Widget";
 import { stripSgrCodes } from "../src/utils/ansi";
-import { renderStatusLine, renderStatusLines, type PreRenderedWidget } from "../src/utils/renderer";
+import { renderStatusLine, renderStatusLines } from "../src/utils/renderer";
 
 function createSettings(overrides: Partial<Settings> = {}): Settings {
   return {
@@ -32,138 +32,40 @@ function createSettings(overrides: Partial<Settings> = {}): Settings {
   };
 }
 
-function makePreRendered(widgets: WidgetItem[], contents: Record<number, string>): PreRenderedWidget[] {
-  return widgets.map((widget, i) => {
-    const content = contents[i] ?? "";
-    return {
-      content,
-      plainLength: content.length,
-      widget,
-    };
-  });
-}
+const text = (id: string, customText: string): WidgetItem => ({ id, type: "custom-text", customText });
+const FLEX: WidgetItem = { id: "flex", type: "flex-separator" };
+const SPACE: WidgetItem = { id: "space", type: "separator", character: " " };
 
 describe("renderer flex separator collapse", () => {
+  const show = (widgets: WidgetItem[], terminalWidth: number | null, flexMode: Settings["flexMode"] = "full") =>
+    stripSgrCodes(renderStatusLine(widgets, createSettings({ flexMode }), {
+      data: { payload_version: 1 }, now: new Date("2026-09-02T12:00:00Z"), terminalWidth, isPreview: false,
+    }));
+
   it("drops a spacing separator stranded against a flex separator when the widget between renders empty", () => {
-    const space: WidgetItem = { id: "space", type: "separator", character: " " };
-    const widgets: WidgetItem[] = [
-      { id: "a", type: "custom-text", customText: "A" },
-      space,
-      { id: "b", type: "custom-text", customText: "" },
-      { id: "flex", type: "flex-separator" },
-      { id: "c", type: "custom-text", customText: "C" },
-    ];
-    const settings = createSettings({ colorLevel: 0 });
-    const context: RenderContext = {
-      data: { payload_version: 1 },
-      now: new Date("2026-09-02T12:00:00Z"),
-      terminalWidth: null,
-      isPreview: false,
-    };
-    const preRenderedWidgets = makePreRendered(widgets, { 0: "A", 2: "", 4: "C" });
-    const out = stripSgrCodes(renderStatusLine(widgets, settings, context, preRenderedWidgets, []));
-
-    expect(out).toBe("A | C");
-  });
-
-  it("drops a spacing separator following a flex separator when the widget between renders empty", () => {
-    const space: WidgetItem = { id: "space", type: "separator", character: " " };
-    const widgets: WidgetItem[] = [
-      { id: "a", type: "custom-text", customText: "A" },
-      { id: "flex", type: "flex-separator" },
-      { id: "b", type: "custom-text", customText: "" },
-      space,
-      { id: "c", type: "custom-text", customText: "C" },
-    ];
-    const settings = createSettings({ colorLevel: 0 });
-    const context: RenderContext = {
-      data: { payload_version: 1 },
-      now: new Date("2026-09-02T12:00:00Z"),
-      terminalWidth: null,
-      isPreview: false,
-    };
-    const preRenderedWidgets = makePreRendered(widgets, { 0: "A", 2: "", 4: "C" });
-    const out = stripSgrCodes(renderStatusLine(widgets, settings, context, preRenderedWidgets, []));
-
-    expect(out).toBe("A | C");
+    expect(show([text("a", "A"), SPACE, text("b", ""), FLEX, text("c", "C")], null)).toBe("A | C");
+    expect(show([text("a", "A"), FLEX, text("b", ""), SPACE, text("c", "C")], null)).toBe("A | C");
   });
 
   it("keeps a stranded spacing separator when a known-width flex separator allocates no space", () => {
-    const space: WidgetItem = { id: "space", type: "separator", character: " " };
-    const widgets: WidgetItem[] = [
-      { id: "a", type: "custom-text", customText: "AAAAA" },
-      space,
-      { id: "hidden", type: "custom-text", customText: "" },
-      { id: "flex", type: "flex-separator" },
-      { id: "c", type: "custom-text", customText: "CCCCC" },
-    ];
-    const settings = createSettings({ colorLevel: 0, flexMode: "full" });
     // Full mode reserves six columns, leaving a ten-column render width.
-    const context: RenderContext = {
-      data: { payload_version: 1 },
-      now: new Date("2026-09-02T12:00:00Z"),
-      terminalWidth: 16,
-      isPreview: false,
-    };
-    const preRenderedWidgets = makePreRendered(widgets, { 0: "AAAAA", 2: "", 4: "CCCCC" });
-    const out = stripSgrCodes(renderStatusLine(widgets, settings, context, preRenderedWidgets, []));
-
-    expect(out).toBe("AAAAA C...");
+    expect(show([text("a", "AAAAA"), SPACE, text("b", ""), FLEX, text("c", "CCCCC")], 16)).toBe("AAAAA C...");
   });
 
   it("keeps uncolored widget text that reads FLEX instead of treating it as a flex separator", () => {
-    const widgets: WidgetItem[] = [
-      { id: "left", type: "custom-text", customText: "left" },
-      { id: "flex", type: "flex-separator" },
-      { id: "literal", type: "custom-text", customText: "FLEX" },
-      { id: "right", type: "custom-text", customText: "right" },
-    ];
-    const settings = createSettings({ colorLevel: 0, flexMode: "full" });
-    const preRendered = makePreRendered(widgets, { 0: "left", 2: "FLEX", 3: "right" });
-
-    const knownContext: RenderContext = {
-      data: { payload_version: 1 },
-      now: new Date(),
-      terminalWidth: 40,
-      isPreview: false,
-    };
-    const known = stripSgrCodes(renderStatusLine(widgets, settings, knownContext, preRendered, []));
-    expect(known).toBe(`left${" ".repeat(21)}FLEXright`);
-
-    const unknownContext: RenderContext = {
-      data: { payload_version: 1 },
-      now: new Date(),
-      terminalWidth: null,
-      isPreview: false,
-    };
-    const unknown = stripSgrCodes(renderStatusLine(widgets, settings, unknownContext, preRendered, []));
-    expect(unknown).toBe("left | FLEXright");
+    const widgets = [text("left", "left"), FLEX, text("literal", "FLEX"), text("right", "right")];
+    expect(show(widgets, 40)).toBe(`left${" ".repeat(21)}FLEXright`);
+    expect(show(widgets, null)).toBe("left | FLEXright");
   });
 
   it("keeps truncating when the reserved columns take the whole terminal", () => {
-    const widgets: WidgetItem[] = [
-      { id: "text", type: "custom-text", customText: "abcdefghijklmnopqrstuvwxyz" },
-    ];
-    const settings = createSettings({ colorLevel: 0, flexMode: "full-minus-40" });
-    const preRendered = makePreRendered(widgets, { 0: "abcdefghijklmnopqrstuvwxyz" });
-    const context: RenderContext = {
-      data: { payload_version: 1 },
-      now: new Date(),
-      terminalWidth: 40,
-      isPreview: false,
-    };
-    const out = renderStatusLine(widgets, settings, context, preRendered, []);
-    expect(out).toBe("");
+    expect(show([text("text", "abcdefghijklmnopqrstuvwxyz")], 40, "full-minus-40")).toBe("");
   });
 });
 
 describe("renderer flex marker", () => {
   const MARKER = "\u0001";
-  const widgets: WidgetItem[] = [
-    { id: "a", type: "custom-text", customText: "left" },
-    { id: "flex", type: "flex-separator" },
-    { id: "b", type: "custom-text", customText: "right" },
-  ];
+  const widgets = [text("a", "left"), FLEX, text("b", "right")];
   const contextFor = (terminalWidth: number | null, flexMarker?: string): RenderContext => ({
     data: { payload_version: 1 },
     now: new Date("2026-09-02T12:00:00Z"),
@@ -207,7 +109,7 @@ describe("renderer flex marker", () => {
   });
 
   it("cannot be forged by Custom Text", () => {
-    const forged: WidgetItem[] = [{ id: "a", type: "custom-text", customText: `le${MARKER}ft` }];
+    const forged = [text("a", `le${MARKER}ft`)];
     for (const settings of [createSettings(), powerline]) {
       const out = stripSgrCodes(renderStatusLine(forged, settings, contextFor(100, MARKER)));
       expect(out).toBe("left");
@@ -215,9 +117,7 @@ describe("renderer flex marker", () => {
   });
 
   it("drops a row that holds nothing but a marker", () => {
-    const settings = createSettings({
-      lines: [[{ id: "e", type: "custom-text", customText: "" }, { id: "flex", type: "flex-separator" }]],
-    });
+    const settings = createSettings({ lines: [[text("e", ""), FLEX]] });
     expect(renderStatusLines(settings, contextFor(100, MARKER))).toEqual(["codex"]);
   });
 });

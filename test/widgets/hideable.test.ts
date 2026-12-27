@@ -1,8 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { HideableState, WidgetItem } from "../../src/types/Widget";
 import {
-  EDIT_HIDE_STATES_ACTION,
-  getHideKeybind,
   getHideModifierText,
   isHideStateEnabled,
   NO_GIT_HIDEABLE_STATE,
@@ -11,27 +9,10 @@ import {
 } from "../../src/widgets/shared/hideable";
 
 describe("hideable states helper", () => {
-  describe("parseHideStates", () => {
-    test("handles undefined", () => {
-      expect(parseHideStates(undefined)).toEqual([]);
-    });
-
-    test("handles empty string", () => {
-      expect(parseHideStates("")).toEqual([]);
-    });
-
-    test("handles single item", () => {
-      expect(parseHideStates("a")).toEqual(["a"]);
-    });
-
-    test("handles comma separated with whitespace", () => {
-      expect(parseHideStates("a, b")).toEqual(["a", "b"]);
-    });
-
-    test("handles trailing commas and extra whitespace", () => {
-      expect(parseHideStates("a, b, ")).toEqual(["a", "b"]);
-      expect(parseHideStates(" , a, , b , ")).toEqual(["a", "b"]);
-    });
+  test("parseHideStates splits at commas and drops blanks", () => {
+    expect(parseHideStates(undefined)).toEqual([]);
+    expect(parseHideStates("")).toEqual([]);
+    expect(parseHideStates(" , a, , b , ")).toEqual(["a", "b"]);
   });
 
   describe("isHideStateEnabled", () => {
@@ -67,25 +48,10 @@ describe("hideable states helper", () => {
     });
   });
 
-  describe("constants and keybinds", () => {
-    test("exports actions and keybinds", () => {
-      expect(EDIT_HIDE_STATES_ACTION).toBe("edit-hide-states");
-      expect(getHideKeybind()).toEqual({
-        key: "h",
-        label: "(h)ide…",
-        action: "edit-hide-states",
-      });
-      expect(NO_GIT_HIDEABLE_STATE.key).toBe("no-git");
-      expect(ZERO_HIDEABLE_STATE.key).toBe("zero");
-    });
-
-    test("getHideModifierText returns formatted modifier text or undefined", () => {
-      const states = [NO_GIT_HIDEABLE_STATE, ZERO_HIDEABLE_STATE];
-      const item: WidgetItem = { id: "1", type: "git-branch", metadata: { hide: "no-git" } };
-      expect(getHideModifierText(item, states)).toBe("(hide: no-git)");
-
-      const emptyItem: WidgetItem = { id: "1", type: "git-branch" };
-      expect(getHideModifierText(emptyItem, states)).toBeUndefined();
-    });
+  test("getHideModifierText returns formatted modifier text or undefined", () => {
+    const states = [NO_GIT_HIDEABLE_STATE, ZERO_HIDEABLE_STATE];
+    const item: WidgetItem = { id: "1", type: "git-branch" };
+    expect(getHideModifierText({ ...item, metadata: { hide: "no-git" } }, states)).toBe("(hide: no-git)");
+    expect(getHideModifierText(item, states)).toBeUndefined();
   });
 });

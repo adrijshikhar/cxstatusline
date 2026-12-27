@@ -119,18 +119,15 @@ describe("main(['hook']) always exits 0", () => {
 });
 
 describe("commands that changed in 0.27.0", () => {
-  for (const argv of [["upgrade"], ["upgrade", "--compile"], ["upgrade", "--force", "-y"], ["upgrade", "--whatever"]]) {
+  for (const argv of [["upgrade"], ["upgrade", "--force", "-y"]]) {
     test(`\`${argv.join(" ")}\` prints where to go and exits 0`, async () => {
       const t = io("");
       expect(await main(argv, t.io)).toBe(0);
       expect([t.out, t.err]).toEqual([[`${MOVED}\n`], []]);
     });
   }
-  const removed = [
-    "patch", "patch --force", "policy", "policy set manual", "hook install", "hook uninstall", "install --compile",
-    "install --codex-version 0.180.0", "update --codex-version 0.180.0", "update --compile", "update --force", "update -y",
-  ];
-  for (const line of removed) {
+  // Each of them is in native/moved.test.ts
+  for (const line of ["patch", "install --compile", "update --force"]) {
     test(`\`${line}\` exits 2 and says what to use`, async () => {
       const t = io("");
       const context = (): never => { throw new Error("a removed command must not build a context"); };
@@ -193,7 +190,7 @@ describe("command dispatch", () => {
     expect(await main(["update", "--invalid-flag"], t.io)).toBe(2);
     expect(t.err.join("")).toMatch(/usage:/i);
   });
-  for (const flag of [["--compiled"], ["--force"]]) {
+  for (const flag of [["--compiled"]]) {
     test(`install ${flag.join(" ")} is a usage error, not a default`, async () => {
       const t = io("");
       const install = async (): Promise<number> => { throw new Error("install must not run"); };

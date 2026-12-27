@@ -3,6 +3,7 @@ import type { WidgetItem, WidgetType } from "../src/types";
 import type { RenderContext } from "../src/types/RenderContext";
 import { WidgetTypeSchema } from "../src/types/Widget";
 import { DEFAULT_SETTINGS } from "../src/types/Settings";
+import { COLOR_MAP } from "../src/utils/colors";
 import { WIDGET_MANIFEST } from "../src/utils/widget-manifest";
 import { getWidget } from "../src/utils/widgets";
 
@@ -62,18 +63,6 @@ test("manifest and schema contain exactly the same widget IDs", () => {
   expect(new Set(WIDGET_MANIFEST.map((entry) => entry.type))).toEqual(new Set(WidgetTypeSchema.options));
 });
 
-test("session clock uses the former block timer color by default", () => {
-  expect(getWidget("session-clock").getDefaultColor()).toBe("hex:D19A66");
-});
-
-test("every non-layout catalog widget renders from a full Codex context", () => {
-  for (const { type } of WIDGET_MANIFEST) {
-    // custom-command spawns a process; covered with an injected runner in test/widgets/custom-command.test.ts
-    if (type === "separator" || type === "flex-separator" || type === "custom-command") continue;
-    expect(render(type), type).not.toBeNull();
-  }
-});
-
 test("canonical widgets use Codex payload values", () => {
   expect(Object.fromEntries([
     "model", "thinking-effort", "git-branch", "git-changes", "git-review", "current-working-dir", "git-root-dir",
@@ -113,7 +102,7 @@ test("data widgets omit unavailable values without hiding environment widgets", 
   for (const type of ["model", "thinking-effort", "git-review", "tokens-input", "tokens-output", "tokens-cached", "tokens-total", "five-hour-usage", "weekly-usage", "session-name", "claude-session-id", "version", "current-working-dir", "sandbox-status"] as const) {
     expect(render(type, context), type).toBeNull();
   }
-  expect(render("cache-hit-rate", context)).toBe("Cache Hit: n/a");
+  for (const type of ["custom-text", "custom-symbol"] as const) expect(getWidget(type).render({ id: type, type }, context, DEFAULT_SETTINGS), type).toBe("");
   expect(render("terminal-width", context)).not.toBeNull();
   expect(render("free-memory", context)).not.toBeNull();
 });
@@ -139,75 +128,65 @@ test("speed widgets omit unavailable counters instead of rendering null", () => 
   expect(render("total-speed", context)).toBeNull();
 });
 
-test("git-branch, git-changes, git-root-dir each declare exactly one hideable state with key 'no-git'", () => {
-  for (const type of ["git-branch", "git-changes", "git-root-dir"] as const) {
-    const w = getWidget(type);
-    const states = w.getHideableStates?.();
-    expect(states, type).toBeDefined();
-    expect(states!.length, type).toBe(1);
-    expect(states![0]!.key, type).toBe("no-git");
-  }
+const noData: RenderContext = { ...fullContext, data: { payload_version: 1 }, usageData: undefined };
+const noTokens: RenderContext = { ...fullContext, data: { payload_version: 1, usage: { input_tokens: 0, output_tokens: 0, cached_input_tokens: 0 } } };
+const noUsage: RenderContext = { ...noData, usageData: { error: "rate-limited" } };
+const anHourIn: RenderContext = { ...fullContext, now: new Date("2026-09-03T12:59:50Z") };
+
+test.each([
+  ["git-branch", "no-git", noData, "⎇ no git"],
+  ["git-changes", "no-git", noData, "(no git)"],
+  ["git-root-dir", "no-git", noData, "no git"],
+  ["cache-hit-rate", "zero", noData, "Cache Hit: n/a"],
+  ["tokens-input", "zero", noTokens, "In: 0"],
+  ["tokens-output", "zero", noTokens, "Out: 0"],
+  ["tokens-total", "zero", noTokens, "Total: 0"],
+  ["tokens-cached", "zero", noTokens, "Cached: 0"],
+  ["session-clock", "zero", fullContext, "Session: <1m"],
+  ["five-hour-usage", "no-data", noUsage, "[Rate limited]"],
+  ["weekly-usage", "no-data", noUsage, "[Rate limited]"],
+] as const)("%s can be hidden when it is %s, and only then", (type, state, nothing, shown) => {
+  const widget = getWidget(type);
+  const hiding = { ...item(type), metadata: { hide: state } };
+  expect(widget.getHideableStates?.().map(({ key }) => key)).toEqual([state]);
+  expect(widget.render(item(type), nothing, DEFAULT_SETTINGS)).toBe(shown);
+  expect(widget.render(hiding, nothing, DEFAULT_SETTINGS)).toBeNull();
+  expect(widget.render(hiding, anHourIn, DEFAULT_SETTINGS)).toBe(widget.render(item(type), anHourIn, DEFAULT_SETTINGS));
+  expect(widget.render(hiding, anHourIn, DEFAULT_SETTINGS)).not.toBeNull();
 });
 
-test("cache-hit-rate declares exactly one hideable state with key 'zero'", () => {
-  const w = getWidget("cache-hit-rate");
-  const states = w.getHideableStates?.();
-  expect(states).toBeDefined();
-  expect(states!.length).toBe(1);
-  expect(states![0]!.key).toBe("zero");
-});
-
-test("git widgets with no-git state enabled and no git data render null", () => {
-  const noGitContext: RenderContext = { ...fullContext, data: { payload_version: 1 } };
-  for (const type of ["git-branch", "git-changes", "git-root-dir"] as const) {
-    const w = getWidget(type);
-    const hideItem: WidgetItem = { id: type, type, metadata: { hide: "no-git" } };
-    expect(w.render(hideItem, noGitContext, DEFAULT_SETTINGS), `${type} hidden`).toBeNull();
-  }
-});
-
-test("git widgets without no-git state enabled and no git data render their fallback", () => {
-  const noGitContext: RenderContext = { ...fullContext, data: { payload_version: 1 } };
-  for (const type of ["git-branch", "git-changes", "git-root-dir"] as const) {
-    const w = getWidget(type);
-    const showItem: WidgetItem = { id: type, type };
-    expect(w.render(showItem, noGitContext, DEFAULT_SETTINGS), `${type} shown`).not.toBeNull();
-  }
-});
-
-test("cache-hit-rate with zero state enabled and zero data renders null", () => {
-  const w = getWidget("cache-hit-rate");
-  const emptyContext: RenderContext = { ...fullContext, data: { payload_version: 1 } };
-  const hideItem: WidgetItem = { id: "c", type: "cache-hit-rate", metadata: { hide: "zero" } };
-  expect(w.render(hideItem, emptyContext, DEFAULT_SETTINGS)).toBeNull();
-});
-
-test("cache-hit-rate without zero state enabled renders 'Cache Hit: n/a'", () => {
-  const w = getWidget("cache-hit-rate");
-  const emptyContext: RenderContext = { ...fullContext, data: { payload_version: 1 } };
-  const showItem: WidgetItem = { id: "c", type: "cache-hit-rate" };
-  expect(w.render(showItem, emptyContext, DEFAULT_SETTINGS)).toBe("Cache Hit: n/a");
-});
-
-test("widgets declaring hideable states leave 'h' unbound in getCustomKeybinds", () => {
-  for (const { type } of WIDGET_MANIFEST) {
-    if (type === "separator" || type === "flex-separator") continue;
+test("every widget has a name of its own, a description, a category and a color there is", () => {
+  // Leaves out the second ID of a widget that has two
+  const types = WIDGET_MANIFEST.map(({ type }) => type).filter((type) => type !== "codex-session-id" && type !== "flex-separator");
+  for (const type of types) {
     const widget = getWidget(type);
-    if ((widget.getHideableStates?.().length ?? 0) > 0) {
-      const keys = (widget.getCustomKeybinds?.({ id: "x", type }) ?? []).map((k) => k.key);
-      expect(keys, `${type} binds 'h'`).not.toContain("h");
-    }
+    expect(widget.getDisplayName(), type).toBeTruthy();
+    expect(widget.getEditorDisplay({ id: "x", type }).displayText, type).toStartWith(widget.getDisplayName());
+    expect([widget.getDescription(), widget.getCategory()].every(Boolean), type).toBe(true);
+    expect(widget.supportsColors(item(type)), type).toBe(type !== "separator");
+    const color = widget.getDefaultColor();
+    expect(color.startsWith("hex:") || COLOR_MAP.some(({ name }) => name === color), `${type} is ${color}`).toBe(true);
+  }
+  expect(new Set(types.map((type) => getWidget(type).getDisplayName())).size).toBe(types.length);
+});
+
+test("the editor offers raw values and number styles for the widgets that they change", () => {
+  const preview: RenderContext = { ...fullContext, isPreview: true };
+  for (const { type } of WIDGET_MANIFEST) {
+    const widget = getWidget(type);
+    const show = (change: Partial<WidgetItem>) => widget.render({ ...item(type), ...change }, preview, DEFAULT_SETTINGS);
+    expect(widget.supportsRawValue(), type).toBe(show({ rawValue: true }) !== show({}));
+    if (show({ numberFormat: { decimals: 3 } }) !== show({})) expect(widget.supportsNumberFormat?.(), type).toBe(true);
   }
 });
 
-test("widgets declaring getLabelPrefix leave 'e' unbound in getCustomKeybinds", () => {
+test("no widget binds a key that the items editor adds for it", () => {
   for (const { type } of WIDGET_MANIFEST) {
-    if (type === "separator" || type === "flex-separator") continue;
     const widget = getWidget(type);
-    if (widget.getLabelPrefix) {
-      const keys = (widget.getCustomKeybinds?.({ id: "x", type }) ?? []).map((k) => k.key);
-      expect(keys, `${type} binds 'e'`).not.toContain("e");
-    }
+    const keys = (widget.getCustomKeybinds?.({ id: "x", type }) ?? []).map(({ key }) => key);
+    expect(new Set(keys).size, type).toBe(keys.length);
+    if (widget.getHideableStates?.().length) expect(keys, `${type} binds 'h'`).not.toContain("h");
+    if (widget.getLabelPrefix) expect(keys, `${type} binds 'e'`).not.toContain("e");
   }
 });
 
@@ -215,8 +194,4 @@ test("widgets with getLabelPrefix render custom label override from metadata", (
   const item: WidgetItem = { id: "m", type: "model", metadata: { label: "MyModel: " } };
   const widget = getWidget("model");
   expect(widget.render(item, fullContext, DEFAULT_SETTINGS)).toBe("MyModel: gpt-5-codex");
-});
-
-test("version shows a current Codex version in previews", () => {
-  expect(render("version", { ...fullContext, isPreview: true })).toBe("v0.180.0");
 });

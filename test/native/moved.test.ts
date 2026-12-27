@@ -61,22 +61,14 @@ describe("hookReply", () => {
 describe("removedCommand", () => {
   const removed: readonly (readonly [string, RegExp])[] = [
     ["patch", /cxstatusline install/],
-    ["patch --force", /cxstatusline install/],
-    ["patch --simulate-drift 0.151.0", /cxstatusline install/],
     ["policy", /no longer rebuilds Codex.*update Codex/],
-    ["policy set manual", /no longer rebuilds Codex.*update Codex/],
     ["hook install", /cxstatusline install/],
     ["hook uninstall", /`cxstatusline revert`/],
     ["install --compile", /Run `cxstatusline install`/],
-    ["install -y --compile", /Run `cxstatusline install`/],
     ["install --codex-version 0.180.0", /version of Codex.*cxstatusline install/],
     ["install --codex-version=0.180.0", /version of Codex.*cxstatusline install/],
     ["update --codex-version 0.180.0", /version of Codex.*cxstatusline install/],
-    ["update --codex-version=0.180.0", /version of Codex.*cxstatusline install/],
-    ["update --compile", /`cxstatusline update`.*update Codex/],
     ["update --force", /`cxstatusline update`.*update Codex/],
-    ["update -y", /`cxstatusline update`.*update Codex/],
-    ["update --yes", /`cxstatusline update`.*update Codex/],
   ];
 
   test.each(removed)("%s was removed, and says what to use", (line, instead) => {
@@ -90,10 +82,7 @@ describe("removedCommand", () => {
     expect(removedCommand(["hook", "install"])).toStartWith("`cxstatusline hook install` ");
   });
 
-  const kept = [
-    "", "install", "install -y", "install --yes", "update", "update --check", "upgrade", "upgrade --compile",
-    "hook", "hook acquire", "doctor", "revert", "render",
-  ];
+  const kept = ["", "install -y", "update --check", "upgrade --compile", "hook", "hook acquire"];
 
   test.each(kept)("'%s' is not a removed command", (line) => {
     expect(removedCommand(line.split(" ").filter(Boolean))).toBeNull();

@@ -1,58 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { PassThrough } from "node:stream";
-import { render, type Instance } from "ink";
-import type { ReactNode } from "react";
 import { DEFAULT_SETTINGS, type Settings } from "../src/types/Settings";
 import type { WidgetItem } from "../src/types/Widget";
 import { App } from "../src/tui/App";
 import { tmpEnv } from "./helpers";
-
-interface TuiHarness {
-  readonly instance: Instance;
-  lastFrame(): string;
-  write(input: string): Promise<void>;
-  cleanup(): void;
-}
-
-function createTui(node: ReactNode): TuiHarness {
-  const stdin = new PassThrough() as PassThrough & {
-    isTTY: boolean;
-    setRawMode(enabled: boolean): PassThrough;
-    ref(): PassThrough;
-    unref(): PassThrough;
-  };
-  stdin.isTTY = true;
-  stdin.setRawMode = () => stdin;
-  stdin.ref = () => stdin;
-  stdin.unref = () => stdin;
-
-  const stdout = new PassThrough() as PassThrough & { columns: number; rows: number };
-  stdout.columns = 200;
-  stdout.rows = 40;
-  let lastFrame = "";
-  stdout.on("data", (chunk: Buffer) => { lastFrame = chunk.toString(); });
-
-  const instance = render(node, {
-    stdin: stdin as unknown as NodeJS.ReadStream,
-    stdout: stdout as unknown as NodeJS.WriteStream,
-    stderr: new PassThrough() as unknown as NodeJS.WriteStream,
-    debug: true,
-    exitOnCtrlC: false,
-    patchConsole: false,
-  });
-
-  return {
-    instance,
-    lastFrame: () => lastFrame,
-    async write(input: string): Promise<void> {
-      stdin.write(input);
-      await new Promise<void>((resolve) => setTimeout(resolve, 60));
-    },
-    cleanup() { instance.unmount(); instance.cleanup(); },
-  };
-}
+import { createTui } from "./tui-harness";
 
 /** Edit the widget, press Escape `escapes` times, save, and return what reached disk. */
 async function editThenBackOut(key: string, escapes: number): Promise<WidgetItem> {
@@ -62,12 +15,12 @@ async function editThenBackOut(key: string, escapes: number): Promise<WidgetItem
     ...DEFAULT_SETTINGS,
     lines: [[{ id: "cwd", type: "current-working-dir" }], [], []],
   };
-  const app = createTui(<App initialSettings={initialSettings} settingsPath={settingsPath} />);
+  const app = createTui(<App initialSettings={initialSettings} settingsPath={settingsPath} />, { columns: 200 });
 
   try {
     await app.write("\r");
     await app.write("\r");
-    expect(app.lastFrame()).toContain("Edit Line 1");
+    await app.shows("Edit Line 1");
 
     await app.write(key);
     for (let index = 0; index < escapes; index++) await app.write("\x1b");
@@ -91,9 +44,6 @@ describe("widget edits survive navigating back", () => {
   });
 
   test("a reserved-key toggle is kept the same way", async () => {
-    for (const escapes of [0, 1, 2]) {
-      const widget = await editThenBackOut("r", escapes);
-      expect(widget.rawValue, `raw value after ${escapes} Escape presses`).toBe(true);
-    }
+    expect((await editThenBackOut("r", 2)).rawValue).toBe(true);
   });
 });

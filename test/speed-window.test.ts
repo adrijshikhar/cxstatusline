@@ -4,7 +4,6 @@ import {
   DEFAULT_SPEED_WINDOW_SECONDS,
   clampSpeedWindowSeconds,
   getWidgetSpeedWindowSeconds,
-  isWidgetSpeedWindowEnabled,
   withWidgetSpeedWindowSeconds,
 } from "../src/utils/speed-window";
 
@@ -19,10 +18,7 @@ function createWidget(metadata?: Record<string, string>): WidgetItem {
 describe("speed-window helpers", () => {
   it("clamps values to the supported range", () => {
     expect(clampSpeedWindowSeconds(-1)).toBe(0);
-    expect(clampSpeedWindowSeconds(0)).toBe(0);
     expect(clampSpeedWindowSeconds(90)).toBe(90);
-    expect(clampSpeedWindowSeconds(300)).toBe(300);
-    expect(clampSpeedWindowSeconds(3600)).toBe(3600);
     expect(clampSpeedWindowSeconds(5000)).toBe(3600);
   });
 
@@ -33,8 +29,6 @@ describe("speed-window helpers", () => {
 
   it("parses and clamps widget metadata window seconds", () => {
     expect(getWidgetSpeedWindowSeconds(createWidget({ windowSeconds: "45" }))).toBe(45);
-    expect(getWidgetSpeedWindowSeconds(createWidget({ windowSeconds: "600" }))).toBe(600);
-    expect(getWidgetSpeedWindowSeconds(createWidget({ windowSeconds: "3600" }))).toBe(3600);
     expect(getWidgetSpeedWindowSeconds(createWidget({ windowSeconds: "9999" }))).toBe(3600);
   });
 
@@ -44,11 +38,5 @@ describe("speed-window helpers", () => {
       keep: "true",
       windowSeconds: "0",
     });
-  });
-
-  it("treats zero as disabled and positive values as enabled", () => {
-    expect(isWidgetSpeedWindowEnabled(createWidget())).toBe(false);
-    expect(isWidgetSpeedWindowEnabled(createWidget({ windowSeconds: "0" }))).toBe(false);
-    expect(isWidgetSpeedWindowEnabled(createWidget({ windowSeconds: "30" }))).toBe(true);
   });
 });

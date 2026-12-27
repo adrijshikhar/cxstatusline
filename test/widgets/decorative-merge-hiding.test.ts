@@ -1,8 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { WidgetItem } from "../../src/types/Widget";
 import { applyMergeTargetHiding, type PreRenderedWidget } from "../../src/utils/renderer";
-import { CustomSymbolWidget } from "../../src/widgets/CustomSymbol";
-import { CustomTextWidget } from "../../src/widgets/CustomText";
+import { getWidget } from "../../src/utils/widgets";
 
 function element(
   type: string,
@@ -30,22 +29,10 @@ function hidingText(content: string, merge?: WidgetItem["merge"]): PreRenderedWi
   });
 }
 
-describe("decorative widgets hideable states", () => {
-  it("CustomSymbolWidget declares MERGE_TARGET_HIDDEN_HIDEABLE_STATE", () => {
-    const widget = new CustomSymbolWidget();
-    const states = widget.getHideableStates?.();
-    expect(states).toBeDefined();
-    expect(states?.length).toBe(1);
-    expect(states?.[0]?.key).toBe("merge-target-hidden");
-  });
-
-  it("CustomTextWidget declares MERGE_TARGET_HIDDEN_HIDEABLE_STATE", () => {
-    const widget = new CustomTextWidget();
-    const states = widget.getHideableStates?.();
-    expect(states).toBeDefined();
-    expect(states?.length).toBe(1);
-    expect(states?.[0]?.key).toBe("merge-target-hidden");
-  });
+it("Custom Symbol and Custom Text can be hidden with what they decorate", () => {
+  for (const type of ["custom-symbol", "custom-text"] as const) {
+    expect(getWidget(type).getHideableStates?.().map(({ key }) => key)).toEqual(["merge-target-hidden"]);
+  }
 });
 
 describe("applyMergeTargetHiding", () => {

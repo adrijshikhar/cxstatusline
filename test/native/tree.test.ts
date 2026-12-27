@@ -241,20 +241,18 @@ describe("toTree over a Powerline footer with a full-line gradient", () => {
     powerline: { ...DEFAULT_SETTINGS.powerline, enabled: true, theme: "nord-aurora" },
   }, { data: { payload_version: 1 }, now: new Date(0), terminalWidth: 112, isPreview: false, flexMarker: FLEX_MARKER });
 
-  for (const widgets of [4, 6]) {
-    for (const colorLevel of [2, 3] as const) {
-      it(`keeps the theme's backgrounds and some foreground, ${widgets} widgets at level ${colorLevel}`, () => {
-        const rows = footer(widgets, colorLevel);
-        const backgrounds = new Set(rows.flatMap(parseSgr).map((run) => run.style.bg).filter(Boolean));
-        const tree = toTree(rows);
-        const kept = new Set(elements(tree).map((node) => node.props?.background).filter(Boolean));
-        expect(backgrounds.size).toBe(Math.min(widgets, 5));
-        expect(kept).toEqual(backgrounds);
-        expect(elements(tree).some((node) => node.props?.color && /[a-z]/.test(textOf(node)))).toBe(true);
-        expect(rowsOf(tree).map(textOf)).toEqual(rows.map(getVisibleText));
-        expect(withinLimits(tree)).toBe(true);
-      });
-    }
+  for (const [widgets, colorLevel] of [[4, 2], [6, 3]] as const) {
+    it(`keeps the theme's backgrounds and some foreground, ${widgets} widgets at level ${colorLevel}`, () => {
+      const rows = footer(widgets, colorLevel);
+      const backgrounds = new Set(rows.flatMap(parseSgr).map((run) => run.style.bg).filter(Boolean));
+      const tree = toTree(rows);
+      const kept = new Set(elements(tree).map((node) => node.props?.background).filter(Boolean));
+      expect(backgrounds.size).toBe(Math.min(widgets, 5));
+      expect(kept).toEqual(backgrounds);
+      expect(elements(tree).some((node) => node.props?.color && /[a-z]/.test(textOf(node)))).toBe(true);
+      expect(rowsOf(tree).map(textOf)).toEqual(rows.map(getVisibleText));
+      expect(withinLimits(tree)).toBe(true);
+    });
   }
 });
 

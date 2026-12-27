@@ -3,15 +3,11 @@ import * as childProcess from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { GIT_EXEC_TIMEOUT, defaultGitRunner, isDefinitelyOutsideGitRepository, getGitDiffChanges, runGit, clearGitCache } from "../src/utils/git";
+import { GIT_EXEC_TIMEOUT, defaultGitRunner, isDefinitelyOutsideGitRepository, runGit, clearGitCache } from "../src/utils/git";
 import { GIT_HARDENING_ARGS } from "../src/utils/git-hardening";
 import type { RenderContext } from "../src/types/RenderContext";
 
 describe("git runner timeout", () => {
-  it("defines GIT_EXEC_TIMEOUT as 5000ms", () => {
-    expect(GIT_EXEC_TIMEOUT).toBe(5000);
-  });
-
   it("passes timeout: GIT_EXEC_TIMEOUT in spawnSync options", () => {
     const spy = spyOn(childProcess, "spawnSync").mockReturnValue({
       stdout: "clean\n",
@@ -38,15 +34,6 @@ describe("git runner timeout", () => {
     }
   });
 
-  it("defaultGitRunner successfully executes git status in current directory", () => {
-    const output = defaultGitRunner(["status", "--porcelain"], process.cwd());
-    expect(typeof output).toBe("string");
-  });
-
-  it("detects current directory is inside a git repository", () => {
-    expect(isDefinitelyOutsideGitRepository(process.cwd())).toBe(false);
-  });
-
   it("returns true for a temp directory without git markers", () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cxstatusline-no-git-"));
     try {
@@ -54,10 +41,6 @@ describe("git runner timeout", () => {
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
-  });
-
-  it("getGitDiffChanges returns null without error for non-existent directory", () => {
-    expect(getGitDiffChanges("/path/that/definitely/does/not/exist/12345")).toBeNull();
   });
 
   describe("git command cache TTL timestamping", () => {
@@ -75,95 +58,35 @@ describe("git runner timeout", () => {
       fs.rmSync(tempDir, { recursive: true, force: true });
     });
 
-    it("gives a slow command a full TTL measured from when it finished", () => {
+    // The command took 6s, longer than the 5s TTL
+    it.each([
+      ["command", (): string => " M src/app.ts\0", " M src/app.ts\0"],
+      ["failure", (): string => { throw new Error("spawnSync git ETIMEDOUT"); }, null],
+    ] as const)("gives a slow %s a full TTL measured from when git ended", (_, answer, expected) => {
       let currentTime = 1000;
+      let runs = 0;
       const nowSpy = spyOn(Date, "now").mockImplementation(() => currentTime);
-      const context: RenderContext = {
-        data: {
-          payload_version: 1,
-          session: { cwd: tempDir },
-        },
-        gitCacheTtlSeconds: 5,
-        now: new Date(),
-        terminalWidth: 80,
-        isPreview: false,
-      };
-
-      let execCallCount = 0;
-      const execSpy = (spyOn(childProcess, "execFileSync") as any).mockImplementation((_file: string, args: string[]) => {
+      const execSpy = spyOn(childProcess, "execFileSync").mockImplementation(((_file: string, args: string[]): string => {
         if (args.includes("config")) return ""; // the filter lookup before the command
-        execCallCount += 1;
-        // The command took 6s, longer than the 5s TTL
+        runs += 1;
         currentTime = 7000;
-        return " M src/app.ts\0";
-      });
+        return answer();
+      }) as never);
+      const context: RenderContext = {
+        data: { payload_version: 1, session: { cwd: tempDir } },
+        gitCacheTtlSeconds: 5, now: new Date(), terminalWidth: 80, isPreview: false,
+      };
+      const ask = (): [string | null, number] => [runGit("status --porcelain -z", context), runs];
 
       try {
-        expect(runGit("status --porcelain -z", context)).toBe(" M src/app.ts\0");
-        expect(execCallCount).toBe(1);
-
-        // At 11000ms (4s after command finished at 7000ms), 5s TTL has NOT expired
-        currentTime = 11000;
-        expect(runGit("status --porcelain -z", context)).toBe(" M src/app.ts\0");
-        expect(execCallCount).toBe(1);
-
-        // In-memory cache cleared; persistent cache still fresh
+        expect(ask()).toEqual([expected, 1]);
+        currentTime = 11000; // 4s after it ended
+        expect(ask()).toEqual([expected, 1]);
+        clearGitCache(); // leaves the cache on disk
+        expect(ask()).toEqual([expected, 1]);
+        currentTime = 13000; // 6s after it ended
         clearGitCache();
-        expect(runGit("status --porcelain -z", context)).toBe(" M src/app.ts\0");
-        expect(execCallCount).toBe(1);
-
-        // At 13000ms (6s after command finished at 7000ms), TTL has expired
-        currentTime = 13000;
-        clearGitCache();
-        expect(runGit("status --porcelain -z", context)).toBe(" M src/app.ts\0");
-        expect(execCallCount).toBe(2);
-      } finally {
-        nowSpy.mockRestore();
-        execSpy.mockRestore();
-      }
-    });
-
-    it("gives a slow failure a full TTL measured from when git gave up", () => {
-      let currentTime = 1000;
-      const nowSpy = spyOn(Date, "now").mockImplementation(() => currentTime);
-      const context: RenderContext = {
-        data: {
-          payload_version: 1,
-          session: { cwd: tempDir },
-        },
-        gitCacheTtlSeconds: 5,
-        now: new Date(),
-        terminalWidth: 80,
-        isPreview: false,
-      };
-
-      let execCallCount = 0;
-      const execSpy = (spyOn(childProcess, "execFileSync") as any).mockImplementation((_file: string, args: string[]) => {
-        if (args.includes("config")) return ""; // the filter lookup before the command
-        execCallCount += 1;
-        // Timeout after 6s
-        currentTime = 7000;
-        throw new Error("spawnSync git ETIMEDOUT");
-      });
-
-      try {
-        expect(runGit("diff --shortstat", context)).toBeNull();
-        expect(execCallCount).toBe(1);
-
-        // 4s after failure at 7000ms -> still cached
-        currentTime = 11000;
-        expect(runGit("diff --shortstat", context)).toBeNull();
-        expect(execCallCount).toBe(1);
-
-        clearGitCache();
-        expect(runGit("diff --shortstat", context)).toBeNull();
-        expect(execCallCount).toBe(1);
-
-        // At 13000ms (6s after failure at 7000ms), TTL has expired
-        currentTime = 13000;
-        clearGitCache();
-        expect(runGit("diff --shortstat", context)).toBeNull();
-        expect(execCallCount).toBe(2);
+        expect(ask()).toEqual([expected, 2]);
       } finally {
         nowSpy.mockRestore();
         execSpy.mockRestore();

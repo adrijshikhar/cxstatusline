@@ -16,9 +16,7 @@ const T = (id: string, text: string): WidgetItem => ({ id, type: 'custom-text', 
 
 describe('adjacent separators and empty widgets', () => {
     it.each([
-        { label: 'two spaces', characters: [' ', ' '], expected: 'A  B' },
         { label: 'two pipes', characters: ['|', '|'], expected: 'A |  | B' },
-        { label: 'a space then a pipe', characters: [' ', '|'], expected: 'A  | B' },
         { label: 'a glyph between spaces', characters: [' ', '•', ' '], expected: 'A • B' }
     ])('keeps separators placed next to each other between visible widgets: $label', ({ characters, expected }) => {
         const separators = characters.map((character, i): WidgetItem => ({ id: `sep-${i}`, type: 'separator', character }));

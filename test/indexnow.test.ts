@@ -1,102 +1,33 @@
-import { describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import {
-  DEFAULT_HOST,
-  DEFAULT_KEY,
-  DEFAULT_KEY_LOCATION,
-  DEFAULT_URL,
-  executeIndexNow,
-  resolveClaudeSeoPath,
-} from "../scripts/indexnow";
+import { dirname, join } from "node:path";
+import { DEFAULT_HOST, DEFAULT_KEY, DEFAULT_KEY_LOCATION, DEFAULT_URL, executeIndexNow, resolveClaudeSeoPath } from "../scripts/indexnow";
 
-const root = join(import.meta.dir, "..");
-const scriptPath = join(root, "scripts", "indexnow.ts");
+test("starts the tool with the site's own values, or those given", () => {
+  const home = mkdtempSync(join(tmpdir(), "indexnow-mock-"));
+  try {
+    const log = join(home, "invocation.log");
+    const tool = join(home, ".gemini/config/skills/seo/scripts/claude-seo");
+    mkdirSync(dirname(tool), { recursive: true });
+    writeFileSync(tool, `#!/bin/sh\necho "$@" > "${log}"\n`, { mode: 0o755 });
+    expect(resolveClaudeSeoPath({}, home)).toBe(tool);
+    expect(resolveClaudeSeoPath({ CLAUDE_SEO_PATH: "/custom/claude-seo" }, home)).toBe("/custom/claude-seo");
 
-describe("indexnow CLI helper", () => {
-  test("resolveClaudeSeoPath uses process.env.CLAUDE_SEO_PATH if set", () => {
-    const customPath = "/custom/path/to/claude-seo";
-    const resolved = resolveClaudeSeoPath({ CLAUDE_SEO_PATH: customPath }, "/nonexistent");
-    expect(resolved).toBe(customPath);
-  });
-
-  test("resolveClaudeSeoPath checks profile candidates when CLAUDE_SEO_PATH is unset", () => {
-    const tempDir = mkdtempSync(join(tmpdir(), "seo-test-home-"));
-    try {
-      const candidateDir = join(tempDir, ".gemini", "config", "skills", "seo", "scripts");
-      mkdirSync(candidateDir, { recursive: true });
-      const runner = join(candidateDir, "claude-seo");
-      writeFileSync(runner, "#!/bin/sh\nexit 0\n");
-      chmodSync(runner, 0o755);
-
-      const resolved = resolveClaudeSeoPath({}, tempDir);
-      expect(resolved).toBe(runner);
-    } finally {
-      rmSync(tempDir, { recursive: true, force: true });
+    expect(executeIndexNow([], { claudeSeoPath: tool, stdio: "pipe" })).toBe(0);
+    const started = readFileSync(log, "utf8");
+    for (const part of ["run indexnow_submit.py", `--host ${DEFAULT_HOST}`, `--key ${DEFAULT_KEY}`, `--key-location ${DEFAULT_KEY_LOCATION}`, `--urls ${DEFAULT_URL}`]) {
+      expect(started).toContain(part);
     }
-  });
 
-  test("executeIndexNow invokes runner with default host, key, and URL", () => {
-    const tempDir = mkdtempSync(join(tmpdir(), "indexnow-mock-"));
-    try {
-      const mockRunner = join(tempDir, "claude-seo");
-      const logFile = join(tempDir, "invocation.log");
-      writeFileSync(
-        mockRunner,
-        `#!/bin/sh\necho "$@" > "${logFile}"\nexit 0\n`
-      );
-      chmodSync(mockRunner, 0o755);
+    const given = ["--host", "example.com", "--key", "customkey", "--urls", "https://example.com/page"];
+    expect(executeIndexNow(given, { claudeSeoPath: tool, stdio: "pipe" })).toBe(0);
+    for (const value of ["--host example.com", "--key customkey", "--urls https://example.com/page"]) expect(readFileSync(log, "utf8")).toContain(value);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
 
-      const code = executeIndexNow([], {
-        claudeSeoPath: mockRunner,
-        stdio: "pipe",
-      });
-      expect(code).toBe(0);
-
-      const loggedArgs = readFileSync(logFile, "utf8").trim();
-      expect(loggedArgs).toContain("run indexnow_submit.py");
-      expect(loggedArgs).toContain(`--host ${DEFAULT_HOST}`);
-      expect(loggedArgs).toContain(`--key ${DEFAULT_KEY}`);
-      expect(loggedArgs).toContain(`--key-location ${DEFAULT_KEY_LOCATION}`);
-      expect(loggedArgs).toContain(`--urls ${DEFAULT_URL}`);
-    } finally {
-      rmSync(tempDir, { recursive: true, force: true });
-    }
-  });
-
-  test("executeIndexNow respects custom host, key, and urls arguments", () => {
-    const tempDir = mkdtempSync(join(tmpdir(), "indexnow-mock-"));
-    try {
-      const mockRunner = join(tempDir, "claude-seo");
-      const logFile = join(tempDir, "invocation.log");
-      writeFileSync(
-        mockRunner,
-        `#!/bin/sh\necho "$@" > "${logFile}"\nexit 0\n`
-      );
-      chmodSync(mockRunner, 0o755);
-
-      const code = executeIndexNow(["--host", "example.com", "--key", "customkey", "--urls", "https://example.com/page"], {
-        claudeSeoPath: mockRunner,
-        stdio: "pipe",
-      });
-      expect(code).toBe(0);
-
-      const loggedArgs = readFileSync(logFile, "utf8").trim();
-      expect(loggedArgs).toContain("--host example.com");
-      expect(loggedArgs).toContain("--key customkey");
-      expect(loggedArgs).toContain("--urls https://example.com/page");
-    } finally {
-      rmSync(tempDir, { recursive: true, force: true });
-    }
-  });
-
-  test("exits non-zero when runner is missing", () => {
-    const code = executeIndexNow([], {
-      claudeSeoPath: "/nonexistent/path/to/claude-seo",
-      stdio: "pipe",
-    });
-    expect(code).not.toBe(0);
-  });
+test("exits non-zero when the tool is missing", () => {
+  expect(executeIndexNow([], { claudeSeoPath: "/nonexistent/path/to/claude-seo", stdio: "pipe" })).not.toBe(0);
 });
