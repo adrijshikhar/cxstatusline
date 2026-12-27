@@ -16,8 +16,8 @@ useSandbox();
 describe("needsOf", () => {
   const withWidget = (type: WidgetType): Settings => ({ ...DEFAULT_SETTINGS, lines: [[], [{ id: "x", type }]] });
 
-  it("is all false for the default settings", () => {
-    expect(needsOf(DEFAULT_SETTINGS)).toEqual(NOTHING);
+  it("is only the memory for the default settings", () => {
+    expect(needsOf(DEFAULT_SETTINGS)).toEqual({ ...NOTHING, memory: true });
   });
 
   it("follows the widgets on any line", () => {
@@ -29,7 +29,7 @@ describe("needsOf", () => {
 
   it("needs the width for the flex modes that subtract from it", () => {
     for (const flexMode of ["full-until-compact", "full-minus-40"] as const) {
-      expect(needsOf({ ...DEFAULT_SETTINGS, flexMode })).toEqual({ ...NOTHING, width: true });
+      expect(needsOf({ ...withWidget("model"), flexMode })).toEqual({ ...NOTHING, width: true });
     }
   });
 });
@@ -37,7 +37,7 @@ describe("needsOf", () => {
 describe("a read", () => {
   it("asks for nothing the layout does not use", async () => {
     const { calls, read } = reader();
-    const needs = needsOf(DEFAULT_SETTINGS);
+    const needs = needsOf({ ...DEFAULT_SETTINGS, lines: [[{ id: "x", type: "model" }]] });
     read(needs);
     await settle();
     read(needs);

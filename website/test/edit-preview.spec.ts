@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import defaultLayout from "../src/sample-settings.json" with { type: "json" };
+import { DEFAULT_SETTINGS as defaultLayout } from "../../src/types/Settings";
 import packageJson from "../../package.json" with { type: "json" };
 
 const storageKey = "cxstatusline.playground.settings.v1";

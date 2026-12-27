@@ -4,7 +4,7 @@ import type React from "react";
 import { App, cloneSettings } from "../../src/tui/App";
 import { SettingsSchema, type Settings } from "../../src/types/Settings";
 import { migrateSettings } from "../../src/utils/migrations";
-import defaultLayout from "./sample-settings.json";
+import defaultLayout from "../../src/default-settings.json";
 import { PreviewFooter } from "./PreviewFooter";
 import { loadSavedSettings, persistSettings } from "./settings-store";
 
