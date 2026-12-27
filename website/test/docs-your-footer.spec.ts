@@ -104,7 +104,8 @@ test("the list of widgets is searched by typing, and works by keyboard alone", a
   await page.keyboard.type("zzz");
   await expect(page.getByText("Nothing found")).toBeVisible();
   for (let i = 0; i < 3; i++) await page.keyboard.press("Backspace");
-  await page.keyboard.press("ArrowDown");
+  // The first match is chosen already, so Enter is enough once it is there.
+  await expect(page.getByRole("option", { name: /^Git Branch/ })).toHaveAttribute("data-highlighted", "");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("listbox")).toHaveCount(0);
   await expect(pieces(page, 1)).toHaveCount(before + 1);

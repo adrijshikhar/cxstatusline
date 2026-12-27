@@ -43,7 +43,7 @@ export function PickFrom({ label, value, groups, defaultOpen, onChoose }: { labe
   const [typed, setTyped] = useState("");
   const chosen = groups.flatMap(({ items }) => items).find((choice) => choice.value === value) ?? null;
   return (
-    <Combobox.Root items={groups} value={chosen} open={open} onOpenChange={setOpen} inputValue={typed} onInputValueChange={setTyped} onValueChange={(next) => next && onChoose(next.value)} isItemEqualToValue={(a: Choice, b: Choice) => a.value === b.value}>
+    <Combobox.Root items={groups} autoHighlight value={chosen} open={open} onOpenChange={setOpen} inputValue={typed} onInputValueChange={setTyped} onValueChange={(next) => next && onChoose(next.value)} isItemEqualToValue={(a: Choice, b: Choice) => a.value === b.value}>
       <Combobox.Trigger className={value === undefined ? "pk-trigger pk-add" : "pk-trigger"} aria-label={chosen ? `${label}: ${chosen.label}` : label}
         onKeyDown={(event) => {
           // On its own, a letter would choose the first match at once. Here it starts the search.
