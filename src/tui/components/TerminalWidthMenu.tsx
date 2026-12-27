@@ -1,5 +1,3 @@
-// Kept on purpose although no screen opens it yet: the owner wants it in the editor once Codex tells
-// the footer how wide the terminal is.
 import {
   Box,
   Text,
@@ -57,13 +55,13 @@ export function buildTerminalWidthItems(
       value: "full",
       label: "Full width always",
       sublabel: getSublabel("full"),
-      description: "Uses the full terminal width minus 6 characters for terminal padding. If the auto-compact message appears, it may cause the line to wrap.\n\nNOTE: If /ide integration is enabled, it is not recommended to use this mode.",
+      description: "Uses the whole row. Codex shortens what does not fit with an ellipsis.",
     },
     {
       value: "full-minus-40",
       label: "Full width minus 40",
       sublabel: getSublabel("full-minus-40"),
-      description: "Leaves a gap to the right of the status line to accommodate the auto-compact message. This prevents wrapping but may leave unused space. This limitation exists because we cannot detect when the message will appear.",
+      description: "Leaves 40 columns free on the right.",
     },
     {
       value: "full-until-compact",
@@ -73,7 +71,7 @@ export function buildTerminalWidthItems(
         : DEFAULT_SETTINGS.flexMode === "full-until-compact"
           ? `(threshold ${compactThreshold}%, default)`
           : `(threshold ${compactThreshold}%)`,
-      description: `Dynamically adjusts width based on context usage. When context reaches ${compactThreshold}%, it switches to leaving space for the auto-compact message.\n\nNOTE: If /ide integration is enabled, it is not recommended to use this mode.`,
+      description: `Uses the row up to its last 6 columns, and leaves 40 columns free once ${compactThreshold}% of the context is used.`,
     },
   ];
 }
@@ -142,8 +140,8 @@ export const TerminalWidthMenu: React.FC<TerminalWidthMenuProps> = ({
   return (
     <Box flexDirection="column">
       <Text bold>Terminal Width</Text>
-      <Text color="white">These settings affect where long lines are truncated, and where right-alignment occurs when using flex separators</Text>
-      <Text dimColor wrap="wrap">OpenAI Codex does not currently provide an available width variable for the statusline and features like auto-compaction notices, etc all cause the statusline to wrap if we do not truncate it</Text>
+      <Text>Where long rows are cut, and how far flex separators push widgets to the right.</Text>
+      <Text dimColor wrap="wrap">Codex does not tell the footer how wide it is. The last two modes look it up from your codex process; when that finds nothing, the whole row is used.</Text>
 
       {editingThreshold ? (
         <Box marginTop={1} flexDirection="column">

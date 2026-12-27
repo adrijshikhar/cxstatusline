@@ -86,6 +86,37 @@ describe("configuration TUI", () => {
     }
   });
 
+  test("the terminal width menu saves the mode and the threshold", async () => {
+    const { root } = tmpEnv();
+    const settingsPath = join(root, "settings.json");
+    const app = createTui(<App initialSettings={DEFAULT_SETTINGS} settingsPath={settingsPath} />);
+
+    try {
+      for (let index = 0; index < 4; index++) await app.write("\x1b[B");
+      await app.write("\r");
+      await app.shows("Full width always");
+      await app.write("\x1b[B");
+      await app.write("\r");
+      await app.shows("Full width minus 40 (active)");
+      await app.write("\x1b[B");
+      await app.write("\r");
+      await app.shows("Enter compact threshold");
+      await app.write("\x7f");
+      await app.write("\x7f");
+      await app.write("75");
+      await app.write("\r");
+      await app.shows("(threshold 75%, active)");
+      await app.write("\x1b");
+      await app.shows("Main Menu");
+      await app.write("\x13");
+      await app.shows("Configuration saved.");
+      const saved = JSON.parse(readFileSync(settingsPath, "utf8"));
+      expect(saved).toEqual({ ...JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), flexMode: "full-until-compact", compactThreshold: 75 });
+    } finally {
+      app.cleanup();
+    }
+  });
+
   test("invalid existing settings require confirmation before replacement", async () => {
     const { root } = tmpEnv();
     const settingsPath = join(root, "settings.json");
@@ -120,7 +151,7 @@ describe("configuration TUI", () => {
     );
 
     try {
-      for (let index = 0; index < 5; index++) await app.write("\x1b[B");
+      for (let index = 0; index < 6; index++) await app.write("\x1b[B");
       await app.write("\r");
       await app.shows("Enter the file path to import configuration from:");
 
@@ -159,7 +190,7 @@ describe("configuration TUI", () => {
     );
 
     try {
-      for (let index = 0; index < 5; index++) await app.write("\x1b[B");
+      for (let index = 0; index < 6; index++) await app.write("\x1b[B");
       await app.write("\r");
       await app.write("/pending-import.json");
       await app.write("\r");

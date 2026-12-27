@@ -212,7 +212,7 @@ test("xterm saves, edits, and discards", async ({ page }) => {
   await page.goto("/");
   await waitForEditor(page);
 
-  await terminalKeys(page, ["ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter"]);
+  await terminalKeys(page, ["ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter"]);
   await expect(page.locator("#terminal")).toContainText("Save the current configuration and exit?");
   await terminalKeys(page, ["Enter"]);
   await expect(page.locator("#chat-preview")).toBeVisible();
@@ -222,7 +222,7 @@ test("xterm saves, edits, and discards", async ({ page }) => {
   await waitForEditor(page);
   await terminalKeys(page, ["Enter", "d", "Enter", "Escape"]);
   await expect(page.locator("#terminal")).toContainText("Main Menu (unsaved changes)");
-  await terminalKeys(page, ["ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter"]);
+  await terminalKeys(page, ["ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter"]);
   await expect(page.locator("#terminal")).toContainText("Discard unsaved changes and exit?");
   await terminalKeys(page, ["Enter"]);
   await expect(page.locator("#chat-preview")).toBeVisible();
@@ -298,7 +298,7 @@ test("desktop edit mode stays completely contained within laptop viewports witho
     await page.screenshot({ path: `test-artifacts/edit-mode-viewport-${viewport.width}x${viewport.height}.png` });
 
     // Exit edit mode and verify full hero restores
-    await terminalKeys(page, ["ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter"]);
+    await terminalKeys(page, ["ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter"]);
     await expect(page.locator("#terminal")).toContainText("Save the current configuration and exit?");
     await terminalKeys(page, ["Enter"]);
     await expect(page.locator("#chat-preview")).toBeVisible();

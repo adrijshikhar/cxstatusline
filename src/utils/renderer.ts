@@ -183,6 +183,14 @@ function resolveEffectiveTerminalWidth(
     return null;
 }
 
+/**
+ * The marker Codex turns into a spacer that fills the row. Not when the mode keeps columns free and
+ * the width is known: then the spaces are counted here.
+ */
+function fillingMarker(terminalWidth: number | null, settings: Settings, context: RenderContext): string | undefined {
+    return terminalWidth === null || settings.flexMode === 'full' ? context.flexMarker : undefined;
+}
+
 function renderPowerlineStatusLine(
     widgets: WidgetItem[],
     settings: Settings,
@@ -760,8 +768,9 @@ function renderPowerlineStatusLine(
     // the terminal width. End caps are already present here so their width is
     // reserved before flex space is distributed.
     if (totalFlexCount > 0) {
-        if (context.flexMarker !== undefined) {
-            result = result.split(FLEX_SENTINEL).join(context.flexMarker);
+        const flexMarker = fillingMarker(terminalWidth, settings, context);
+        if (flexMarker !== undefined) {
+            result = result.split(FLEX_SENTINEL).join(flexMarker);
         } else if (terminalWidth !== null) {
             const parts = result.split(FLEX_SENTINEL);
             const totalContentWidth = parts.reduce((sum, p) => sum + getVisibleWidth(p), 0);
@@ -1407,8 +1416,9 @@ export function renderStatusLine(
     // Build the final status line
     let statusLine: string;
 
-    if (hasFlexSeparator && context.flexMarker !== undefined) {
-        statusLine = finalElements.map(e => e ?? context.flexMarker).join('');
+    const flexMarker = fillingMarker(terminalWidth, settings, context);
+    if (hasFlexSeparator && flexMarker !== undefined) {
+        statusLine = finalElements.map(e => e ?? flexMarker).join('');
     } else if (hasFlexSeparator && terminalWidth !== null) {
         // Split elements by flex separators
         const parts: string[][] = [[]];

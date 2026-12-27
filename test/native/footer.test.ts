@@ -126,6 +126,21 @@ describe("Footer", () => {
     for (const row of drawn) expect(row).not.toMatch(/\|\s*\||^\s*\||\|\s*$|: *(\||$)|\[Loading\]/);
   });
 
+  // Codex's own spacer fills the whole row. By Codex's count the fixture has used 3% of its context.
+  it.each([
+    ["full-minus-40", 60, 460],
+    ["full-until-compact", 60, 494],
+    ["full-until-compact", 2, 460],
+  ] as const)("keeps columns free on the right with %s and a threshold of %d%%", (flexMode, compactThreshold, columns) => {
+    for (const enabled of [false, true]) {
+      const items: WidgetItem[] = [{ id: "a", type: "model" }, { id: "b", type: "flex-separator" }, { id: "c", type: "git-branch" }];
+      const settings: Settings = { ...layout(items), flexMode, compactThreshold, powerline: { ...DEFAULT_SETTINGS.powerline, enabled } };
+      const drawn = (width: ReadFacts["width"]) => footer(() => settings, () => ({ ...knownFacts(), width })).subject.render(snapshot());
+      expect(rows(drawn(500))[0]).toHaveLength(columns);
+      expect(JSON.stringify(drawn(null))).toContain('{"type":"spacer"}');
+    }
+  });
+
   it("asks for the facts once per read, with a revision that follows the snapshot", () => {
     const requests: ReadRequest[] = [];
     const { subject } = footer(undefined, (request) => {

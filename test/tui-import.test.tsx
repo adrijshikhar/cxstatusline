@@ -19,7 +19,7 @@ function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
 }
 
 async function openImport(app: TuiHarness, file: string): Promise<void> {
-  for (let index = 0; index < 5; index++) await app.write("\x1b[B");
+  for (let index = 0; index < 6; index++) await app.write("\x1b[B");
   await app.write("\r");
   await app.write(file);
   await app.write("\r");

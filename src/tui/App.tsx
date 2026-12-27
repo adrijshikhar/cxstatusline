@@ -15,6 +15,7 @@ import { ImportPreviewDialog } from "./components/ImportPreviewDialog";
 import { ItemsEditor } from "./components/ItemsEditor";
 import { LineSelector } from "./components/LineSelector";
 import { MainMenu, type MainMenuOption } from "./components/MainMenu";
+import { TerminalWidthMenu } from "./components/TerminalWidthMenu";
 import { PowerlineSetup } from "./components/PowerlineSetup";
 import { StatusLinePreview } from "./components/StatusLinePreview";
 
@@ -24,6 +25,7 @@ export type AppScreen = "main"
   | "colors"
   | "powerline"
   | "overrides"
+  | "width"
   | "export"
   | "import"
   | "import-preview"
@@ -124,7 +126,7 @@ export function App({ initialSettings, settingsPath, readImportFile = readImport
   );
 
   const replaceSettings = (next: Settings): void => setSettings(clampSettings(next));
-  const beginEdit = (nextScreen: Extract<AppScreen, "lines" | "colors" | "powerline" | "overrides" | "export" | "import">): void => {
+  const beginEdit = (nextScreen: Extract<AppScreen, "lines" | "colors" | "powerline" | "overrides" | "width" | "export" | "import">): void => {
     if (!settings) return;
     setColorLine(null);
     setImportError(null);
@@ -183,7 +185,7 @@ export function App({ initialSettings, settingsPath, readImportFile = readImport
       importSettings("");
       return;
     }
-    if (value === "lines" || value === "colors" || value === "powerline" || value === "overrides" || value === "export" || value === "import") {
+    if (value === "lines" || value === "colors" || value === "powerline" || value === "overrides" || value === "width" || value === "export" || value === "import") {
       beginEdit(value);
     } else if (value === "save") {
       setScreen("confirm-save");
@@ -301,6 +303,7 @@ export function App({ initialSettings, settingsPath, readImportFile = readImport
         />}
         {screen === "powerline" && <PowerlineSetup settings={settings} onUpdate={replaceSettings} onBack={() => finishEdit()} />}
         {screen === "overrides" && <GlobalOverridesMenu settings={settings} onUpdate={replaceSettings} onBack={() => finishEdit()} />}
+        {screen === "width" && <TerminalWidthMenu settings={settings} onUpdate={replaceSettings} onBack={() => finishEdit()} />}
         {screen === "export" && <ExportConfigDialog
           initialPath={`${settingsPath}.export.json`}
           onExport={exportSettings}
