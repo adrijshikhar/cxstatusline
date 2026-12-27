@@ -40,7 +40,7 @@ Then start a new Codex conversation. Needs Codex 0.178.0 or later on macOS or Li
 - **🌿 Git Status & Branch**: See the current branch and unstaged/staged change counters (`+42, -10`) under your Codex prompt.
 - **🎨 Powerline Themes & ANSI Colors**: Choose from 10 Powerline themes, built-in separators (triangle, round, lower triangle, diagonal) and 16/256/TrueColor palettes, or design custom rows.
 - **🖥️ Interactive Terminal TUI**: Configure your layout visually inside your terminal (`cxstatusline`) or in the web playground.
-- **🧩 34 Built-in Widgets**: From token speed to session clocks, working directory, and custom shell command outputs. ccstatusline presets import.
+- **🧩 34 Built-in Widgets**: From token speed to session clocks, working directory, and custom shell command outputs.
 
 *Note: cxstatusline is an independent open-source project and is not affiliated with or endorsed by OpenAI.*
 
@@ -168,10 +168,6 @@ Start with `cxstatusline doctor`.
 - Dim text shows as a muted colour.
 - A long gradient may have fewer colour steps.
 - In fullscreen, Codex caps the footer at four rows, its own hint line included.
-
-## Acknowledgments
-
-cxstatusline is inspired by **[ccstatusline](https://github.com/sirmalloc/ccstatusline)**, the status line for Claude Code by [@sirmalloc](https://github.com/sirmalloc). Thank you!
 
 ## 📄 License
 
