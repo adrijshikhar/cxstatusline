@@ -23,8 +23,6 @@ jobs:
     runs-on: [self-hosted, macOS, ARM64]
     timeout-minutes: 20
     steps:
-      - name: Use a temporary folder of our own
-        run: mkdir -p "$HOME/.cache/cxci" && echo "TMPDIR=$HOME/.cache/cxci" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -37,6 +35,3 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
       - run: bun run test
-      - name: Delete what the tests left
-        if: always()
-        run: find "$HOME/.cache/cxci" -mindepth 1 -maxdepth 1 -exec rm -rf {} +

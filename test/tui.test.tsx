@@ -13,6 +13,8 @@ interface TuiHarness {
   readonly instance: Instance;
   readonly stdin: PassThrough;
   lastFrame(): string;
+  /** Waits until the frame contains `text`; after 3 seconds it fails with the last frame. */
+  shows(text: string): Promise<void>;
   write(input: string): Promise<void>;
   cleanup(): void;
 }
@@ -56,6 +58,10 @@ function createTui(node: ReactNode): TuiHarness {
     instance,
     stdin,
     lastFrame: () => lastFrame,
+    async shows(text: string): Promise<void> {
+      for (const end = Date.now() + 3_000; !lastFrame.includes(text) && Date.now() < end;) await Bun.sleep(5);
+      expect(lastFrame).toContain(text);
+    },
     async write(input: string): Promise<void> {
       stdin.write(input);
       await new Promise<void>((resolve) => setTimeout(resolve, 50));
@@ -76,38 +82,38 @@ describe("configuration TUI", () => {
     );
 
     try {
-      expect(app.lastFrame()).toContain(`cxstatusline Configuration | v${VERSION}`);
-      expect(app.lastFrame()).toContain("Main Menu");
-      expect(app.lastFrame()).toContain("codex");
+      await app.shows(`cxstatusline Configuration | v${VERSION}`);
+      await app.shows("Main Menu");
+      await app.shows("codex");
 
       await app.write("\r");
-      expect(app.lastFrame()).toContain("Edit Lines");
+      await app.shows("Edit Lines");
 
       await app.write("\r");
-      expect(app.lastFrame()).toContain("Edit Line 1");
+      await app.shows("Edit Line 1");
 
       await app.write("a");
       await app.write("mo");
-      expect(app.lastFrame()).toContain("Search: mo");
+      await app.shows("Search: mo");
 
       await app.write("\x7f");
-      expect(app.lastFrame()).toContain("Search: m");
+      await app.shows("Search: m");
 
       await app.write("\r");
-      expect(app.lastFrame()).toContain("Model");
+      await app.shows("Model");
     } finally {
       app.cleanup();
     }
   });
 
-  test("preview renders the production terminal-width widget", () => {
+  test("preview renders the production terminal-width widget", async () => {
     const { root } = tmpEnv();
     const app = createTui(
       <App initialSettings={{ ...DEFAULT_SETTINGS, lines: [[{ id: "term", type: "terminal-width" }]] }} settingsPath={join(root, "settings.json")} />,
     );
 
     try {
-      expect(app.lastFrame()).toContain("Term: 120");
+      await app.shows("Term: 120");
     } finally {
       app.cleanup();
     }
@@ -123,7 +129,7 @@ describe("configuration TUI", () => {
     try {
       await app.write("\r");
       await app.write("a");
-      expect(app.lastFrame()).toContain("Maximum of 3 lines");
+      await app.shows("Maximum of 3 lines");
     } finally {
       app.cleanup();
     }
@@ -140,14 +146,14 @@ describe("configuration TUI", () => {
     try {
       await app.write("\r");
       await app.write("a");
-      expect(app.lastFrame()).toContain("Line 2");
+      await app.shows("Line 2");
       expect(initialSettings.lines).toEqual([[]]);
 
       await app.write("\x1b");
-      expect(app.lastFrame()).toContain("Main Menu");
+      await app.shows("Main Menu");
 
       await app.write("\r");
-      expect(app.lastFrame()).toContain("Line 2");
+      await app.shows("Line 2");
     } finally {
       app.cleanup();
     }
@@ -160,8 +166,7 @@ describe("configuration TUI", () => {
     const app = createTui(<App settingsPath={settingsPath} />);
 
     try {
-      await new Promise<void>((resolve) => setTimeout(resolve, 10));
-      expect(app.lastFrame()).toContain("could not be parsed");
+      await app.shows("could not be parsed");
       expect(readFileSync(settingsPath, "utf8")).toBe("{");
 
       await app.write("\x1b");
@@ -190,15 +195,15 @@ describe("configuration TUI", () => {
     try {
       for (let index = 0; index < 5; index++) await app.write("\x1b[B");
       await app.write("\r");
-      expect(app.lastFrame()).toContain("Enter the file path to import configuration from:");
+      await app.shows("Enter the file path to import configuration from:");
 
       await app.write("/pending-import.json");
       await app.write("\r");
       expect(importRequests).toEqual(["/pending-import.json"]);
 
       await app.write("\x1b");
-      expect(app.lastFrame()).toContain("Main Menu");
-      expect(app.lastFrame()).toContain("codex");
+      await app.shows("Main Menu");
+      await app.shows("codex");
 
       pendingImport.resolve(JSON.stringify({
         ...DEFAULT_SETTINGS,
@@ -206,8 +211,8 @@ describe("configuration TUI", () => {
       }));
       await app.write("");
 
-      expect(app.lastFrame()).toContain("Main Menu");
-      expect(app.lastFrame()).toContain("codex");
+      await app.shows("Main Menu");
+      await app.shows("codex");
       expect(app.lastFrame()).not.toContain("Term: 120");
     } finally {
       app.cleanup();
@@ -233,8 +238,7 @@ describe("configuration TUI", () => {
       await app.write("\r");
 
       await app.write("\x13");
-      await new Promise<void>((resolve) => setTimeout(resolve, 10));
-      expect(app.lastFrame()).toContain("Configuration saved.");
+      await app.shows("Configuration saved.");
 
       pendingImport.resolve(JSON.stringify({
         ...DEFAULT_SETTINGS,
@@ -242,7 +246,7 @@ describe("configuration TUI", () => {
       }));
       await app.write("");
 
-      expect(app.lastFrame()).toContain("Main Menu");
+      await app.shows("Main Menu");
       expect(app.lastFrame()).not.toContain("Term: 120");
     } finally {
       app.cleanup();
