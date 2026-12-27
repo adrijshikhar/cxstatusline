@@ -5,6 +5,7 @@ import { tmpEnv } from "./helpers";
 import { createTui } from "./tui-harness";
 import { DEFAULT_SETTINGS } from "../src/types/Settings";
 import { PowerlineSetup } from "../src/tui/components/PowerlineSetup";
+import { installPowerlineFonts } from "../src/utils/powerline";
 
 const { HOME, PATH, GIT_DIR, GIT_WORK_TREE } = process.env;
 let home: string;
@@ -72,9 +73,8 @@ test("never downloads into the repository it was started from", async () => {
 
 test("a failed download says why, and leaves nothing", async () => {
   fakeGit(`[ "$3" = fetch ] && { printf '\\033[2Jno network' >&2; exit 1; }; exit 0`);
-  const frame = await install("Could not install the fonts");
-  expect(frame).toContain("no network");
-  expect(frame).not.toContain("\x1b[2J");
+  expect(await install("Could not install the fonts")).toContain("no network");
+  expect((await installPowerlineFonts()).message).not.toContain("\x1b");
   expect(existsSync(downloadedTo())).toBe(false);
 });
 
