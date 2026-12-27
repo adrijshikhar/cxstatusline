@@ -25,7 +25,7 @@ afterEach(() => {
 
 describe.skipIf(process.platform === 'win32')('jj change counts', () => {
   it('asks jj, without colour, in the session directory', () => {
-    fakeJj(`echo "$*" > '${root}/args'; pwd > '${root}/cwd'; echo '2 files changed, 7 insertions(+), 3 deletions(-)'`);
+    fakeJj(`echo "$*" > "\${0%/*}/args"; pwd > "\${0%/*}/cwd"; echo '2 files changed, 7 insertions(+), 3 deletions(-)'`);
 
     expect(getJjChangeCounts({ data: { cwd: root } } as any)).toEqual({ insertions: 7, deletions: 3 });
     expect(fs.readFileSync(path.join(root, 'args'), 'utf8')).toBe('--color=never diff --stat\n');

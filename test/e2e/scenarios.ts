@@ -29,9 +29,9 @@ export interface Scenario {
   /** Prepares the home, whose project is a Git repository on `main`. */
   readonly before?: (home: Home) => void;
   readonly terminal?: { readonly columns: number; readonly rows: number };
-  /** What is wrong, for something the editor should do and does not: the test fails until it does. */
-  readonly broken?: string;
-  /** Passes a screen on which React complains, which a `broken` scenario is about. */
+  /** Checks what else the run left in the home. */
+  readonly after?: (home: Home) => void;
+  /** Passes the screen that makes React complain of `TOO_DEEP`: a known bug, which has a test of its own. */
   readonly complains?: true;
 }
 
@@ -127,9 +127,15 @@ export const footerStyled = (tree: UiNode): string[] => rowsOf(tree, (part) => (
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-/** settings.json, with the ids the editor made up replaced by `NEW`. */
-export const readSettings = (home: Home): any =>
-  JSON.parse(readFileSync(settingsFile(home), "utf8"), (key, value) => (key === "id" && UUID.test(value) ? NEW : value));
+/** settings.json, with the ids the editor made up replaced by `NEW`. In a row they must differ: React tells widgets by them. */
+export function readSettings(home: Home): any {
+  const saved = readFileSync(settingsFile(home), "utf8");
+  for (const row of JSON.parse(saved).lines) {
+    const ids = row.map(({ id }: { id: string }) => id);
+    expect(ids).toEqual([...new Set(ids)]);
+  }
+  return JSON.parse(saved, (key, value) => (key === "id" && UUID.test(value) ? NEW : value));
+}
 
 export function writeSettings(home: Home, content: string): void {
   mkdirSync(dirname(settingsFile(home)), { recursive: true });
@@ -151,15 +157,27 @@ export function halfIdle(): ChangeSnapshot {
   };
 }
 
-/** React and Ink write their complaints on the screen, where the next frame hides them. */
-export const complaints = (editor: Editor): string[] => editor.output().match(/Maximum update depth|same key|unique "key"|Cannot update|Error: .*/g) ?? [];
+export const TOO_DEEP = "Maximum update depth";
+/** React and Ink write their complaints on the screen, where the next frame hides them. Each is given once. */
+export const complaints = (editor: Editor): string[] => [
+  ...new Set(editor.output().match(/Maximum update depth|same key|unique "key"|Cannot update|Error: .*/g)),
+];
+
+/**
+ * What a known bug of the product gives now, where `wanted` would be right. Red as soon as it gives
+ * anything else: the bug is repaired, and `wanted` is then to be expected plainly, or something else broke.
+ */
+export function expectKnownBug<T>(given: T, { now, wanted }: { readonly now: T; readonly wanted: T }): void {
+  if (Bun.deepEquals(given, wanted)) throw new Error(`repaired: expect ${JSON.stringify(wanted)} here, without expectKnownBug`);
+  expect(given).toEqual(now);
+}
 
 export async function press(editor: Editor, steps: readonly Step[]): Promise<void> {
   for (const [keys, shows] of steps) await editor.press(keys, shows);
 }
 
-/** The footer that the settings in `home` give. One that is known to be wrong is read once, not waited for. */
-export async function expectFooter(home: Home, { footer, styled, broken, codex = () => {} }: Pick<Scenario, "footer" | "styled" | "broken" | "codex">): Promise<void> {
+/** The footer that the settings in `home` give. */
+export async function expectFooter(home: Home, { footer, styled, codex = () => {} }: Pick<Scenario, "footer" | "styled" | "codex">): Promise<void> {
   if (!footer && !styled) throw new Error("say what the footer shows");
   const compare = (tree: UiNode): void => {
     if (footer) expect(footerText(tree)).toEqual(footer.map((row) => (typeof row === "string" ? row : expect.stringMatching(row))));
@@ -173,7 +191,7 @@ export async function expectFooter(home: Home, { footer, styled, broken, codex =
       return false;
     }
   };
-  compare(await readFooter(home, codex, broken ? () => true : right));
+  compare(await readFooter(home, codex, right));
 }
 
 /** Opens the editor on these settings, in a home of its own. */
@@ -192,10 +210,11 @@ async function play(scenario: Scenario): Promise<void> {
     await withEditor(home, { ...terminal }, async (editor) => {
       await press(editor, steps);
       await editor.press(CTRL_S, "Configuration saved.");
-      if (!scenario.complains) expect(complaints(editor)).toEqual([]);
+      expect(complaints(editor).filter((complaint) => !scenario.complains || complaint !== TOO_DEEP)).toEqual([]);
     });
     expect(readSettings(home)).toEqual({ ...BASE, ...start, ...saved });
     await expectFooter(home, scenario);
+    scenario.after?.(home);
   });
 }
 
@@ -209,9 +228,6 @@ export function usePrograms(): void {
 
 export function check(group: string, scenarios: readonly Scenario[]): void {
   describe(group, () => {
-    for (const scenario of scenarios) {
-      const run = scenario.broken ? test.concurrent.failing : test.concurrent;
-      run(scenario.broken ? `${scenario.feature} (${scenario.broken})` : scenario.feature, () => play(scenario));
-    }
+    for (const scenario of scenarios) test.concurrent(scenario.feature, () => play(scenario));
   });
 }

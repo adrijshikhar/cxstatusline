@@ -1,9 +1,10 @@
 /** The keys that belong to one kind of widget, pressed in the row editor. */
 import { expect, test } from "bun:test";
-import { writeFileSync } from "node:fs";
+import { statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { git } from "../live/footer-setup";
-import { BACKSPACE, bar, check, CTRL_LEFT, CTRL_RIGHT, DELETE, DOWN, edit, ENTER, ESC, halfIdle, LEFT, press, RIGHT, ROW, type Scenario, SHIFT_TAB, type Step, TAB, text, typing, UP, usePrograms, widget } from "./scenarios";
+import { readFooter } from "./programs";
+import { BACKSPACE, bar, check, CTRL_LEFT, CTRL_RIGHT, DELETE, DOWN, edit, ENTER, ESC, expectKnownBug, footerStyled, halfIdle, LEFT, press, RIGHT, ROW, type Scenario, SHIFT_TAB, type Step, TAB, text, typing, UP, usePrograms, widget } from "./scenarios";
 
 usePrograms();
 
@@ -106,6 +107,8 @@ check("Custom Symbol", [
 ]);
 
 const RED = `printf '\\033[31mred\\033[0m'`;
+/** Prints how often it has run, and leaves a file that says when. */
+const COUNT = "echo x >> runs; n=$(grep -c x runs); touch run$n; echo $n";
 check("Custom Command", [
   {
     feature: "e edits the command, whose output the footer shows",
@@ -145,10 +148,14 @@ check("Custom Command", [
   },
   {
     feature: "f runs it again at an interval, though nothing else changed",
-    start: one("custom-command", { commandPath: "echo x >> runs; grep -c x runs" }),
+    start: one("custom-command", { commandPath: COUNT }),
     steps: [...ROW, ["f", "Enter refresh interval in ms (1000-86400000, blank for uncached):"], ...typing("for uncached): ", "1000"), [ENTER, "(refresh: 1000ms)"]],
-    saved: one("custom-command", { commandPath: "echo x >> runs; grep -c x runs", refreshMs: 1000 }),
+    saved: one("custom-command", { commandPath: COUNT, refreshMs: 1000 }),
     footer: ["2"],
+    after: (home) => {
+      const [first, second] = ["run1", "run2"].map((name) => statSync(join(home.project, name)).mtimeMs);
+      expect(second! - first!).toBeGreaterThanOrEqual(1000);
+    },
   },
   {
     feature: "w and f left empty take the width and the interval away",
@@ -183,24 +190,27 @@ check("Thinking Effort", [
     footer: ["[Thinking: high]"],
   },
   {
-    feature: "c colours each level",
+    feature: "Escape leaves the row that c wants to clear",
     start: one("thinking-effort"),
-    // Fails on what is saved, not on a wait.
-    steps: [...ROW, ["c", /\(level colors\)|Clear every widget/]],
-    saved: one("thinking-effort", { metadata: { levelColors: "true" } }),
-    // How the footer draws them is the next one.
-    footer: [/^Thinking: .*high/],
-    broken: "c clears the row, though the help offers (c)olors",
-  },
-  {
-    feature: "the footer draws the colours of the levels",
-    start: one("thinking-effort", { metadata: { levelColors: "true" } }),
-    steps: ROW,
+    steps: [...ROW, ["c", "Clear every widget from Line 1?"], [ESC, "Edit Line 1"]],
     saved: {},
-    styled: ["[#875f87]Thinking: [#d7af00]high"],
-    broken: "it shows the bare codes, as in [38;5;178mhigh[39m",
+    footer: ["Thinking: high"],
   },
 ]);
+
+test.concurrent("Known bug: Thinking Effort offers c for (c)olors, and c asks to clear the row", () =>
+  edit(one("thinking-effort"), async (editor) => {
+    await press(editor, [...ROW, ["c", /\(level colors\)|Clear every widget/]]);
+    expectKnownBug(/\(level colors\)|Clear every widget/.exec(editor.screen())?.[0], { now: "Clear every widget", wanted: "(level colors)" });
+  }));
+
+test.concurrent("Known bug: the footer writes the codes of the level colours instead of using them", () =>
+  edit(one("thinking-effort", { metadata: { levelColors: "true" } }), async (_, home) => {
+    expectKnownBug(footerStyled(await readFooter(home, () => {}, () => true)), {
+      now: ["[#875f87]Thinking: [38;5;178mhigh[39m"],
+      wanted: ["[#875f87]Thinking: [#d7af00]high"],
+    });
+  }));
 
 check("Sandbox Status", [
   {
@@ -431,10 +441,10 @@ check("5h Reset Timer", timer("five-hour-reset-timer", "5h Reset Timer", "5h Res
 check("Weekly Reset Timer", timer("weekly-reset-timer", "Weekly Reset Timer", "Weekly Reset", { long: "3d 4hr 5m", short: "3d4h5m", hours: "76h5m", bar: "[███████░░░░░░░░░] 45.3%" }));
 
 for (const [type, name] of [["five-hour-reset-timer", "5h Reset Timer"], ["weekly-reset-timer", "Weekly Reset Timer"]] as const) {
-  test.concurrent.failing(`${name} > p names the line bar (it is the only bar the row does not name)`, () =>
+  test.concurrent(`Known bug: ${name} names every bar in the row but the line`, () =>
     edit(one(type, { metadata: { display: "slider-only" } }), async (editor) => {
       await press(editor, [...ROW, ["p", "━"]]);
-      expect(editor.screen()).toContain(`▶  ${name} (line bar)`);
+      expectKnownBug(/▶ {2}(.*)/.exec(editor.screen())?.[1], { now: name, wanted: `${name} (line bar)` });
     }));
 }
 

@@ -119,5 +119,7 @@ test("every command is there", () => {
   expect(usage).toContain("[--check]");
   expect(run("no-such-command").stderr).toBe(usage);
   // The usage leaves out what only Codex and the footer itself start.
-  for (const args of [["provider"], ["hook"]]) expect(run(...args), args[0]).toMatchObject({ status: 0, stderr: "" });
+  expect(run("provider")).toMatchObject({ status: 0, stderr: "" });
+  // The hook exits with 0 even when it fails, and then says so on stdout.
+  expect(run("hook")).toMatchObject({ status: 0, stderr: "", stdout: "" });
 });

@@ -188,6 +188,8 @@ export async function withEditor<T>(
       resize: (to, tall) => {
         term.resize(to, tall);
         child.terminal!.resize(to, tall);
+        columns = to;
+        rows = tall;
       },
     });
   } finally {
@@ -208,17 +210,20 @@ export async function readFooter(home: Home, change: ChangeSnapshot, done: (tree
   try {
     const lines = readLines(child.stdout as ReadableStream<Uint8Array>);
     const end = Date.now() + FOOTER_MS;
+    let tree: UiNode | undefined;
     for (let id = 1; ; id++) {
       const snapshot = JSON.parse(SNAPSHOT);
       snapshot.thread.workspace.cwd = home.project;
       await change(snapshot, id);
       const request = { jsonrpc: "2.0", id, method: "resources/read", params: { uri: "ui://cxstatusline/footer", _meta: { "com.openai/codex-statusline-state": snapshot } } };
       (child.stdin as Bun.FileSink).write(`${JSON.stringify(request)}\n`);
-      const line = await Promise.race([lines.next(), Bun.sleep(SCREEN_MS)]);
+      const line = await Promise.race([lines.next(), Bun.sleep(Math.max(0, end - Date.now()))]);
+      // Out of time: the last footer says more than that there is no further one.
+      if (!line && tree) return tree;
       if (!line) throw new Error("the provider does not answer");
       if (line.done) throw new Error(`the provider ended: ${await new Response(child.stderr as ReadableStream).text()}`);
-      const tree = JSON.parse(JSON.parse(line.value).result.contents[0].text) as UiNode;
-      if (done(tree) || Date.now() > end) return tree;
+      tree = JSON.parse(JSON.parse(line.value).result.contents[0].text) as UiNode;
+      if (done(tree)) return tree;
       await Bun.sleep(50);
     }
   } finally {

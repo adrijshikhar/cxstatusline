@@ -1,6 +1,6 @@
 /** Edit Lines: the rows, and the widgets in one of them. */
-import { expect, test } from "bun:test";
-import { BACKSPACE, bar, check, complaints, DOWN, edit, ENTER, ESC, LEFT, NEW, open, press, RIGHT, ROW, text, typing, UP, usePrograms, widget } from "./scenarios";
+import { test } from "bun:test";
+import { BACKSPACE, bar, check, complaints, DOWN, edit, ENTER, ESC, expectKnownBug, LEFT, NEW, open, press, RIGHT, ROW, text, TOO_DEEP, typing, UP, usePrograms, widget } from "./scenarios";
 
 usePrograms();
 
@@ -74,20 +74,25 @@ check("Edit Lines", [
   },
 ]);
 
-test.concurrent.failing("Edit Lines > a selects the row it added (the selection jumps between the rows for ever)", () =>
+test.concurrent("Known bug: a selects the row it added, and then the selection jumps between the rows for ever", () =>
   edit({ lines: [[text("alpha")]] }, async (editor) => {
     await press(editor, [...LINES, ["a", "▶  Line 2 (empty)"]]);
-    // React gives up counting, and complains, well within this second.
-    for (const end = Date.now() + 1_000; Date.now() < end; await Bun.sleep(10)) expect(editor.screen()).not.toContain("▶  Line 1");
-    expect(complaints(editor)).toEqual([]);
+    const selected = new Set<string>();
+    for (const end = Date.now() + 5_000; Date.now() < end && !(selected.size > 1 && complaints(editor).length > 0); await Bun.sleep(5)) {
+      selected.add(/▶ {2}(.*)/.exec(editor.screen())?.[1] ?? "nothing");
+    }
+    expectKnownBug({ selected: [...selected].sort(), complaints: complaints(editor) }, {
+      now: { selected: ["Line 1 (1 widget)", "Line 2 (empty)"], complaints: [TOO_DEEP] },
+      wanted: { selected: ["Line 2 (empty)"], complaints: [] },
+    });
   }));
 
 // A key held down over a slow connection arrives like this.
-test.concurrent.failing("Edit Line > keys that arrive together all count (only the last one does)", () =>
+test.concurrent("Known bug: of keys that arrive together only one counts", () =>
   edit({ lines: greek }, async (editor) => {
     await press(editor, [...ROW, [DOWN + DOWN, /▶ {2}Custom Text \((beta|gamma)\)/]]);
     for (const end = Date.now() + 1_000; !editor.screen().includes("▶  Custom Text (gamma)") && Date.now() < end;) await Bun.sleep(10);
-    expect(editor.screen()).toContain("▶  Custom Text (gamma)");
+    expectKnownBug(/▶ {2}(.*)/.exec(editor.screen())?.[1], { now: "Custom Text (beta)", wanted: "Custom Text (gamma)" });
   }));
 
 check("Edit Line", [

@@ -73,7 +73,7 @@ check("Powerline", [
       lines: [[
         text("alpha", { backgroundColor: "bgRed" }),
         // Drawn by lot from those that neither neighbour has. Black is never offered.
-        { id: NEW, type: "version", backgroundColor: expect.stringMatching(/^bg(?!Black$|Red$|Blue$)[A-Z]/) },
+        { id: NEW, type: "version", backgroundColor: expect.stringMatching(/^bg(Green|Yellow|Magenta|Cyan|White|Bright(Black|Red|Green|Yellow|Blue|Magenta|Cyan|White))$/) },
         text("beta", { backgroundColor: "bgBlue" }),
       ]],
     },
@@ -208,6 +208,13 @@ check("Powerline Themes", [
     feature: "Escape keeps the theme there was",
     start: { ...greek, ...powerline({ theme: "nord" }) },
     steps: [...THEMES, [DOWN, "Nord theme with aurora colors"], [DOWN, "Dark background with vibrant colors"], [ESC, "Themes (Nord)"]],
+    saved: {},
+    footer: [INSIDE],
+  },
+  {
+    feature: "c and then No copies nothing",
+    start: { ...greek, ...powerline({ theme: "nord" }) },
+    steps: [...THEMES, ["c", "Confirm Customization"], [DOWN, "▶  No"], [ENTER, "Powerline Theme Selection"], [ENTER, "Themes (Nord)"]],
     saved: {},
     footer: [INSIDE],
   },

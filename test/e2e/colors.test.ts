@@ -78,6 +78,8 @@ check("Colors", [
       ["c", "Clear all widget styling?"],
       [DOWN, "▶  No"],
       [ENTER, "Colors — Line 1"],
+      // Still red and bold, or b would not leave it red and thin.
+      ["b", alpha("160")],
       ["c", "Clear all widget styling?"],
       [ENTER, "Colors — Line 1"],
     ],

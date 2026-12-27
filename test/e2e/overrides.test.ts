@@ -1,6 +1,6 @@
 /** Global Overrides and Terminal Width: what holds for every row. */
-import { expect, test } from "bun:test";
-import { BACKSPACE, bar, BASE, check, DOWN, edit, ENTER, ESC, halfIdle, LEFT, open, press, RIGHT, type Scenario, type Step, text, typing, UP, usePrograms, widget } from "./scenarios";
+import { test } from "bun:test";
+import { BACKSPACE, bar, BASE, check, DOWN, edit, ENTER, ESC, expectKnownBug, halfIdle, LEFT, open, press, RIGHT, type Scenario, type Step, text, typing, UP, usePrograms, widget } from "./scenarios";
 
 usePrograms();
 
@@ -48,7 +48,7 @@ check("Global Overrides", [
       [ESC, "Number Formatting: customized (n)"],
     ],
     saved: { numberFormat: { token: { style: "whole" }, speed: { style: "compact" }, percent: { style: "whole" }, memory: { style: "whole" } } },
-    footer: [/^Ctx: 19k \| Out: 1k t\/s \| Ctx\(u\) Used: 9% \| Mem: \d+[GM]\/\d+G$/],
+    footer: [/^Ctx: 19k \| Out: 1k t\/s \| Ctx\(u\) Used: 9% \| Mem: \d+[GM]\/\d+[GM]$/],
   },
   {
     feature: "p sets the padding, d its side",
@@ -185,12 +185,12 @@ const LEAVING = [
   ["Lines", [...open("Lines", "Edit Lines"), ["m", "[MOVE MODE]"], [DOWN, "◆  Line 2"], [ENTER, "Enter to edit; (a)dd"]]],
 ] as const satisfies readonly (readonly [string, readonly Step[]])[];
 for (const [entry, change] of LEAVING) {
-  test.concurrent.failing(`${entry} > Escape does what the screen says (it says cancel, and keeps the changes)`, () =>
+  test.concurrent(`Known bug: ${entry} says that Escape cancels, and it keeps the changes`, () =>
     edit({ lines: [pair.lines[0], []] }, async (editor) => {
       await press(editor, change);
       const cancels = editor.screen().includes("Escape to cancel");
       await press(editor, [[ESC, "Main Menu"]]);
-      expect(cancels && editor.screen().includes("(unsaved changes)")).toBe(false);
+      expectKnownBug(cancels && editor.screen().includes("Main Menu (unsaved changes)"), { now: true, wanted: false });
     }));
 }
 

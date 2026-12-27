@@ -24,15 +24,16 @@ function install(dir: string): string {
   return program(dir, 'cxstatusline');
 }
 
-// Fake package managers come first, so the real ones are never run.
+// Nothing but these folders: a copy installed on this machine must not count, nor its package managers run.
 function usePath(...dirs: string[]): void {
-  process.env.PATH = [...['tools', ...dirs].map((dir) => path.join(root, dir)), '/usr/bin', '/bin'].join(':');
+  fs.symlinkSync(Bun.which('which')!, path.join(root, 'tools', 'which'));
+  process.env.PATH = ['tools', ...dirs].map((dir) => path.join(root, dir)).join(':');
 }
 
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'cxs-path-'));
-  program('tools', 'npm', `echo '${root}/npm'`);
-  program('tools', 'bun', `echo '${root}/bun/bin'`);
+  program('tools', 'npm', 'echo "${0%/tools/npm}/npm"');
+  program('tools', 'bun', 'echo "${0%/tools/bun}/bun/bin"');
 });
 
 afterEach(() => {

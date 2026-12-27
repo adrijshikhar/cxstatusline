@@ -57,6 +57,7 @@ test.concurrent("Export goes to a path of one's own, says when it cannot, and Es
       [ESC, "Main Menu"],
     ]);
     expect(existsSync(file)).toBe(false);
+    expect(existsSync(file.slice(0, -1))).toBe(false);
     await press(editor, [...EXPORT, [BACKSPACE, /\.export\.jso *$/m], ["5", ".export.jso5"], [ENTER, `Exported to ${settingsFile(home)}.export.jso5`]]);
     expect(JSON.parse(readFileSync(`${settingsFile(home)}.export.jso5`, "utf8"))).toEqual({ ...BASE, ...greek });
   }));
