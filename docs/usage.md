@@ -9,7 +9,7 @@ Configure everything interactively by running `cxstatusline` with no arguments. 
 
 ## Widget catalog
 
-36 widgets across one to three rows. Type IDs match ccstatusline's, so a ccstatusline preset imports
+34 widgets across one to three rows, plus two layout separators. Type IDs match ccstatusline's, so a ccstatusline preset imports
 without translation; widgets it has that Codex cannot support are reported and skipped on import.
 ### Core
 

@@ -31,7 +31,7 @@
 - **🌿 Git Status & Branch**: Always see current branch and unstaged/staged change counters (`+42, -10`) directly in your Codex prompt.
 - **🎨 Powerline Themes & ANSI Colors**: Choose from built-in Powerline separators (arrows, angled, curved, flame), 16/256/TrueColor palettes, or design custom rows.
 - **🖥️ Interactive Terminal TUI**: Configure your layout visually inside your terminal (`cxstatusline`) or in the web playground.
-- **🧩 36 Built-in Widgets**: From token speed to session clocks, working directory, and custom shell command outputs.
+- **🧩 34 Built-in Widgets**: From token speed to session clocks, working directory, and custom shell command outputs.
 
 *Note: cxstatusline is an independent open-source project and is not affiliated with or endorsed by OpenAI.*
 
@@ -97,7 +97,7 @@ For automated scripting, `cxstatusline render` reads a JSON payload on stdin and
 
 ## 🧩 Widgets Catalog
 
-Includes 36 modular widgets across several categories:
+Includes 34 modular widgets across several categories:
 - **Telemetry & Models**: Active model, reasoning effort, context token progress, token speed (input/output/total).
 - **Git & Workspace**: Branch, dirty indicators, staged/unstaged diff stats, current working directory.
 - **Session & Limits**: 5-hour & weekly usage quotas, reset countdown timers, session clock, and duration.
