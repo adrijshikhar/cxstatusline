@@ -103,7 +103,7 @@ describe("WeeklyResetTimerWidget", () => {
   test("handles missing resetAt and errors", () => {
     const missingContext: RenderContext = { ...baseContext, usageData: undefined };
     const item: WidgetItem = { id: "w", type: "weekly-reset-timer" };
-    expect(widget.render(item, missingContext, DEFAULT_SETTINGS)).toBe("Weekly Reset: [Loading]");
+    expect(widget.render(item, missingContext, DEFAULT_SETTINGS)).toBeNull();
 
     const errorContext: RenderContext = {
       ...baseContext,
@@ -123,9 +123,9 @@ describe("WeeklyResetTimerWidget", () => {
     expect(widget.render(item, { ...baseContext, usageData: { error: "api-error" } }, DEFAULT_SETTINGS)).toBeNull();
   });
 
-  test("keeps placeholders when no-data state is off", () => {
+  test("shows only the error when no-data state is off", () => {
     const item: WidgetItem = { id: "1", type: "weekly-reset-timer" };
-    expect(widget.render(item, { ...baseContext, usageData: undefined }, DEFAULT_SETTINGS)).toBe("Weekly Reset: [Loading]");
+    expect(widget.render(item, { ...baseContext, usageData: undefined }, DEFAULT_SETTINGS)).toBeNull();
     expect(widget.render(item, { ...baseContext, usageData: { error: "api-error" } }, DEFAULT_SETTINGS)).toBe("[API Error]");
   });
 

@@ -8,14 +8,14 @@ import { constants } from "node:os";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { writeFileAtomic } from "../atomic";
-import { readUpstreamVersion } from "../codex/upstream";
+import { readUpstreamVersion, resolveUpstream } from "../codex/upstream";
 import type { Env, Runner } from "../env";
 import { clearDaemonCopy, type Cleared, STOP_IT } from "../legacy/daemon-copy";
-import { hasPatchedSetup, MOVING, REVIEW_HOOKS, undoPatched } from "../legacy/patched-setup";
+import { codexToRestore, hasPatchedSetup, isOurWrapper, MOVING, REVIEW_HOOKS, undoPatched } from "../legacy/patched-setup";
 import { backUp, backupNote } from "../native/backup";
 import type { CodexClient, openCodex } from "../native/codex-client";
 import { changeConfig, type ChangeResult, inlineTableIn } from "../native/config-change";
-import { type NativeState, readNativeState } from "../native/native-state";
+import { type NativeState, readNativeState, stateFileToRead } from "../native/native-state";
 import {
   buildRegistration, confirm, OURS, readAlternateScreen, readConfig, readSelection, registrationEdits,
   type Registration, type Selection,
@@ -23,7 +23,7 @@ import {
 import { settingsReader } from "../native/settings-file";
 import type { Paths } from "../paths";
 import { word } from "../sh";
-import { compareSemver, parseSemver } from "../version";
+import { compareSemver, parseSemver, type SemVer } from "../version";
 import { codexToUse, daemonNote, MINIMUM_CODEX, providerProblem, reasonOf, serverEnv, TIMEOUT_MS } from "./codex-check";
 
 export interface InstallDeps {
@@ -58,6 +58,21 @@ interface Supported {
   readonly untouched: string;
 }
 
+const versionOf = (bin: string, deps: InstallDeps): SemVer | null =>
+  readUpstreamVersion(bin, (cmd, args) => deps.run(cmd, args, { timeoutMs: TIMEOUT_MS }));
+
+const tooOld = (version: SemVer): boolean => compareSemver(version, parseSemver(MINIMUM_CODEX)!) < 0;
+
+const updateCommand = (bin: string): string => `\`${word(bin)} update\``;
+
+/** Null when the user agrees to updating this old Codex, otherwise the line that refuses. */
+async function updateRefused(bin: string, version: SemVer, yes: boolean, untouched: string, deps: InstallDeps): Promise<string | null> {
+  const update = updateCommand(bin);
+  const question = `Your own Codex is ${version.raw}, and the footer needs ${MINIMUM_CODEX} or later. Update it now with ${update}?`;
+  if (yes || (deps.isTTY && (await deps.ask(question)))) return null;
+  return `Codex ${version.raw} at ${bin} is older than ${MINIMUM_CODEX}.${after(untouched)} Update it with ${update}, then run \`cxstatusline install\` again.`;
+}
+
 /** The Codex to install into, updated first if the user agrees; or the exit code. */
 async function supportedCodex(yes: boolean, untouched: string, deps: InstallDeps, updated = false): Promise<Supported | number> {
   const refuse = (line: string): number => {
@@ -69,19 +84,17 @@ async function supportedCodex(yes: boolean, untouched: string, deps: InstallDeps
     return refuse(`cxstatusline needs Codex ${MINIMUM_CODEX} or later: ${codex.problem}.${after(untouched)} Install Codex, then run \`cxstatusline install\` again.`);
   }
   const { bin } = codex;
-  const version = readUpstreamVersion(bin, (cmd, args) => deps.run(cmd, args, { timeoutMs: TIMEOUT_MS }));
+  const version = versionOf(bin, deps);
   if (!version) return refuse(`\`${word(bin)} --version\` gave no version.${after(untouched)} Reinstall Codex, then run \`cxstatusline install\` again.`);
-  if (compareSemver(version, parseSemver(MINIMUM_CODEX)!) >= 0) {
+  if (!tooOld(version)) {
     return { bin, untouched: updated ? `Codex was updated to ${version.raw}.${after(untouched)}` : untouched };
   }
   if (updated) {
     return refuse(`Codex ${version.raw} at ${bin} is still older than ${MINIMUM_CODEX} after the update.${after(untouched)} Update Codex, then run \`cxstatusline install\` again.`);
   }
-  const update = `\`${word(bin)} update\``;
-  const question = `Your own Codex is ${version.raw}, and the footer needs ${MINIMUM_CODEX} or later. Update it now with ${update}?`;
-  if (!yes && !(deps.isTTY && (await deps.ask(question)))) {
-    return refuse(`Codex ${version.raw} at ${bin} is older than ${MINIMUM_CODEX}.${after(untouched)} Update it with ${update}, then run \`cxstatusline install\` again.`);
-  }
+  const refused = await updateRefused(bin, version, yes, untouched, deps);
+  if (refused !== null) return refuse(refused);
+  const update = updateCommand(bin);
   if (deps.run(bin, ["update"], { interactive: true }).status !== 0) {
     const left = untouched === UNCHANGED ? "so cxstatusline changed nothing." : untouched;
     return refuse(`${update} failed. ${left} Update Codex, then run \`cxstatusline install\` again.`);
@@ -115,10 +128,12 @@ async function blockedBeforeMove(deps: InstallDeps): Promise<string | null> {
  * `previous` is what was selected right before this install. Our own selection says nothing about
  * that, so then the stored answer stays.
  */
-function rememberPrevious(file: string, selection: Selection | null): void {
-  const stored = readNativeState(file);
+function rememberPrevious(paths: Paths, selection: Selection | null): void {
+  const file = paths.nativeStateFile;
+  const source = stateFileToRead(paths);
+  const stored = readNativeState(source);
   const previous = isDeepStrictEqual(selection, OURS) ? (stored?.previous ?? null) : selection;
-  if (stored && isDeepStrictEqual(stored.previous, previous)) return;
+  if (source === file && stored && isDeepStrictEqual(stored.previous, previous)) return;
   const state: NativeState = { version: 1, previous };
   writeFileAtomic(file, `${JSON.stringify(state, null, 2)}\n`);
 }
@@ -132,7 +147,7 @@ async function register(writer: CodexClient, open: () => Promise<CodexClient>, r
   const file = deps.paths.nativeStateFile;
   const stored = readText(file);
   // Before the configuration, so a kill in between loses nothing.
-  rememberPrevious(file, await readSelection(writer));
+  rememberPrevious(deps.paths, await readSelection(writer));
   const result = await changeConfig({
     writer,
     open,
@@ -170,14 +185,14 @@ function notes(rows: number, screen: string | null, bin: string, copyLeft: boole
   if (daemon !== null) deps.say(daemon.text);
 }
 
-async function sayWhatNext(client: CodexClient, bin: string, copyLeft: boolean, deps: InstallDeps): Promise<void> {
+async function sayWhatNext(client: CodexClient, configFile: string, bin: string, copyLeft: boolean, deps: InstallDeps): Promise<void> {
   try {
     const rows = settingsReader(deps.paths.settingsFile)().lines.filter((line) => line.length > 0).length;
     notes(rows, await readAlternateScreen(client), bin, copyLeft, deps);
   } catch {
     // The footer is set up: a note that cannot be worked out is left out, not reported as a failure.
   }
-  deps.say("Start a new Codex conversation to see your footer.");
+  deps.say(`The footer is on in ${configFile}. Start a new Codex conversation to see it.`);
 }
 
 /**
@@ -210,11 +225,15 @@ async function selectionNow(deps: InstallDeps): Promise<Selection | null | undef
   }
 }
 
-/**
- * Takes the patched build out. The exit code when that stops the run, otherwise whether the user
- * has already agreed to what `install` replaces.
- */
-async function move(yes: boolean, save: () => void, deps: InstallDeps): Promise<number | { readonly agreed: boolean }> {
+interface Moved {
+  /** The user has already agreed to what `install` replaces. */
+  readonly agreed: boolean;
+  /** The user has already agreed to updating their old Codex. */
+  readonly update: boolean;
+}
+
+/** Takes the patched build out. The exit code when that stops the run. */
+async function move(yes: boolean, save: () => void, deps: InstallDeps): Promise<number | Moved> {
   const blocked = await blockedBeforeMove(deps);
   if (blocked !== null) {
     deps.say(blocked);
@@ -223,6 +242,18 @@ async function move(yes: boolean, save: () => void, deps: InstallDeps): Promise<
   const selection = await selectionNow(deps);
   const stopped = selection === undefined ? null : await keepOther(selection, yes, UNCHANGED, deps);
   if (stopped !== null) return stopped;
+  // Asked now, because refusing costs nothing yet; updated only after the undo, so that Codex's
+  // updater cannot replace our launcher.
+  const own = codexToRestore(deps.paths) ?? resolveUpstream(deps.paths, deps.env, isOurWrapper);
+  const version = own === null ? null : versionOf(own, deps);
+  const update = version !== null && tooOld(version);
+  if (update) {
+    const refused = await updateRefused(own!, version, yes, UNCHANGED, deps);
+    if (refused !== null) {
+      deps.say(refused);
+      return 1;
+    }
+  }
   save();
   deps.say(MOVING);
   const failure = undoPatched(deps, "install");
@@ -231,7 +262,7 @@ async function move(yes: boolean, save: () => void, deps: InstallDeps): Promise<
     return 1;
   }
   deps.say(REVIEW_HOOKS);
-  return { agreed: yes || selection !== undefined };
+  return { agreed: yes || selection !== undefined, update };
 }
 
 async function turnOn(open: () => Promise<CodexClient>, { bin, untouched }: Supported, replace: boolean, save: () => void, deps: InstallDeps): Promise<number> {
@@ -262,7 +293,7 @@ async function turnOn(open: () => Promise<CodexClient>, { bin, untouched }: Supp
         : `Codex will not show the footer: ${result.reason}. ${result.note}${after(untouched)}${backupNote(deps.paths)}`);
       return result.signal ? 128 + constants.signals[result.signal] : 1;
     }
-    await sayWhatNext(writer, bin, (await clearCopy(bin, deps)).left, deps);
+    await sayWhatNext(writer, file, bin, (await clearCopy(bin, deps)).left, deps);
     return 0;
   });
 }
@@ -296,7 +327,7 @@ export async function runInstall(flags: { readonly yes: boolean }, deps: Install
     const save = saver(deps);
     const moved = hasPatchedSetup(deps.paths) ? await move(flags.yes, save, deps) : null;
     if (typeof moved === "number") return moved;
-    const found = (codex = await supportedCodex(flags.yes, moved ? BACK : UNCHANGED, deps));
+    const found = (codex = await supportedCodex(flags.yes || moved?.update === true, moved ? BACK : UNCHANGED, deps));
     if (typeof found === "number") return found;
     const open = () => deps.openCodex(found.bin, deps.env as NodeJS.ProcessEnv);
     return await turnOn(open, found, moved?.agreed ?? flags.yes, save, deps);

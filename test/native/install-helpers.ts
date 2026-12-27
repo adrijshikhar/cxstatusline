@@ -14,7 +14,8 @@ const FAKE_CODEX = resolve(import.meta.dir, "../fixtures/fake-codex.mjs");
 const FAKE_PROVIDER = resolve(import.meta.dir, "../fixtures/fake-provider.ts");
 export const OURS = { server: "cxstatusline", tool: "statusline" };
 export const THEIRS = { server: "other", tool: "footer" };
-export const DONE = "Start a new Codex conversation to see your footer.";
+export const done = (m: { readonly configFile: string }): string =>
+  `The footer is on in ${m.configFile}. Start a new Codex conversation to see it.`;
 
 /** What was said, without where the backup went: the tests for that are their own. */
 export const plain = (said: readonly string[]): string[] => said
@@ -53,6 +54,8 @@ function leavePatched(paths: Paths, stock: string): void {
   symlinkSync(generation, paths.currentGeneration);
   executable(paths.wrapperPath, generationWrapperScript(paths.currentGeneration, "/cx"));
   installHook(paths.hooksFile, "/cx");
+  mkdirSync(paths.stateDir, { recursive: true });
+  writeFileSync(join(paths.stateDir, "state.json"), JSON.stringify({ version: 1, launcher_restore: { kind: "symlink", target: stock } }));
 }
 
 /** What `cxstatusline@0.26.0 revert` does to that. */

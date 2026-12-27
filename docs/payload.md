@@ -21,7 +21,7 @@ of Codex's snapshot.
 | Key | Type | Source in the footer |
 |---|---|---|
 | `payload_version` | `1` | constant |
-| `model.name` | string | `thread.model.display_name` |
+| `model.name` | string | `thread.model.display_name`, or `thread.model.id` without one |
 | `model.reasoning` | string | `thread.model.reasoning_level` |
 | `git.branch` | string | `git`, run in the background |
 | `git.changes` | `{additions, deletions}` | `git`: committed changes against the default branch |

@@ -45,7 +45,7 @@ Codex reads the footer about once a second. The model never sees cxstatusline, a
 
 1. Checks that cxstatusline is installed permanently, not run from `npx`.
 2. Copies the files it is about to change to a dated backup folder, right before the first change.
-3. If a patched Codex from cxstatusline 0.26 or earlier is present, puts your own Codex back by running `npx cxstatusline@0.26.0 revert`.
+3. If a patched Codex from cxstatusline 0.26 or earlier is present, puts your own Codex back by running `npx cxstatusline@0.26.0 revert`. If your own Codex is older than 0.178.0, it asks about updating it before this step, and changes nothing on a no; the update itself runs afterwards.
 4. Finds your Codex and checks that it is 0.178.0 or later, offering to update an older one.
 5. Registers cxstatusline with Codex and selects it as the footer, through Codex itself. If another footer tool is selected, it asks first (`-y` answers yes).
 6. Checks with Codex that the footer is set up, and undoes the change if it is not.
@@ -57,7 +57,7 @@ Then start a new Codex conversation. Conversations that Codex's background serve
 | File | Contents |
 |---|---|
 | `~/.config/cxstatusline/settings.json` (or under `XDG_CONFIG_HOME`) | Your layout, shared with the editor |
-| `~/.local/state/cxstatusline/native.json` | What was selected before |
+| `~/.local/state/cxstatusline/native-<id>.json` | What was selected before, one file for each Codex home |
 | `~/.local/state/cxstatusline/backup/<date and time>/` | Your files from before `install` or `revert` changed them |
 | Codex's `config.toml` | `mcp_servers.cxstatusline` and `tui.status_line_provider`, written by Codex |
 

@@ -45,7 +45,8 @@ const MESSAGE: readonly Step[] = [
 
 /** A second footer would be drawn by now. */
 const SETTLE: Step = { pause: 1500 };
-const DONE = "Start a new Codex conversation to see your footer.";
+const done = (home: Home): string =>
+  `The footer is on in ${join(home.codexHome, "config.toml")}. Start a new Codex conversation to see it.`;
 const footers = (screen: string): number => screen.split(MARK).length - 1;
 const patched = (result: RunResult): boolean => result.processes.some((p) => p.includes("/generations/"));
 
@@ -134,8 +135,10 @@ describe.skipIf(process.platform !== "darwin" || process.arch !== "arm64")("movi
     const { code, out } = await cx(home, "install");
     expect(code, out).toBe(1);
     expect(out).toContain(" update`, then run `cxstatusline install` again.");
-    expect(movedOver(home)).toBe(true);
-    expect(await version(home)).toBe(`codex-cli ${OLD_CODEX}`);
+    // Refused before anything was taken away.
+    expect(movedOver(home)).toBe(false);
+    expect(out).not.toContain("The patched Codex is gone");
+    expect(await version(home)).toBe(`codex-cli ${PATCHED}`);
     expect(registered(home)).toBe(false);
   }), TIMEOUT);
 
@@ -161,7 +164,7 @@ describe.skipIf(process.platform !== "darwin" || process.arch !== "arm64")("movi
     expect(result.failed && `${result.failed}\n${result.screen}`).toBeUndefined();
     expect(patched(result)).toBe(true);
     expect(footers(result.screen)).toBe(1);
-    expect(out).toContain(DONE);
+    expect(out).toContain(done(home));
     expect(movedOver(home)).toBe(true);
   }), TIMEOUT);
 

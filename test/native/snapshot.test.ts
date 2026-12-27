@@ -72,6 +72,12 @@ describe("toPayload", () => {
     expect(toPayload({ thread: { id: ID } }, {})).toStrictEqual({ payload_version: 1, session: { id: ID } });
   });
 
+  it("names the model by its id when there is no display name", () => {
+    const snapshot = fixture();
+    delete snapshot.thread.model.display_name;
+    expect(toPayload(snapshot, FACTS).model).toEqual({ name: "gpt-5.6-terra", reasoning: "high" });
+  });
+
   it("survives anything", () => {
     const wrong = {
       account: { rate_limits: "none" },

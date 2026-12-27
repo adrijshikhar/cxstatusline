@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readlinkSync, realpathSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import type { Env } from "./env";
@@ -8,8 +9,10 @@ export interface Paths {
   readonly configDir: string;
   readonly settingsFile: string;
   readonly stateDir: string;
-  /** What `install` has to remember: the provider selected before ours. */
+  /** What `install` has to remember: the provider selected before ours. One file per Codex home. */
   readonly nativeStateFile: string;
+  /** Where 0.27.0 kept that, one file for all Codex homes. Read and removed, never written. */
+  readonly sharedStateFile: string;
   readonly libexecDir: string;
   /** One immutable directory per installed pair. Never reused, never rewritten. */
   readonly generationsDir: string;
@@ -48,7 +51,13 @@ export function resolvePaths(env: Env): Paths {
     commandCacheDir,
     settingsFile: join(configDir, "settings.json"),
     stateDir,
-    nativeStateFile: join(stateDir, "native.json"),
+    // Homes can share the state folder; each still has its own answer. Worked out only when asked
+    // for: the footer resolves paths too and never needs it.
+    get nativeStateFile() {
+      const homeId = createHash("sha256").update(realFile(resolve(codexHome))).digest("hex").slice(0, 12);
+      return join(stateDir, `native-${homeId}.json`);
+    },
+    sharedStateFile: join(stateDir, "native.json"),
     libexecDir,
     // Deliberately siblings: `rename(2)` of the pointer is only atomic within one filesystem.
     generationsDir: join(libexecDir, "generations"),

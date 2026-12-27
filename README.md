@@ -74,6 +74,7 @@ Then start a new Codex conversation. You do not need to open `/statusline`.
 - `cxstatusline install` registers the footer with Codex and selects it. If another footer tool is selected, it asks first. Pass `-y` to answer yes.
 - Install globally, not with `npx`. Codex starts the footer from the installed files, so a temporary copy would disappear.
 - Before their first change, `install` and `revert` copy Codex's `config.toml` and `hooks.json` and your `settings.json` to a dated folder under `~/.local/state/cxstatusline/backup/`, and say where. Nothing is restored or deleted from there for you.
+- Codex homes are separate: with several (`CODEX_HOME`), run `cxstatusline install` once in each.
 - `cxstatusline doctor` checks the setup and changes nothing.
 
 ## 🎛️ Configure
@@ -145,7 +146,7 @@ Codex has its own status line feature: it asks a "status line provider" for the 
 - Git, pull request and custom commands run in the background, so a slow one never blocks the footer.
 - cxstatusline itself contacts only the npm registry, when you run `cxstatusline update`, or `install` or `revert` on a patched setup. The pull request widget runs your own `gh`.
 - Settings are in `~/.config/cxstatusline/settings.json`, or under `XDG_CONFIG_HOME`.
-- What was selected before is kept in `~/.local/state/cxstatusline/native.json`.
+- What was selected before is kept in `~/.local/state/cxstatusline/native-<id>.json`, one file for each Codex home.
 - Codex writes two entries in its `config.toml`: `mcp_servers.cxstatusline` and `tui.status_line_provider`.
 
 👉 For the design and a deeper look, see **[wiki.md](wiki.md)**.

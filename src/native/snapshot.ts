@@ -125,7 +125,7 @@ export function toPayload(snapshot: unknown, facts: LocalFacts): PayloadV1 {
   const thread = obj(root.thread);
   const model = obj(thread.model);
   const parts = {
-    model: present({ name: str(model.display_name), reasoning: str(model.reasoning_level) }),
+    model: present({ name: str(model.display_name) ?? str(model.id), reasoning: str(model.reasoning_level) }),
     git: present({ branch: facts.branch, changes: facts.changes, pr: facts.pr }),
     usage: usage(thread, obj(root.account)),
     session: present({
