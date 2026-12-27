@@ -352,11 +352,12 @@ describe("cxstatusline provider", () => {
       `provider memory: ${early.toFixed(1)} MB after 200 reads, ${late.toFixed(1)} MB after 10000; bare node ${node.toFixed(1)} MB`,
     );
     // Counted over bare Node, whose own size differs by 12 MB between versions. ink and React,
-    // or the rest of the CLI, would each add more than the room left here.
-    expect(early - node).toBeLessThan(34);
+    // or the rest of the CLI, would each add more than the room left here: 25 to 35 MB without them,
+    // depending on the machine and the version, and about 49 MB with them.
+    expect(early - node).toBeLessThan(40);
     expect(late - early).toBeLessThan(25);
-    // What the footer may take on any Node we run on.
-    expect(late).toBeLessThan(100);
+    // What the footer may take on any Node we run on: up to 99.5 MB seen, on Node 26 in CI.
+    expect(late).toBeLessThan(110);
   });
 
   it("gives the version of the build, as --version does", async () => {

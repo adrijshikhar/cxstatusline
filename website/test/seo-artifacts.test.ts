@@ -52,12 +52,17 @@ describe("SEO Artifacts and Discovery Verification", () => {
 
   test("page and llms.txt text describe the native footer only", () => {
     const retired = /patch|prebuilt|pre-built|compil|--codex-version|request-version|patch-fails/i;
-    const html = readFileSync(join(distDir, "index.html"), "utf-8");
-    const head = html.match(/<head[\s\S]*?<\/head>/)![0].replace(/<style[\s\S]*?<\/style>|<script(?![^>]*ld\+json)[\s\S]*?<\/script>/g, "");
-    const body = html.match(/<body[\s\S]*<\/body>/)![0].replace(/<(script|style)[\s\S]*?<\/\1>/g, "");
-    expect(head).not.toMatch(retired);
-    expect(body.replace(/<[^>]+>/g, " ")).not.toMatch(retired);
-    expect(body).not.toMatch(/request-version|patch-fails/);
+    const page = new HTMLRewriter()
+      .on("style, script:not([type='application/ld+json'])", { element: (element) => { element.remove(); } })
+      .transform(readFileSync(join(distDir, "index.html"), "utf-8"));
+    let text = "";
+    new HTMLRewriter()
+      .on("body", { text: (chunk) => { text += chunk.lastInTextNode ? `${chunk.text} ` : chunk.text; } })
+      .transform(page);
+    expect(page.match(/<head[\s\S]*?<\/head>/)![0]).not.toMatch(retired);
+    expect(text).toContain("Codex");
+    expect(text).not.toMatch(retired);
+    expect(page).not.toMatch(/request-version|patch-fails/);
     for (const llms of [join(distDir, "llms.txt"), join(import.meta.dir, "../../llms.txt")]) {
       const content = readFileSync(llms, "utf-8");
       expect(content).not.toMatch(retired);
