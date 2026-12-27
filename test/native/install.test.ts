@@ -230,17 +230,23 @@ describe("install: from the patched build", () => {
     expect(replaced.config().tui.status_line_provider).toEqual(OURS);
   });
 
+  /** On PATH, so it is found while the patched build is still there. */
+  const oldOwn = { codex: "usr-bin/codex", state: { version: "0.154.0", update: { version: "0.180.0" } } };
+
   test("offers to update the user's own old Codex once it is back", async () => {
-    const m = patched({ state: { version: "0.154.0", update: { version: "0.180.0" } }, answer: true });
+    const m = patched({ ...oldOwn, answer: true });
     expect(await install(m)).toBe(0);
+    expect(m.asked).toHaveLength(1);
     expect(m.ran.indexOf(OLD_REVERT)).toBeLessThan(m.ran.findIndex((c) => c.endsWith(" update")));
     expect(m.said.at(-1)).toBe(DONE);
   });
 
-  test("says the footer is off when that update is declined", async () => {
-    const m = patched({ state: { version: "0.154.0" } });
-    expect(await install(m)).toBe(1);
-    expect(m.said.at(-1)).toContain(`is older than 0.178.0. ${BACK} Update it with `);
+  test.each([["is declined", true], ["cannot be asked about", false]])("leaves the patched build when that update %s", async (_, isTTY) => {
+    const m = patched(oldOwn);
+    expect(await install(m, { isTTY })).toBe(1);
+    expect(m.asked).toHaveLength(isTTY ? 1 : 0);
+    expect(m.said.at(-1)).toContain("is older than 0.178.0. Update it with ");
+    expectStillPatched(m);
   });
 
   test("removes the background server's patched copy after the move", async () => {
