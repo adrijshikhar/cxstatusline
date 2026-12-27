@@ -72,39 +72,8 @@ export function getLevelColor(item: WidgetItem, level: TranscriptThinkingEffort,
     return (colorLevel === 'ansi16' ? DEFAULT_LEVEL_COLORS_ANSI16[level] : undefined) ?? DEFAULT_LEVEL_COLORS[level];
 }
 
-// A null color restores the level's default
-export function setLevelColor(item: WidgetItem, level: TranscriptThinkingEffort, color: string | null): WidgetItem {
-    return setMetadataValue(item, `${LEVEL_COLOR_KEY_PREFIX}${level}`, color);
-}
-
-// Accepts what people naturally type for a custom color (#ff8800, ff8800,
-// 208) as well as the stored hex:/ansi256: forms; null when it isn't one
-export function parseCustomColor(input: string): string | null {
-    const value = input.trim();
-    const hex = /^(?:hex:|#)?([0-9a-f]{6})$/i.exec(value)?.[1];
-    if (hex) {
-        return `hex:${hex}`;
-    }
-
-    const ansi256 = /^(?:ansi256:)?(\d{1,3})$/.exec(value)?.[1];
-    if (ansi256 && Number(ansi256) <= 255) {
-        return `ansi256:${ansi256}`;
-    }
-
-    return null;
-}
-
 export function getBracketColorMode(item: WidgetItem): BracketColorMode {
     return item.metadata?.[BRACKET_COLOR_KEY] === 'widget' ? 'widget' : 'effort';
-}
-
-export function setBracketColorMode(item: WidgetItem, mode: BracketColorMode): WidgetItem {
-    return setMetadataValue(item, BRACKET_COLOR_KEY, mode === 'widget' ? 'widget' : null);
-}
-
-export function resetLevelColors(item: WidgetItem): WidgetItem {
-    const colorKeys = Object.keys(item.metadata ?? {}).filter(key => key.startsWith(LEVEL_COLOR_KEY_PREFIX));
-    return removeMetadataKeys(item, [...colorKeys, BRACKET_COLOR_KEY]);
 }
 
 export interface EffortDisplay {

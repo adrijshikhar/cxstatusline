@@ -21,12 +21,6 @@ export interface GitChangeCounts {
   readonly insertions?: number;
 }
 
-export interface GitFileStatusCounts {
-  staged: number;
-  unstaged: number;
-  untracked: number;
-}
-
 export type GitRunner = (args: string[], cwd: string) => string;
 
 interface GitRepoMetadata {
@@ -557,17 +551,6 @@ export function clearGitCache(): void {
   gitCommandCache.clear();
 }
 
-export function isInsideGitWorkTree(context: RenderContext): boolean {
-  return runGit('rev-parse --is-inside-work-tree', context) === 'true';
-}
-
-const BRANCH_REF_PREFIX = 'refs/heads/';
-
-export function getGitBranch(context: RenderContext): string | null {
-  const ref = runGit('symbolic-ref HEAD', context);
-  return ref?.startsWith(BRANCH_REF_PREFIX) ? ref.slice(BRANCH_REF_PREFIX.length) : ref;
-}
-
 export function getGitShortSha(context: RenderContext): string | null {
   return runGit('rev-parse --short HEAD', context);
 }
@@ -579,18 +562,6 @@ export function parseDiffShortStat(stat: string): GitChangeCounts {
   return {
     additions: insertMatch?.[1] ? parseInt(insertMatch[1], 10) : 0,
     deletions: deleteMatch?.[1] ? parseInt(deleteMatch[1], 10) : 0,
-  };
-}
-
-export function getGitChangeCounts(context: RenderContext): { insertions: number; deletions: number } {
-  const unstagedStat = runGit('diff --shortstat', context) ?? '';
-  const stagedStat = runGit('diff --cached --shortstat', context) ?? '';
-  const unstagedCounts = parseDiffShortStat(unstagedStat);
-  const stagedCounts = parseDiffShortStat(stagedStat);
-
-  return {
-    insertions: unstagedCounts.additions + stagedCounts.additions,
-    deletions: unstagedCounts.deletions + stagedCounts.deletions,
   };
 }
 

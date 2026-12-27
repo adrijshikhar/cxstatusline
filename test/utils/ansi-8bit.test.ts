@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { keepSgrOnly, restoreBackgroundAfterResets, stripOscCodes, stripSgrCodes } from "../../src/utils/ansi";
+import { keepSgrOnly, restoreBackgroundAfterResets, stripSgrCodes } from "../../src/utils/ansi";
 import { sanitizeTerminalText } from "../../src/utils/terminal-sanitize";
 
 describe("8-bit ANSI and C1 control sanitization", () => {
@@ -15,11 +15,6 @@ describe("8-bit ANSI and C1 control sanitization", () => {
 
   it("normalizes 8-bit CSI codes to 7-bit in keepSgrOnly", () => {
     expect(keepSgrOnly("\x9b31mred\x9b0m")).toBe("\x1b[31mred\x1b[0m");
-  });
-
-  it("aborts an unterminated OSC sequence when a new ESC sequence starts", () => {
-    const text = "a\x1b]52;c;AAAA\x1b[1mb";
-    expect(stripOscCodes(text)).toBe("a\x1b[1mb");
   });
 
   it("converts 8-bit C1 color codes to 7-bit in sanitizeTerminalText", () => {

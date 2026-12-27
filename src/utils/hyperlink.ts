@@ -18,13 +18,6 @@ export function renderOsc8Link(url: string, text: string): string {
     return `\x1b]8;;${url}\x1b\\${text}\x1b]8;;\x1b\\`;
 }
 
-export function encodeGitRefForUrlPath(ref: string): string {
-    return ref
-        .split('/')
-        .map(segment => encodeURIComponent(segment))
-        .join('/');
-}
-
 // URL file paths preserve separator slashes and encode every character with
 // URI meaning inside a path segment.
 export function encodeFilePathForUri(path: string, normalizeSeparators = false): string {

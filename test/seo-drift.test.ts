@@ -55,22 +55,7 @@ describe("seo-drift CLI helper", () => {
       expect(resolved).toBe(customPath);
     });
 
-    test("falls back to aim profile path when it exists", () => {
-      const tempHome = mkdtempSync(join(tmpdir(), "seo-test-home-"));
-      try {
-        const aimDir = join(tempHome, ".aim", "profiles", "bot", ".agents", "skills", "seo", "scripts");
-        mkdirSync(aimDir, { recursive: true });
-        const aimFile = join(aimDir, "claude-seo");
-        writeFileSync(aimFile, "#!/bin/sh\n");
-
-        const resolved = resolveClaudeSeoPath({}, tempHome);
-        expect(resolved).toBe(aimFile);
-      } finally {
-        rmSync(tempHome, { recursive: true, force: true });
-      }
-    });
-
-    test("falls back to .claude skills path if aim profile does not exist", () => {
+    test("falls back to the .claude skills folder", () => {
       const tempHome = mkdtempSync(join(tmpdir(), "seo-test-home-"));
       try {
         const claudeDir = join(tempHome, ".claude", "skills", "seo", "scripts");

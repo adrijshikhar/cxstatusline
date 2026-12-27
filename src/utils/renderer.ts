@@ -2,7 +2,6 @@ import type { WidgetItem } from '../types';
 import type { RenderContext } from '../types/RenderContext';
 import {
     getColorLevelString,
-    type ColorLevel,
     type ColorLevelString
 } from '../types/ColorLevel';
 import type {
@@ -57,13 +56,12 @@ function sanitizeStringArray(value: unknown, fallback: string[]): string[] {
         : fallback;
 }
 
-
 /**
  * Whether pre-rendered content keeps its own SGR styling. It does not when colour is off or when a
  * solid override foreground must win; then the widget's codes are stripped and the normal styling
- * path applies (upstream rule for custom-command with preserveColors). Exported for tests.
+ * path applies (upstream rule for custom-command with preserveColors).
  */
-export function resolveStyledText(
+function resolveStyledText(
     content: string,
     styled: boolean | undefined,
     settings: Settings,
@@ -116,12 +114,6 @@ export function renderStatusLines(settings: Settings, context: RenderContext): s
     }
 
     return rows.length ? rows.slice(0, 3) : ['codex'];
-}
-
-// Build a red warning badge indicating that settings.json could not be loaded.
-// Passes colorLevel through so color is suppressed when the terminal has no color support.
-export function buildConfigWarningBadge(colorLevel: ColorLevel): string {
-    return applyColors('⚠ invalid config', 'red', undefined, false, getColorLevelString(colorLevel));
 }
 
 // Paint a foreground gradient across a finished line when overrideForegroundColor
@@ -182,7 +174,7 @@ function resolveEffectiveTerminalWidth(
     }
     if (flexMode === 'full-until-compact') {
         const threshold = settings.compactThreshold;
-        const contextPercentage = context.contextPercentage ?? ((context.data.usage?.context_used ?? 0) * 100);
+        const contextPercentage = (context.data.usage?.context_used ?? 0) * 100;
         return contextPercentage >= threshold
             ? remaining(40)
             : remaining(6);
@@ -825,11 +817,6 @@ function isSpacingSeparator(widget: WidgetItem | undefined, defaultSeparator: st
         && sanitizeRawText(widget.character ?? defaultSeparator ?? '|').trim().length === 0;
 }
 
-export interface RenderResult {
-    line: string;
-    wasTruncated: boolean;
-}
-
 export interface PreRenderedWidget {
     content: string;      // The rendered widget text (without padding)
     plainLength: number;  // Length without ANSI codes
@@ -1075,19 +1062,6 @@ export function calculateMaxWidthsFromPreRendered(
     }
 
     return maxWidths;
-}
-
-export function renderStatusLineWithInfo(
-    widgets: WidgetItem[],
-    settings: Settings,
-    context: RenderContext,
-    preRenderedWidgets: PreRenderedWidget[],
-    preCalculatedMaxWidths: number[]
-): RenderResult {
-    const line = renderStatusLine(widgets, settings, context, preRenderedWidgets, preCalculatedMaxWidths);
-    // Check if line contains the truncation ellipsis
-    const wasTruncated = getVisibleText(line).includes('...');
-    return { line, wasTruncated };
 }
 
 export function renderStatusLine(
@@ -1508,4 +1482,3 @@ export function renderStatusLine(
 
     return colorLevel === 'none' ? getVisibleText(statusLine) : statusLine;
 }
-

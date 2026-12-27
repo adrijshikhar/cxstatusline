@@ -277,15 +277,6 @@ export function getColorAnsiCode(colorName: string | undefined, colorLevel: Colo
     return match?.[1] ?? '';
 }
 
-export function getColorDisplayName(colorName: string): string {
-    const colorEntry = COLOR_MAP.find(c => c.name === colorName);
-    return colorEntry?.displayName ?? colorName;
-}
-
-export function getAvailableColors(): string[] {
-    return COLOR_MAP.map(c => c.name);
-}
-
 export function getAvailableColorsForUI(): { name: string; value: string }[] {
     // Add default option, then filter for non-background colors
     return [

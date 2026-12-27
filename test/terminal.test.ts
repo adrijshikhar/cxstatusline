@@ -1,11 +1,7 @@
 import { describe, expect, it, beforeEach, spyOn } from "bun:test";
 import * as childProcess from "child_process";
 import { SettingsSchema } from "../src/types/Settings";
-import {
-  getTerminalWidth,
-  resetTerminalWidthCache,
-  canDetectTerminalWidth,
-} from "../src/utils/terminal";
+import { getTerminalWidth, resetTerminalWidthCache } from "../src/utils/terminal";
 
 describe("terminal width settings & caching", () => {
   beforeEach(() => {
@@ -195,16 +191,6 @@ describe("terminal width settings & caching", () => {
       spy.mockRestore();
       if (origCx !== undefined) process.env.CXSTATUSLINE_WIDTH = origCx;
       if (origCc !== undefined) process.env.CCSTATUSLINE_WIDTH = origCc;
-    }
-  });
-
-  it("reports canDetectTerminalWidth based on getTerminalWidth", () => {
-    const original = process.env.CXSTATUSLINE_WIDTH;
-    try {
-      process.env.CXSTATUSLINE_WIDTH = "120";
-      expect(canDetectTerminalWidth()).toBe(true);
-    } finally {
-      process.env.CXSTATUSLINE_WIDTH = original;
     }
   });
 

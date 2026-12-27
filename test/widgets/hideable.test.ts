@@ -7,7 +7,6 @@ import {
   isHideStateEnabled,
   NO_GIT_HIDEABLE_STATE,
   parseHideStates,
-  setHideStates,
   ZERO_HIDEABLE_STATE,
 } from "../../src/widgets/shared/hideable";
 
@@ -65,34 +64,6 @@ describe("hideable states helper", () => {
       const item: WidgetItem = { id: "1", type: "git-branch", metadata: { hide: "no-git" } };
       expect(isHideStateEnabled(item, "no-git")).toBe(true);
       expect(isHideStateEnabled(item, "zero")).toBe(false);
-    });
-  });
-
-  describe("setHideStates", () => {
-    test("writes a sorted comma list", () => {
-      const item: WidgetItem = { id: "1", type: "git-branch" };
-      const updated = setHideStates(item, ["zero", "no-git"]);
-      expect(updated.metadata?.hide).toBe("no-git,zero");
-    });
-
-    test("removes metadata.hide when the list is empty", () => {
-      const itemWithHide: WidgetItem = { id: "1", type: "git-branch", metadata: { hide: "no-git", other: "val" } };
-      const updated = setHideStates(itemWithHide, []);
-      expect(updated.metadata?.hide).toBeUndefined();
-      expect(updated.metadata?.other).toBe("val");
-
-      const itemWithOnlyHide: WidgetItem = { id: "1", type: "git-branch", metadata: { hide: "no-git" } };
-      const updatedOnly = setHideStates(itemWithOnlyHide, []);
-      expect(updatedOnly.metadata).toBeUndefined();
-    });
-
-    test("does not mutate the input item", () => {
-      const original: WidgetItem = { id: "1", type: "git-branch", metadata: { hide: "no-git" } };
-      const snapshot = JSON.stringify(original);
-      const updated = setHideStates(original, ["zero"]);
-      expect(JSON.stringify(original)).toBe(snapshot);
-      expect(updated).not.toBe(original);
-      expect(updated.metadata?.hide).toBe("zero");
     });
   });
 

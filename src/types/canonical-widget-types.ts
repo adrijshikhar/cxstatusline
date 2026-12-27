@@ -10,5 +10,3 @@ export const CANONICAL_WIDGET_TYPES = [
   "current-working-dir", "sandbox-status", "terminal-width", "free-memory",
   "custom-text", "custom-symbol", "custom-command",
 ] as const;
-
-export type CanonicalWidgetType = typeof CANONICAL_WIDGET_TYPES[number];

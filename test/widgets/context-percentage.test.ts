@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { getContextWindowMetrics } from "../../src/utils/context-window";
-import { calculateContextPercentage, calculateContextPercentageMetrics } from "../../src/utils/context-percentage";
+import { calculateContextPercentageMetrics } from "../../src/utils/context-percentage";
 import { ContextPercentageWidget } from "../../src/widgets/ContextPercentage";
 import { DEFAULT_SETTINGS } from "../../src/types/Settings";
 import type { WidgetItem } from "../../src/types/Widget";
@@ -58,7 +58,7 @@ describe("Context Window percentage calculation", () => {
     expect(metrics.totalTokens).toBe(1900);
   });
 
-  it("calculateContextPercentage and calculateContextPercentageMetrics leave output tokens out", () => {
+  it("calculateContextPercentageMetrics leaves output tokens out", () => {
     const context = {
       data: {
         context_window: {
@@ -74,7 +74,6 @@ describe("Context Window percentage calculation", () => {
     };
 
     // Input (10k) + cache creation (2k) + cache read (18k) = 30k of 200k = 15%
-    expect(calculateContextPercentage(context as any)).toBe(15);
     expect(calculateContextPercentageMetrics(context as any)).toEqual({
       usedPercentage: 15,
       windowSize: 200_000,

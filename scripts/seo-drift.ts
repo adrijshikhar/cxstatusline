@@ -15,28 +15,7 @@ export function resolveClaudeSeoPath(
   if (envPath && envPath.trim().length > 0) {
     return envPath;
   }
-  const aimPath = join(
-    home,
-    ".aim/profiles/bot/.agents/skills/seo/scripts/claude-seo"
-  );
-  if (existsSync(aimPath)) {
-    return aimPath;
-  }
-  const geminiProfilePath = join(
-    home,
-    ".aim/profiles/rs/.gemini/config/skills/seo/scripts/claude-seo"
-  );
-  if (existsSync(geminiProfilePath)) {
-    return geminiProfilePath;
-  }
-  const claudePath = join(
-    home,
-    ".claude/skills/seo/scripts/claude-seo"
-  );
-  if (existsSync(claudePath)) {
-    return claudePath;
-  }
-  return aimPath;
+  return join(home, ".claude/skills/seo/scripts/claude-seo");
 }
 
 export interface ExecuteDriftOptions {

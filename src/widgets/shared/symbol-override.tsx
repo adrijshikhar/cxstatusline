@@ -58,8 +58,8 @@ export function getSlotSymbol(item: WidgetItem, slot: SymbolSlot): string {
 }
 
 // Overrides matching the widget default are removed so untouched items stay
-// minimal. Exported for tests.
-export function setSlotSymbol(item: WidgetItem, slot: SymbolSlot, value: string): WidgetItem {
+// minimal.
+function setSlotSymbol(item: WidgetItem, slot: SymbolSlot, value: string): WidgetItem {
     if (slot.id === 'character') {
         if (value === slot.defaultSymbol) {
             const { character, ...rest } = item;

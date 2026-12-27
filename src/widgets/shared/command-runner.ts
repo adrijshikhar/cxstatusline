@@ -1,7 +1,6 @@
 import { spawnSync } from 'node:child_process';
 
 import type { RenderContext } from '../../types/RenderContext';
-import type { WidgetItem } from '../../types/Widget';
 
 // The Codex host kills the whole renderer after 1000 ms and the bare renderer costs ~140 ms, so
 // every custom command on a line shares what is left. Numbers are fixed by the Phase 1 spec.
@@ -93,4 +92,3 @@ export function describeFailure(result: CommandResult, timedOut: boolean = false
     if (result.status !== 0) return `[Exit: ${result.status}]`;
     return null;
 }
-

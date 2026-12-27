@@ -1,6 +1,6 @@
 import { Box, Text, useInput } from "ink";
 import React, { useState } from "react";
-import { ColorLevelSchema, getColorLevelString } from "../../types/ColorLevel";
+import { getColorLevelString } from "../../types/ColorLevel";
 import { NUMBER_KINDS, type GlobalNumberFormat, type NumberFormat, type NumberKind } from "../../types/NumberFormat";
 import { DefaultPaddingSideSchema, type Settings } from "../../types/Settings";
 import { applyColors, getAvailableBackgroundColorsForUI, getAvailableColorsForUI } from "../../utils/colors";
