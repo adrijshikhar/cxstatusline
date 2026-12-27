@@ -41,7 +41,7 @@ export async function hasPowerlineFont(): Promise<boolean> {
     if (directories.some(directory => filesIn(directory).some(file => POWERLINE_FONT.test(file))))
         return true;
     // Linux keeps most fonts in folders below those
-    return run('fc-list', [], 5_000).then(fonts => POWERLINE_FONT.test(fonts), () => false);
+    return run(resolveExecutable('fc-list'), [], 5_000).then(fonts => POWERLINE_FONT.test(fonts), () => false);
 }
 
 export async function installPowerlineFonts(): Promise<{ success: boolean; message: string }> {
@@ -72,7 +72,11 @@ export async function installPowerlineFonts(): Promise<{ success: boolean; messa
                 : `Could not install the fonts: ${sanitizeTerminalText(message).trim()}\nYou can install them yourself: ${FONTS_URL}`
         };
     } finally {
-        if (folder)
-            fs.rmSync(folder, { recursive: true, force: true });
+        try {
+            if (folder)
+                fs.rmSync(folder, { recursive: true, force: true });
+        } catch {
+            // A leftover in the temporary folder must not hide how the installation went
+        }
     }
 }
