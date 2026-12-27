@@ -31,6 +31,24 @@ const serverModules = {
     return `const real = process.getBuiltinModule(${JSON.stringify(name)});\nexport default real;\nexport const { ${names.join(", ")} } = real;`;
   },
 };
+/**
+ * In the browser the documentation has a copy of the renderer to itself, without Ink and its terminal, which only the
+ * editor on the landing page needs. The two pages then do not load each other's code.
+ */
+const DOCS_COPY = "?docs";
+const rendererForDocs = {
+  name: "renderer-for-docs",
+  enforce: "pre",
+  applyToEnvironment: (environment) => environment.name === "client",
+  async resolveId(id, importer, options) {
+    if (!importer || !(importer.endsWith(DOCS_COPY) || importer.startsWith(local("./src/docs/")))) return undefined;
+    if (id === INK_WEB) return local("./src/docs/no-ink.ts");
+    if (!id.startsWith(".")) return undefined;
+    const found = await this.resolve(id, importer.replace(DOCS_COPY, ""), { ...options, skipSelf: true });
+    const shared = found && /\.tsx?$/.test(found.id) && (found.id.startsWith(local("../src/")) || found.id === local("./src/settings-store.ts"));
+    return shared ? found.id + DOCS_COPY : found;
+  },
+};
 export default defineConfig({
   site: process.env.SITE_URL || "https://cxstatusline.adrijshikhar.dev",
   output: "static",
@@ -50,7 +68,7 @@ export default defineConfig({
   })],
   devToolbar: { enabled: false },
   vite: {
-    plugins: [serverModules, tailwindcss()],
+    plugins: [serverModules, rendererForDocs, tailwindcss()],
     resolve: {
       dedupe: ["react", "react-dom", "react-reconciler", "scheduler"],
       alias: [
