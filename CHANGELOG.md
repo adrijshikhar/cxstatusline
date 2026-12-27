@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.27.1](https://github.com/adrijshikhar/cxstatusline/compare/v0.27.0...v0.27.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* ask about an old Codex before moving, and keep Codex homes apart ([#279](https://github.com/adrijshikhar/cxstatusline/issues/279)) ([4522552](https://github.com/adrijshikhar/cxstatusline/commit/45225520b9eac826384246b7d8a2f6099cd23201))
+* start new users with the website's layout, limit reset first ([#281](https://github.com/adrijshikhar/cxstatusline/issues/281)) ([50ab15c](https://github.com/adrijshikhar/cxstatusline/commit/50ab15c88122cfd8ccd2471bb32e97467ca18bd1))
+
 ## [0.27.0](https://github.com/adrijshikhar/cxstatusline/compare/v0.26.0...v0.27.0) (2026-12-27)
 
 
