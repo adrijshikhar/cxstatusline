@@ -6,8 +6,7 @@ coverage/
 .worktrees/
 .catalyst/
 
-.agents/*
-!.agents/skills/
+.agents/
 .codex/
 .playwright-mcp/
 __pycache__/
