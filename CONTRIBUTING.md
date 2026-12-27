@@ -1,7 +1,7 @@
 # Contributing
 
 Keep changes small. Discuss larger changes in an issue first. Use the Node.js version in
-`package.json` `engines` and Bun 1.4+.
+`package.json` `engines` and Bun 1.4+. The website needs Node.js 22.23.4 or later, because of Astro.
 
 ```sh
 bun install --frozen-lockfile
