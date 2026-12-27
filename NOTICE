@@ -9,7 +9,7 @@ are derived from ccstatusline at commit 0c94df755665ed7794f082863821fd5f428cdf60
 Portions of src/widgets/shared/{BlinkingCursor.tsx,cursor-blink.ts,effort-style.ts,progress-bar.ts,text-cursor.ts,usage-display.ts}
 are derived from ccstatusline at commit 0c94df755665ed7794f082863821fd5f428cdf60 (v2.2.34).
 
-Portions of src/tui/components/{PowerlineSetup,PowerlineSeparatorEditor,PowerlineThemeSelector,GlobalOverridesMenu,ColorMenu}.tsx
+Portions of src/tui/components/{TerminalWidthMenu,PowerlineSetup,PowerlineSeparatorEditor,PowerlineThemeSelector,GlobalOverridesMenu,ColorMenu}.tsx
 are derived from ccstatusline at commit 0c94df755665ed7794f082863821fd5f428cdf60 (v2.2.34).
 
 Portions of src/tui/components/color-menu/{PalettePicker.tsx,palette.ts,mutations.ts}
