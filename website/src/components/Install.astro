@@ -4,27 +4,25 @@ import InstallDetails from "./InstallDetails";
 import { Card } from "./ui/card";
 
 const commands = `npm install -g cxstatusline
-cxstatusline install
-cxstatusline doctor`;
+cxstatusline install`;
 ---
 
 <section id="install" class="marketing-section content-section install-section" aria-labelledby="install-title">
   <div class="install-heading">
     <h2 id="install-title">In your terminal.</h2>
-    <p>Install cxstatusline, start a new Codex conversation, then configure your statusline in the terminal editor.</p>
-    <p>The playground is an optional demo. You can create and edit your entire layout locally.</p>
+    <p>cxstatusline uses the status line built into Codex. Your Codex binary stays unchanged.</p>
+    <a href="#compatibility">Check requirements</a>
   </div>
   <div class="install-grid">
-    <Card className="relative">
-      <pre class="m-0 overflow-x-auto py-5 pl-6 pr-18 font-mono text-sm leading-6 text-[var(--text)]"><code class="font-inherit">{commands}</code></pre>
+    <Card>
+      <pre class="install-commands"><code>{commands}</code></pre>
       <CopyInstallButton commands={commands} client:load />
     </Card>
-    <p class="install-disclosure">
-      cxstatusline uses Codex's own status line feature and does not change or replace your Codex. <code>cxstatusline install</code> registers the footer and selects it; if another footer tool is selected, it asks first. Install with npm, not <code>npx</code>: Codex starts the footer from the installed files. Check <a href="#compatibility">compatibility</a> below.
-    </p>
     <div class="install-copy">
-      <h3>Open the terminal editor</h3>
-      <p>Run <code>cxstatusline</code> to choose widgets, arrange rows, and set colors directly in your terminal.</p>
+      <h3>Start a new Codex conversation.</h3>
+      <p>The installer selects your footer automatically. If you already use another provider, it asks before switching.</p>
+      <h3>Make it yours.</h3>
+      <p>Run <code>cxstatusline</code> to choose from 34 widgets and Powerline themes. Save with <kbd>Ctrl+S</kbd>. Fullscreen shows up to three rows. Other views show one.</p>
       <InstallDetails client:load />
     </div>
   </div>

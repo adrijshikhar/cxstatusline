@@ -7,38 +7,32 @@ const signalGroups = [
       { label: "Model", value: "Codex", color: "text-[var(--signal-info)]" },
       { label: "Thinking", value: "high", color: "text-[var(--signal-danger)]" },
     ],
-    title: "Know your session",
-    desc: "See the model and session at a glance.",
+    title: "Model and reasoning",
+    desc: "See which model and effort level are active.",
     pinClass: "bg-[var(--accent)] after:bg-[var(--accent)]",
-    borderClass: "border-r border-[var(--line)] max-md:border-r-0 max-md:border-b",
-    extraClass: "max-md:border-b max-md:border-[var(--line)]",
   },
   {
     signals: [
       { label: "Context", value: "50k/200k (25%)", color: "text-[var(--signal-success)]" },
     ],
-    title: "Watch your context",
+    title: "Context usage",
     desc: "Keep an eye on context usage as you work.",
     pinClass: "bg-[var(--signal-success)] after:bg-[var(--signal-success)]",
-    borderClass: "border-r border-[var(--line)] max-md:border-r-0 max-md:border-b",
-    extraClass: "max-md:border-b max-md:border-[var(--line)]",
   },
   {
     signals: [
       { label: "", value: "git main", color: "text-[var(--signal-purple)]" },
       { label: "", value: "+42,-10", color: "text-[var(--signal-warning)]" },
     ],
-    title: "Keep Git close",
+    title: "Branch and changes",
     desc: "See your branch and changes, right here.",
     pinClass: "bg-[var(--signal-warning)] after:bg-[var(--signal-warning)]",
-    borderClass: "",
-    extraClass: "",
   },
 ];
 ---
 <section id="features" class="marketing-section content-section block" aria-labelledby="features-title">
-  <div class="mb-7 text-center max-md:mb-6 max-md:text-left">
-    <h2 id="features-title" class="m-0 max-w-none" tabindex="-1">Choose what stays in sight.</h2>
+  <div class="mb-7 text-center max-[769px]:mb-6 max-[769px]:text-left">
+    <h2 id="features-title" class="m-0 max-w-none" tabindex="-1">Pick your widgets.</h2>
     <p class="sr-only">
       cxstatusline is an open-source statusline customization tool for OpenAI Codex CLI.
       It uses Codex's own status line feature to show a multi-row, customizable terminal
@@ -47,46 +41,41 @@ const signalGroups = [
       on macOS and Linux, on any processor, with Codex 0.178.0 or later.
     </p>
   </div>
-  <figure class="mb-14 max-md:mb-10">
-    <div class="grid grid-cols-3 rounded-md border border-[var(--line)] bg-[var(--surface)] font-mono text-sm leading-[1.4] max-md:grid-cols-1" aria-label="Sample cxstatusline with model, thinking effort, context, Git branch, and Git changes">
-      {signalGroups.map((group) => (
-        <div class={`flex min-h-13 items-center justify-center gap-3 px-4.5 max-md:min-h-11 max-md:justify-start max-md:px-3 max-md:text-xs ${group.borderClass}`}>
-          {group.signals.map((sig, i) => (
+  <div class="widget-examples">
+    {signalGroups.map(({ signals, title, desc, pinClass }) => (
+      <article>
+        <h3>{title}</h3>
+        <div class="widget-sample">
+          {signals.map(({ label, value, color }, i) => (
             <>
-              {i > 0 && <span class="text-[var(--muted)]" aria-hidden="true">|</span>}
-              <span class={sig.color}>
-                {sig.label ? <><span class="mr-1.25 text-[var(--muted)]">{sig.label}</span>: {sig.value}</> : sig.value}
-              </span>
+              {i > 0 && <span aria-hidden="true"> | </span>}
+              {label && <span>{label}: </span>}
+              <span class={color}>{value}</span>
             </>
           ))}
         </div>
-      ))}
-    </div>
-    <div class="grid grid-cols-3 max-md:grid-cols-1" aria-label="What each statusline signal shows">
-      {signalGroups.map(({ title, desc, pinClass, extraClass }) => (
-        <article class={`relative px-4.5 pt-11 text-center max-md:grid max-md:grid-cols-[12px_1fr] max-md:gap-x-3 max-md:px-1 max-md:py-5 max-md:text-left ${extraClass}`}>
-          <span class={`absolute left-1/2 -translate-x-1/2 top-0 h-8.5 w-px ${pinClass} after:absolute after:-bottom-px after:-left-1 after:size-2.25 after:rounded-full max-md:static max-md:left-auto max-md:translate-x-0 max-md:mt-1.5 max-md:size-2.25 max-md:rounded-full max-md:after:hidden`}></span>
-          <div>
-            <h3 class="mb-1 text-sm font-semibold max-md:text-base">{title}</h3>
-            <p class="m-0 text-[13px] leading-6 text-[var(--muted)] max-md:text-sm">{desc}</p>
-          </div>
-        </article>
-      ))}
-    </div>
-  </figure>
-  <div class="grid grid-cols-2 gap-10 max-md:grid-cols-1 max-md:gap-8">
+        <span aria-hidden="true" class={`widget-pin ${pinClass}`}></span>
+        <p>{desc}</p>
+      </article>
+    ))}
+  </div>
+  <div class="grid grid-cols-2 gap-10 max-[769px]:grid-cols-1 max-[769px]:gap-8">
     <article>
       <Card className="h-full p-5">
         <h3 class="mb-3 max-w-[18ch] text-xl">One to three rows.</h3>
         <p class="m-0 max-w-[42ch] leading-7 text-[var(--muted)]">Reorder widgets. Choose colors. Add Powerline separators.</p>
-        <div class="mt-4.5 grid gap-1.25 font-mono text-[11px] leading-[1.4]" aria-label="Three illustrative statusline rows"><div class="rounded border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1.75 text-[var(--signal-info)]">Model: Codex <i class="not-italic text-[var(--muted)]">|</i> Thinking: high <i class="not-italic text-[var(--muted)]">|</i> Context: 50k/200k (25%)</div><div class="rounded border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1.75 text-[var(--signal-warning)]">git main <i class="not-italic text-[var(--muted)]">|</i> +42,-10</div><div class="rounded border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1.75 text-[var(--signal-neutral)]">Session: &lt;1m <i class="not-italic text-[var(--muted)]">|</i> Weekly: 12.0% <i class="not-italic text-[var(--muted)]">|</i> Weekly Reset: 1d 12hr 30m</div></div>
+        <div class="mt-4 grid gap-1 font-mono text-sm" aria-label="Three illustrative statusline rows">
+          <div class="text-[var(--signal-info)]">Model: Codex | High</div>
+          <div class="text-[var(--signal-warning)]">git main | +42,-10</div>
+          <div class="text-[var(--signal-neutral)]">Session: 15m | Weekly: 12%</div>
+        </div>
       </Card>
     </article>
     <article>
       <Card className="h-full p-5">
         <h3 class="mb-3 max-w-[18ch] text-xl">Your own signals.</h3>
         <p class="m-0 max-w-[42ch] leading-7 text-[var(--muted)]">Extend the footer with your own commands.</p>
-        <div class="mt-4.5 rounded border border-[var(--line)] bg-[var(--bg)] px-4 py-5 font-mono text-[13px] leading-[1.4] text-[var(--signal-neutral)]">Custom text · Symbols · Commands</div>
+        <div class="mt-4.5 rounded border border-[var(--line)] bg-[var(--bg)] px-4 py-5 font-mono text-[13px] leading-[1.4] text-[var(--signal-neutral)]">Custom text · Commands</div>
       </Card>
     </article>
   </div>

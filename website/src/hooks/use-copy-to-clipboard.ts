@@ -2,6 +2,7 @@ import * as React from "react";
 
 function fallbackCopyText(text: string): boolean {
   if (typeof document === "undefined") return false;
+  const previous = document.activeElement;
   const textArea = document.createElement("textarea");
   textArea.value = text;
   textArea.style.position = "fixed";
@@ -12,14 +13,14 @@ function fallbackCopyText(text: string): boolean {
   document.body.appendChild(textArea);
   textArea.focus();
   textArea.select();
-  let successful = false;
   try {
-    successful = document.execCommand("copy");
+    return document.execCommand("copy");
   } catch {
-    successful = false;
+    return false;
+  } finally {
+    textArea.remove();
+    if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
   }
-  document.body.removeChild(textArea);
-  return successful;
 }
 
 export function useCopyToClipboard({ timeout = 2000 }: { timeout?: number } = {}) {

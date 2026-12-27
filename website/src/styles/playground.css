@@ -72,7 +72,6 @@
 .status-muted, .status-hint { color: var(--muted); }
 .playground-meta .actions { justify-content: flex-end; gap: 0.75rem; }
 .playground-meta .terminal-button { --terminal-button-idle: var(--muted); min-height: 1.875rem; padding-inline: 0.25rem; font-size: 0.75rem; line-height: 1; }
-#edit { --terminal-button-idle: var(--accent-strong); }
 .config-group { display: inline-flex; align-items: center; gap: 0.125rem; font: 0.75rem/1 var(--font-mono); color: var(--muted); }
 .config-bracket { color: var(--muted); opacity: .7; user-select: none; }
 .config-divider { color: var(--line); margin-inline: 0.25rem; opacity: .8; user-select: none; }

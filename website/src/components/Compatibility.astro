@@ -1,49 +1,20 @@
 ---
 import { ArrowRight } from "lucide-react";
 import { MINIMUM_CODEX_VERSION, minimumNodeVersion } from "../release-info";
-import { Card } from "./ui/card";
-
-const requirements = [
-  { name: "Codex CLI", need: `${MINIMUM_CODEX_VERSION} or later, already installed` },
-  { name: "Operating system", need: "macOS or Linux, any processor. Windows is not supported yet." },
-  { name: "Node.js", need: `${minimumNodeVersion} or later` },
-];
 ---
-
-<section id="compatibility" class="marketing-section content-section" aria-labelledby="compatibility-title">
-  <div class="compatibility-header">
-    <div class="compatibility-title-group">
-      <h2 id="compatibility-title">Compatibility.</h2>
-      <p class="compatibility-desc">
-        cxstatusline uses Codex's own status line feature, so one release works with every Codex from {MINIMUM_CODEX_VERSION} on.
-      </p>
-    </div>
-    <div class="compatibility-hint">
-      <code class="hint-code">codex --version</code>
-    </div>
+<section id="compatibility" class="marketing-section content-section install-section" aria-labelledby="compatibility-title">
+  <div class="compatibility-title-group">
+    <h2 id="compatibility-title">Requirements.</h2>
+    <code>codex --version</code>
   </div>
-
-  <Card className="compatibility-card p-0">
-    <div class="compatibility-labels" aria-hidden="true">
-      <span>Requirement</span>
-      <span>Needed</span>
-    </div>
-    <ul class="compatibility-rows">
-      {requirements.map(({ name, need }) => (
-        <li class="compatibility-row">
-          <code>{name}</code>
-          <div class="compatibility-platforms">{need}</div>
-        </li>
-      ))}
-    </ul>
-    <div class="compatibility-footer">
-      <a
-        class="compatibility-link inline-flex items-center gap-1.5"
-        href="https://github.com/adrijshikhar/cxstatusline#%EF%B8%8F-supported-versions"
-      >
-        <span>Supported versions on GitHub</span>
-        <ArrowRight aria-hidden="true" className="size-3.5 stroke-[1.5]" />
-      </a>
-    </div>
-  </Card>
+  <div>
+    <dl class="requirements">
+      <div><dt>Codex CLI</dt><dd>{MINIMUM_CODEX_VERSION} or later</dd></div>
+      <div><dt>Node.js</dt><dd>{minimumNodeVersion} or later</dd></div>
+      <div><dt>Platform</dt><dd>macOS or Linux</dd></div>
+    </dl>
+    <a class="inline-flex items-center gap-1.5 text-sm" href="https://github.com/adrijshikhar/cxstatusline#%EF%B8%8F-supported-versions">
+      Supported versions on GitHub <ArrowRight aria-hidden="true" className="size-3.5" />
+    </a>
+  </div>
 </section>

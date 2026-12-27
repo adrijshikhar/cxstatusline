@@ -12,7 +12,8 @@ export default function InstallDetails() {
       <AccordionItem value="from-0x">
         <AccordionTrigger>Coming from 0.26 or earlier</AccordionTrigger>
         <AccordionPanel>
-          Run <code>cxstatusline update</code>, then <code>cxstatusline install</code>. That puts your own Codex back and turns the footer on. Your settings are kept. On a version before 0.10.0, run <code>npm install -g cxstatusline@latest</code> instead of <code>update</code>.
+          <p>Before 0.10.0, run <code>npm install -g cxstatusline@latest</code>. For 0.10 through 0.26, run <code>cxstatusline update</code>.</p>
+          <p>Then run <code>cxstatusline install</code> and stay connected to npm until it finishes. Your settings are kept. If interrupted, run the install command again.</p>
         </AccordionPanel>
       </AccordionItem>
       <AccordionItem value="import">
