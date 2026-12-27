@@ -101,7 +101,9 @@ export function renderStatusLines(settings: Settings, context: RenderContext): s
             globalPowerlineStartCapIndex
         }, preRendered, maxWidths);
 
-        if (!getVisibleText(line).trim())
+        // A row that is only flex markers is as empty as one that is only flex spaces.
+        const visible = getVisibleText(line);
+        if (!(context.flexMarker ? visible.replaceAll(context.flexMarker, '') : visible).trim())
             continue;
 
         rows.push(colorLevel === 'none' ? line : `\x1b[0m${line}`);
@@ -766,7 +768,9 @@ function renderPowerlineStatusLine(
     // the terminal width. End caps are already present here so their width is
     // reserved before flex space is distributed.
     if (totalFlexCount > 0) {
-        if (terminalWidth !== null) {
+        if (context.flexMarker !== undefined) {
+            result = result.split(FLEX_SENTINEL).join(context.flexMarker);
+        } else if (terminalWidth !== null) {
             const parts = result.split(FLEX_SENTINEL);
             const totalContentWidth = parts.reduce((sum, p) => sum + getVisibleWidth(p), 0);
             const flexCount = parts.length - 1;
@@ -1329,8 +1333,9 @@ export function renderStatusLine(
     // boundary. Drop any spacing-only separator stranded directly beside one so
     // that fallback does not render a duplicate space. With a known width, keep
     // the separator: a fully occupied line can leave the flex gap at zero columns,
-    // making this space the only boundary between the surrounding content.
-    if (terminalWidth === null) {
+    // making this space the only boundary between the surrounding content. A
+    // flex marker can likewise end up with no room, and adds no ' | '.
+    if (terminalWidth === null && context.flexMarker === undefined) {
         for (let i = elements.length - 1; i >= 0; i--) {
             if (elements[i]?.type !== 'separator'
                 || !isSpacingSeparator(elements[i]?.widget, settings.defaultSeparator)) {
@@ -1428,7 +1433,9 @@ export function renderStatusLine(
     // Build the final status line
     let statusLine: string;
 
-    if (hasFlexSeparator && terminalWidth !== null) {
+    if (hasFlexSeparator && context.flexMarker !== undefined) {
+        statusLine = finalElements.map(e => e ?? context.flexMarker).join('');
+    } else if (hasFlexSeparator && terminalWidth !== null) {
         // Split elements by flex separators
         const parts: string[][] = [[]];
         let currentPart = 0;

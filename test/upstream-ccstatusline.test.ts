@@ -10,7 +10,7 @@ import {
   type CcRelease,
   type UpstreamConfig,
 } from "../scripts/upstream-ccstatusline";
-import type { GhRunner } from "../scripts/prebuilt/gh";
+import type { GhRunner } from "../scripts/gh";
 
 describe("upstream-ccstatusline", () => {
   const sampleConfig: UpstreamConfig = {

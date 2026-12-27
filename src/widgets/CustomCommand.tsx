@@ -19,10 +19,6 @@ import { BlinkingCursor } from './shared/BlinkingCursor';
 import { getAdjacentBoundaries } from './shared/text-cursor';
 
 import {
-    DEFAULT_TIMEOUT_MS,
-    MAX_TIMEOUT_MS,
-    MIN_TIMEOUT_MS,
-    resolveTimeout,
     spawnCommand,
     type CommandRunner
 } from './shared/command-runner';
@@ -41,7 +37,6 @@ import {
 import { renderNumericEditor } from './shared/numeric-editor';
 
 const EDIT_COMMAND_ACTION = 'edit-command';
-const EDIT_TIMEOUT_ACTION = 'edit-timeout';
 const EDIT_REFRESH_ACTION = 'edit-refresh';
 const TOGGLE_PRESERVE_ACTION = 'toggle-preserve';
 const PREVIEW_COMMAND_CHARS = 20;
@@ -76,9 +71,6 @@ export class CustomCommandWidget implements Widget {
         if (maxWidth) {
             modifiers.push(maxWidth);
         }
-        if (item.timeout !== undefined && item.timeout !== DEFAULT_TIMEOUT_MS) {
-            modifiers.push(`timeout:${resolveTimeout(item)}ms`);
-        }
         if (item.refreshMs !== undefined) {
             modifiers.push(`refresh: ${item.refreshMs}ms`);
         }
@@ -105,7 +97,6 @@ export class CustomCommandWidget implements Widget {
         return [
             { key: 'e', label: '(e)dit cmd', action: EDIT_COMMAND_ACTION },
             getMaxWidthKeybind(),
-            { key: 't', label: '(t)imeout', action: EDIT_TIMEOUT_ACTION },
             { key: 'f', label: 're(f)resh', action: EDIT_REFRESH_ACTION },
             { key: 'p', label: '(p)reserve colors', action: TOGGLE_PRESERVE_ACTION }
         ];
@@ -114,13 +105,6 @@ export class CustomCommandWidget implements Widget {
     renderEditor(props: WidgetEditorProps): React.ReactElement {
         if (props.action === MAX_WIDTH_ACTION) {
             return renderMaxWidthEditor(props);
-        }
-        if (props.action === EDIT_TIMEOUT_ACTION) {
-            return renderNumericEditor(props, {
-                field: 'timeout',
-                prompt: `Enter timeout in ms (${MIN_TIMEOUT_MS}-${MAX_TIMEOUT_MS}, default ${DEFAULT_TIMEOUT_MS}, blank for default): `,
-                hint: 'Values outside the range are clamped. Press Enter to save, ESC to cancel'
-            });
         }
         if (props.action === EDIT_REFRESH_ACTION) {
             return renderNumericEditor(props, {
@@ -183,7 +167,7 @@ const CommandEditor: React.FC<WidgetEditorProps> = ({ widget, onComplete, onCanc
                 <BlinkingCursor>{command.slice(cursor, cursorEnd) || ' '}</BlinkingCursor>
                 {command.slice(cursorEnd)}
             </Text>
-            <Text dimColor>Runs in your shell on every redraw. ←→ move cursor, Enter save, ESC cancel</Text>
+            <Text dimColor>Runs with /bin/sh in the background. ←→ move cursor, Enter save, ESC cancel</Text>
         </Box>
     );
 };

@@ -25,14 +25,13 @@ excluded widgets are not copied.
 
 ## Bundled dependencies and Codex
 
-`bun run build` generates `dist/THIRD_PARTY_LICENSES.txt` from the bundle's actual
+`bun run build` generates `dist/THIRD_PARTY_LICENSES.txt` from the bundles' actual
 dependency inputs. This file is included in the npm tarball alongside these notices.
 It preserves dependency license and notice files, including notices within distributed
 dependency bundles. Review this inventory when updating dependencies.
 
-OpenAI Codex is separately licensed under Apache-2.0. The current source installer
-fetches its source and builds it locally; the npm package does not contain Codex binaries.
-Native prebuilt distribution requires its own upstream and dependency license audit.
+OpenAI Codex is a separate product, licensed under Apache-2.0. The npm package contains
+no part of it.
 
 ## ccstatusline license
 

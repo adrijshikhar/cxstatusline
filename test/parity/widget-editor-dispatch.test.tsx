@@ -135,7 +135,7 @@ describe("widget editor dispatch", () => {
     }
   });
 
-  test("custom-command: p toggles preserve, t opens the timeout editor, e opens the command editor, preview never runs it", async () => {
+  test("custom-command: p toggles preserve, e opens the command editor, preview never runs it", async () => {
     const app = open([[{ id: "c", type: "custom-command", commandPath: "date" }]]);
     try {
       await enterLineOne(app);
@@ -143,11 +143,6 @@ describe("widget editor dispatch", () => {
       expect(app.lastFrame()).toContain("[cmd: date]");
       await app.write("p");
       expect(app.lastFrame()).toContain("(preserve)");
-      await app.write("t");
-      expect(app.lastFrame()).toContain("Enter timeout in ms");
-      await app.write("450");
-      await app.write("\r");
-      expect(app.lastFrame()).toContain("timeout:450ms");
       await app.write("f");
       expect(app.lastFrame()).toContain("Enter refresh interval in ms");
       expect(app.lastFrame()).toContain("Output is shared by every session in the same directory");

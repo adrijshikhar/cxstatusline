@@ -1,5 +1,6 @@
 import { readFileSync, chmodSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { buildBundles } from "./bundles";
 import { bundledLicenses } from "./licenses";
 import { assertReleaseProvenance, sourceProvenance } from "./provenance";
 
@@ -16,26 +17,10 @@ if (process.env.CXSTATUSLINE_RELEASE_BUILD === "1") {
     process.exit(1);
   }
 }
-const result = await Bun.build({
-  entrypoints: ["src/cli.ts"],
-  outdir: "dist",
-  naming: "cxstatusline.js",
-  target: "node",
-  format: "esm",
-  banner: "#!/usr/bin/env node",
-  define: {
-    CXSTATUSLINE_VERSION: JSON.stringify(pkg.version),
-    CXSTATUSLINE_SOURCE_COMMIT: JSON.stringify(provenance.commit),
-    CXSTATUSLINE_SOURCE_DIRTY: JSON.stringify(provenance.dirty),
-  },
-  minify: false,
-  metafile: true,
+const inputs = await buildBundles("dist", {
+  CXSTATUSLINE_VERSION: JSON.stringify(pkg.version),
+  CXSTATUSLINE_SOURCE_COMMIT: JSON.stringify(provenance.commit),
 });
-if (!result.success) {
-  for (const log of result.logs) console.error(log);
-  process.exit(1);
-}
 chmodSync("dist/cxstatusline.js", 0o755);
-if (!result.metafile) throw new Error("bundle metadata missing; cannot collect dependency licenses");
-writeFileSync("dist/THIRD_PARTY_LICENSES.txt", bundledLicenses(Object.keys(result.metafile.inputs), process.cwd()));
-console.log(`built dist/cxstatusline.js (${pkg.version}, ${provenance.commit ?? "no source commit"}${provenance.dirty ? ", dirty" : ""})`);
+writeFileSync("dist/THIRD_PARTY_LICENSES.txt", bundledLicenses(inputs, process.cwd()));
+console.log(`built dist/cxstatusline.js, main.js and provider.js (${pkg.version}, ${provenance.commit ?? "no source commit"}${provenance.dirty ? ", dirty" : ""})`);

@@ -34,3 +34,6 @@ main(argv, {
     process.exitCode = 1;
   },
 );
+
+/** Last in the built main.js, so the starter can tell a whole file from an empty or cut-off one. */
+export const loaded = true;

@@ -7,8 +7,8 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { execGh, ghJson, type GhRunner } from "./prebuilt/gh";
-import { redact } from "./prebuilt/redact";
+import { execGh, ghJson, type GhRunner } from "./gh";
+import { redact } from "./redact";
 
 export interface UpstreamConfig {
   readonly repo: string;

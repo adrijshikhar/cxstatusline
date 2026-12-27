@@ -1,0 +1,102 @@
+# Checks every day that our footer still works in the newest stock Codex CLI.
+# It downloads a published Codex from npm; nothing is compiled.
+name: Native footer
+
+on:
+  schedule:
+    - cron: "30 4 * * *"
+  workflow_dispatch:
+    inputs:
+      open_issue:
+        description: "Open or comment on the issue if this run fails"
+        type: boolean
+        required: false
+        default: false
+
+permissions: {}
+
+jobs:
+  # Once for the whole run, so that both systems test the same Codex and the issue can name it.
+  versions:
+    runs-on: ubuntu-latest
+    if: github.repository == 'adrijshikhar/cxstatusline'
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      codex: ${{ steps.codex.outputs.codex }}
+    steps:
+      - name: Resolve the newest Codex
+        id: codex
+        env:
+          LOWEST: "0.178.0"
+        run: |
+          newest=$(npm view @openai/codex version)
+          if ! [[ $newest =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9_.]+)?$ ]]; then
+            echo "npm did not answer with a version" >&2
+            exit 1
+          fi
+          echo "codex=$(jq -cn --arg newest "$newest" --arg lowest "$LOWEST" '[$newest, $lowest] | unique')" >> "$GITHUB_OUTPUT"
+
+  footer:
+    needs: versions
+    # scripts/native-footer-issue.ts reads the system and the version back from this name.
+    name: footer (${{ matrix.os }}, Codex ${{ matrix.codex }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+        codex: ${{ fromJSON(needs.versions.outputs.codex) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.0"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          # The oldest Node with the lowest Codex, the newest with the newest.
+          node-version: ${{ matrix.codex == '0.178.0' && '22' || '26' }}
+      - run: bun install --frozen-lockfile
+      # A step of its own, so that a broken build is not reported as a Codex version's failure.
+      - run: bun run build
+      - name: Check the footer in Codex
+        # Shorter than the job's limit, so that a Codex that hangs fails this step and is reported.
+        timeout-minutes: 15
+        env:
+          CODEX_VERSION: ${{ matrix.codex }}
+        run: bun run test:live
+
+  issue:
+    needs: [versions, footer]
+    # A run started by hand may be on a branch with a half-done change, so it reports only if asked.
+    if: >-
+      !cancelled() && (needs.versions.result == 'failure' || needs.versions.result == 'cancelled'
+      || needs.footer.result == 'failure' || needs.footer.result == 'cancelled')
+      && (github.event_name == 'schedule' || inputs.open_issue)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    # Two runs at once would each see no open issue and open one.
+    concurrency:
+      group: native-footer-issue
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.0"
+      - name: Open the issue, or comment on it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun scripts/native-footer-issue.ts

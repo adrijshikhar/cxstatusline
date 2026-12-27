@@ -1,106 +1,80 @@
 # Architecture & Technical Deep Dive
 
-`cxstatusline` brings rich, customizable statuslines to the [OpenAI Codex CLI](https://github.com/openai/codex). Because Codex is built with Rust and does not yet have a native statusline extension API, `cxstatusline` bridges the gap using an additive Rust patch and a TypeScript/Node ANSI rendering engine.
+`cxstatusline` shows a customizable footer in the [OpenAI Codex CLI](https://github.com/openai/codex). It uses Codex's own status line feature, so Codex stays as you installed it.
 
-This document details the internal architecture, how Codex is patched with Rust support, the generation management lifecycle, and how background updates work.
+This document describes how the footer is produced, how it is installed, and how it is removed. For install and daily use see the [README](README.md).
 
 ---
 
-## 1. The Challenge: Extending Codex TUI
+## 1. How the footer reaches Codex
 
-OpenAI's Codex CLI is written natively in Rust, utilizing a terminal user interface (`codex-tui`) driven by `ratatui` / `crossterm`. Unlike tools that provide arbitrary shell hooks or JavaScript plugins, Codex currently has no built-in mechanism or external hook to render custom statuslines or inject widgets into its terminal footer (tracked in [openai/codex#17827](https://github.com/openai/codex/issues/17827)).
-
-To deliver an interactive, multi-widget statusline without requiring users to maintain a full custom fork of Codex, `cxstatusline` uses a dual-engine architecture:
+Codex 0.178.0 and later let a tool supply the footer through an MCP server, called a "status line provider". cxstatusline is such a server, written in TypeScript. Codex starts it from your installed package and talks to it over stdio.
 
 ```
 ┌────────────────────────────────────────────────────────┐
-│                   OpenAI Codex (Rust)                  │
-│                                                        │
-│  ┌──────────────────────────────────────────────────┐  │
-│  │                    codex-tui                     │  │
-│  │                                                  │  │
-│  │  Additive Rust Hook:                             │  │
-│  │  Extracts session state (model, context, tokens, │  │
-│  │  git status, rate limits, reset timers)          │  │
-│  └─────────────────────────┬────────────────────────┘  │
-└────────────────────────────┼───────────────────────────┘
-                             │ JSON Payload via stdio
-                             ▼
+│                    OpenAI Codex CLI                    │
+└─────────────┬────────────────────────────▲─────────────┘
+              │ session snapshot           │ rows to draw
+              ▼                            │
 ┌────────────────────────────────────────────────────────┐
-│              cxstatusline Renderer (Node/TS)           │
+│           cxstatusline provider (Node/TS)              │
 │                                                        │
-│  - Reads ~/.config/cxstatusline/settings.json          │
-│  - Evaluates widgets, themes, colors, Powerline glyphs │
-│  - Formats multi-row ANSI strings                      │
-└────────────────────────────┬───────────────────────────┘
-                             │ Formatted ANSI rows
-                             ▼
-┌────────────────────────────────────────────────────────┐
-│               Terminal Footer / Status Bar             │
+│  snapshot adapter  -> payload v1                       │
+│  background facts  -> Git, PR, custom commands, width  │
+│  renderer          -> ANSI rows                        │
+│  tree converter    -> Codex's UI elements              │
 └────────────────────────────────────────────────────────┘
 ```
 
----
-
-## 2. The Additive Rust Patch
-
-Each supported Codex version has a verified patch located under `patches/` (e.g., `patches/codex-0.154.0.patch`).
-
-### What the patch modifies:
-1. **`codex-tui` Drawing Loop**: Hooks into the bottom layout area of the terminal UI to allocate rows (1 to 3 rows) for the custom statusline.
-2. **Session Telemetry Extraction**: Captures live runtime metrics from Codex's internal session context:
-   - **Model**: Active model name and reasoning effort.
-   - **Context Window**: Total tokens, prompt tokens, completion tokens, and percentage of context used.
-   - **Rate Limits & Timers**: Upstream usage limits and cooldown/reset timestamps.
-   - **Git & Worktree**: Current branch, dirty state, and staged file status.
-   - **Session Info**: Elapsed duration and cost estimates (when available).
-3. **Renderer Invocation**: Serializes this metadata into a versioned JSON payload and passes it via stdin to `cxstatusline render`. The output ANSI strings are cached and blitted directly to the terminal frame.
-
-### Non-invasive security and stability guarantees:
-- **Zero Networking Changes**: The patch does not touch networking, authentication, API keys, or prompt payloads.
-- **Zero AI Logic Changes**: Sampling parameters, tools, sandbox permissions, and agent decision loops remain 100% untouched stock Codex code.
-- **Fail-Safe Fallback**: If the statusline renderer process times out, crashes, or returns invalid data, the patch quietly falls back to the standard Codex display without disrupting the interactive session.
+Codex reads the footer about once a second. The model never sees cxstatusline, and it adds nothing to the conversation.
 
 ---
 
-## 3. Synchronized Dual Binaries
+## 2. From snapshot to footer
 
-Codex relies on two tightly coupled binaries:
-- `codex`: The primary interactive CLI and TUI.
-- `codex-code-mode-host`: The auxiliary execution host managing child processes and code evaluation.
-
-Both binaries are compiled from the exact same Git tree and Rust toolchain. To prevent subtle IPC incompatibilities between different compilation builds, `cxstatusline` always builds, verifies, and packages both binaries together in lockstep.
+1. **Snapshot adapter**: turns Codex's session details (model, context, tokens, rate limits, working directory and more) into the [payload](docs/payload.md). A value Codex does not send stays missing.
+2. **Background facts**: Git, the pull request (your own `gh`), custom commands and the terminal width are looked up in the background. A footer read uses what is already known and never waits, so a slow command cannot stop the footer. See [how often custom commands run](docs/usage.md#how-often-commands-run) and [terminal width](docs/usage.md#terminal-width).
+3. **Renderer**: the same one the editor preview and `cxstatusline render` use. It reads `~/.config/cxstatusline/settings.json` and applies widgets, themes, colors and Powerline symbols. An invalid settings file does not replace the last good settings.
+4. **Tree converter**: Codex does not take ANSI text, so each row is converted into its UI elements. Codex limits how large a footer can be; a footer over the limit is sent as plain text. Dim text becomes a muted colour, and long gradients may have fewer steps.
 
 ---
 
-## 4. Generations & Atomic Activation
+## 3. Install
 
-To ensure zero-downtime updates and protect long-running sessions, `cxstatusline` uses a Nix-inspired **generations** directory model:
+`cxstatusline install`:
 
-```
-~/.local/libexec/cxstatusline/
-├── current -> generations/2026-09-12T07-28-38Z-arm64/
-└── generations/
-    ├── 2026-09-11T13-06-05Z-arm64/
-    │   ├── codex
-    │   └── codex-code-mode-host
-    └── 2026-09-12T07-28-38Z-arm64/
-        ├── codex
-        └── codex-code-mode-host
+1. Checks that cxstatusline is installed permanently, not run from `npx`.
+2. Copies the files it is about to change to a dated backup folder, right before the first change.
+3. If a patched Codex from cxstatusline 0.26 or earlier is present, puts your own Codex back by running `npx cxstatusline@0.26.0 revert`.
+4. Finds your Codex and checks that it is 0.178.0 or later, offering to update an older one.
+5. Registers cxstatusline with Codex and selects it as the footer, through Codex itself. If another footer tool is selected, it asks first (`-y` answers yes).
+6. Checks with Codex that the footer is set up, and undoes the change if it is not.
+
+Then start a new Codex conversation. Conversations that Codex's background server had already loaded need that server stopped once (`codex app-server daemon stop`).
+
+### Files
+
+| File | Contents |
+|---|---|
+| `~/.config/cxstatusline/settings.json` (or under `XDG_CONFIG_HOME`) | Your layout, shared with the editor |
+| `~/.local/state/cxstatusline/native.json` | What was selected before |
+| `~/.local/state/cxstatusline/backup/<date and time>/` | Your files from before `install` or `revert` changed them |
+| Codex's `config.toml` | `mcp_servers.cxstatusline` and `tui.status_line_provider`, written by Codex |
+
+---
+
+## 4. Revert
+
+```sh
+cxstatusline revert
 ```
 
-1. **Immutable Installations**: When installing a new prebuilt or compiled binary, it is unpacked into a new timestamped generation directory.
-2. **Atomic Symlink Flip**: The symlink `~/.local/libexec/cxstatusline/current` is updated via an atomic filesystem rename (`renameat2` / symlink swap).
-3. **Execution Isolation**: The wrapper script at `~/.local/bin/codex` resolves `current` at startup. Existing, open Codex sessions remain pinned to their active binary generation, preventing crashes or companion host mismatches if an update runs in the background.
-4. **Clean Rollback**: Running `cxstatusline revert` cleans up generations and restores the stock Codex binary instantly.
+Removes the footer, puts back what was selected before, and keeps your settings. It also cleans up a patched setup from 0.26 or earlier. Run it before uninstalling the package.
+
+`cxstatusline doctor` checks the setup and changes nothing.
 
 ---
 
-## 5. SessionStart Hook & Background Prebuilt Updates
+## 5. Network and limits
 
-Codex supports lifecycle hooks defined in `~/.codex/hooks.json`. `cxstatusline` registers a lightweight `SessionStart` hook:
-
-- When a new Codex session begins, the hook inspects the installed Codex version against the active `cxstatusline` generation.
-- If upstream Codex has been upgraded, a detached background process checks whether a verified prebuilt matching the new Codex version is available.
-- If available, the background task stages the new generation and swaps the symlink seamlessly—so your next session automatically runs the updated statusline without any manual intervention.
-- If a prebuilt is not yet available, `cxstatusline update` warns and stops, preventing accidental breakage until prebuilt binaries are published.
+Network use is described in [How it Works](README.md#-how-it-works) and [SECURITY.md](SECURITY.md). Limits are listed under [Known Limits](README.md#%EF%B8%8F-known-limits) and [Troubleshooting](README.md#-troubleshooting).

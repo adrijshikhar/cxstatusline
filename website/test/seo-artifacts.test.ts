@@ -50,6 +50,21 @@ describe("SEO Artifacts and Discovery Verification", () => {
     expect(content).toContain("OpenAI Codex");
   });
 
+  test("page and llms.txt text describe the native footer only", () => {
+    const retired = /patch|prebuilt|pre-built|compil|--codex-version|request-version|patch-fails/i;
+    const html = readFileSync(join(distDir, "index.html"), "utf-8");
+    const head = html.match(/<head[\s\S]*?<\/head>/)![0].replace(/<style[\s\S]*?<\/style>|<script(?![^>]*ld\+json)[\s\S]*?<\/script>/g, "");
+    const body = html.match(/<body[\s\S]*<\/body>/)![0].replace(/<(script|style)[\s\S]*?<\/\1>/g, "");
+    expect(head).not.toMatch(retired);
+    expect(body.replace(/<[^>]+>/g, " ")).not.toMatch(retired);
+    expect(body).not.toMatch(/request-version|patch-fails/);
+    for (const llms of [join(distDir, "llms.txt"), join(import.meta.dir, "../../llms.txt")]) {
+      const content = readFileSync(llms, "utf-8");
+      expect(content).not.toMatch(retired);
+      expect(content).toContain("0.178.0");
+    }
+  });
+
   test("og-image.png exists and is greater than 10KB", () => {
     const ogPath = join(distDir, "og-image.png");
     expect(existsSync(ogPath)).toBe(true);

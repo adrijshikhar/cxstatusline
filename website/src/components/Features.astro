@@ -41,11 +41,10 @@ const signalGroups = [
     <h2 id="features-title" class="m-0 max-w-none" tabindex="-1">Choose what stays in sight.</h2>
     <p class="sr-only">
       cxstatusline is an open-source statusline customization tool for OpenAI Codex CLI.
-      It replaces the default fixed Codex footer with a multi-row, customizable terminal
+      It uses Codex's own status line feature to show a multi-row, customizable terminal
       statusline featuring 34 widgets, powerline glyphs, Git branch and diff counters,
       five-hour and weekly usage progress bars, and truecolor theme support. It runs
-      on macOS (Apple Silicon and Intel) and Linux (x86_64 and aarch64), integrating
-      directly with official Codex releases.
+      on macOS and Linux, on any processor, with Codex 0.178.0 or later.
     </p>
   </div>
   <figure class="mb-14 max-md:mb-10">
@@ -86,7 +85,7 @@ const signalGroups = [
     <article>
       <Card className="h-full p-5">
         <h3 class="mb-3 max-w-[18ch] text-xl">Your own signals.</h3>
-        <p class="m-0 max-w-[42ch] leading-7 text-[var(--muted)]">Extend the native app with your own commands.</p>
+        <p class="m-0 max-w-[42ch] leading-7 text-[var(--muted)]">Extend the footer with your own commands.</p>
         <div class="mt-4.5 rounded border border-[var(--line)] bg-[var(--bg)] px-4 py-5 font-mono text-[13px] leading-[1.4] text-[var(--signal-neutral)]">Custom text · Symbols · Commands</div>
       </Card>
     </article>

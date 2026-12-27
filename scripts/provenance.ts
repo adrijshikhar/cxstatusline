@@ -1,7 +1,7 @@
 /**
  * The source provenance stamped into the bundle at build time.
  *
- * Why it is resolved here and not at runtime: the shipped CLI runs from `dist/cxstatusline.js`,
+ * Why it is resolved here and not at runtime: the shipped CLI runs from `dist/`,
  * anywhere on the user's disk. Asking git at runtime would answer about whatever checkout the user
  * happens to be standing in, which is not the code that is running.
  */

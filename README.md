@@ -19,19 +19,28 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Node.js 22+](https://img.shields.io/badge/node-%E2%89%A522-green)](https://nodejs.org/)
 
+A customizable footer for [OpenAI's Codex CLI](https://github.com/openai/codex), shown through Codex's own status line feature. Codex stays as you installed it.
+
+```sh
+npm install -g cxstatusline
+cxstatusline install
+```
+
+Then start a new Codex conversation. Needs Codex 0.178.0 or later on macOS or Linux, and Node.js 22+. Using 0.26 or earlier? See [Coming from 0.26 or earlier](#-coming-from-026-or-earlier).
+
 ![cxstatusline interactive terminal configuration TUI - customize widgets, colors, and powerline themes](docs/demo.gif)
 
 </div>
 
 ## ✨ Features
 
-**cxstatusline** is a configurable, multi-row statusline & status bar for the [OpenAI Codex CLI](https://github.com/openai/codex).
+**cxstatusline** is a configurable statusline & status bar for the OpenAI Codex CLI, with one to three rows.
 
-- **⚡ Live Codex Telemetry**: Monitor active model, reasoning effort, context token window (`k/200k`), session duration, and rate limit reset countdowns in real time.
-- **🌿 Git Status & Branch**: Always see current branch and unstaged/staged change counters (`+42, -10`) directly in your Codex prompt.
-- **🎨 Powerline Themes & ANSI Colors**: Choose from built-in Powerline separators (arrows, angled, curved, flame), 16/256/TrueColor palettes, or design custom rows.
+- **⚡ Live Codex Telemetry**: Monitor active model, reasoning effort, context token window (`k/200k`), session duration, and rate limit reset countdowns. The footer refreshes about once a second.
+- **🌿 Git Status & Branch**: See the current branch and unstaged/staged change counters (`+42, -10`) under your Codex prompt.
+- **🎨 Powerline Themes & ANSI Colors**: Choose from 10 Powerline themes, built-in separators (triangle, round, lower triangle, diagonal) and 16/256/TrueColor palettes, or design custom rows.
 - **🖥️ Interactive Terminal TUI**: Configure your layout visually inside your terminal (`cxstatusline`) or in the web playground.
-- **🧩 34 Built-in Widgets**: From token speed to session clocks, working directory, and custom shell command outputs.
+- **🧩 34 Built-in Widgets**: From token speed to session clocks, working directory, and custom shell command outputs. ccstatusline presets import.
 
 *Note: cxstatusline is an independent open-source project and is not affiliated with or endorsed by OpenAI.*
 
@@ -49,41 +58,23 @@ Try out themes, arrange widgets, and preview your custom OpenAI Codex statusline
 
 ## 📋 Requirements
 
-- **macOS 14 (Sonoma)+** (Apple Silicon or Intel) or **Linux** (x86_64 or aarch64).
-- **Node.js 22+**.
-- **Existing Codex CLI installation** (`~/.codex/`).
-- Prebuilt installs require no extra dependencies beyond Node.js.
+- **Codex CLI 0.178.0 or later**, already installed.
+- **macOS or Linux**, any processor. Windows is not supported yet.
+- **Node.js 22 or later**.
 
 ## 🚀 Quick Start
-
-Install globally with npm and run the interactive setup:
 
 ```sh
 npm install -g cxstatusline
 cxstatusline install
-cxstatusline doctor
 ```
 
-- **Interactive Selection**: `cxstatusline install` opens a keyboard-driven version picker showing verified prebuilts matching your Codex release.
-- **Target a Version**: Target a specific version directly with `cxstatusline install --codex-version <version>` (e.g. `cxstatusline install --codex-version 0.159.3`).
-- **Non-Interactive / CI**: Pass `-y` or `--yes` to accept defaults automatically.
+Then start a new Codex conversation. You do not need to open `/statusline`.
 
-After installation, start Codex and accept its hook trust prompt.
-
-<details>
-<summary>Build from source instead</summary>
-
-If you prefer to compile patched Codex binaries locally from source:
-
-```sh
-rustup toolchain install 1.95.0 --component clippy --component rustfmt --component rust-src
-npm install -g cxstatusline
-cxstatusline install --compile
-cxstatusline doctor
-```
-*(Requires Rust 1.95.0+, Python 3.10+, and ~20 GiB free disk space).*
-
-</details>
+- `cxstatusline install` registers the footer with Codex and selects it. If another footer tool is selected, it asks first. Pass `-y` to answer yes.
+- Install globally, not with `npx`. Codex starts the footer from the installed files, so a temporary copy would disappear.
+- Before their first change, `install` and `revert` copy Codex's `config.toml` and `hooks.json` and your `settings.json` to a dated folder under `~/.local/state/cxstatusline/backup/`, and say where. Nothing is restored or deleted from there for you.
+- `cxstatusline doctor` checks the setup and changes nothing.
 
 ## 🎛️ Configure
 
@@ -93,62 +84,94 @@ cxstatusline
 
 Running `cxstatusline` opens the interactive configurator TUI right in your terminal. Select widgets, change colors and Powerline symbols, preview changes live, and press `Ctrl+S` to save. Settings are stored at `~/.config/cxstatusline/settings.json`.
 
-For automated scripting, `cxstatusline render` reads a JSON payload on stdin and prints ANSI strings without launching the TUI.
+For automated scripting, `cxstatusline render` reads a [JSON payload](docs/payload.md) on stdin and prints ANSI strings without launching the TUI.
 
 ## 🧩 Widgets Catalog
 
-Includes 34 modular widgets across several categories:
+Includes 34 widgets across several categories:
 - **Telemetry & Models**: Active model, reasoning effort, context token progress, token speed (input/output/total).
-- **Git & Workspace**: Branch, dirty indicators, staged/unstaged diff stats, current working directory.
-- **Session & Limits**: 5-hour & weekly usage quotas, reset countdown timers, session clock, and duration.
-- **Custom Widgets**: Show your own static text, custom glyphs, or run arbitrary shell commands with background caching.
+- **Git & Workspace**: Branch, staged and unstaged change counts, pull request number, repository root, current working directory.
+- **Session & Limits**: 5-hour & weekly usage quotas, reset countdown timers, session clock and session name.
+- **Custom Widgets**: Show your own static text, custom glyphs, or run your own shell commands in the background.
 
-👉 See the **[Usage Guide (docs/usage.md)](docs/usage.md)** for full widget options, custom command caching, and color configuration.
+👉 See the **[Usage Guide (docs/usage.md)](docs/usage.md)** for every widget, how custom commands run, environment variables, and terminal width.
 
-## 🔄 Update, Upgrade & Revert
-
-cxstatusline follows the Homebrew paradigm:
+## 🔄 Update & Revert
 
 ```sh
-# Update cxstatusline CLI tool
+# Update cxstatusline
 cxstatusline update
 
-# Upgrade patched Codex binary to the latest supported release
-cxstatusline upgrade
-
-# Safely revert and restore your original stock Codex launcher
+# Remove the footer
 cxstatusline revert
 ```
 
-- `cxstatusline update`: Checks for and updates the CLI tool via npm, bun, or git.
-- `cxstatusline upgrade`: Downloads and verifies the latest published prebuilt for your Codex installation.
-- `cxstatusline revert`: Restores the original unmodified Codex binaries and removes all cxstatusline hooks and generations.
+`cxstatusline revert` removes the footer, puts back what was selected before, and keeps your settings. Run it before `npm uninstall -g cxstatusline`.
+
+## 🚚 Coming from 0.26 or earlier
+
+0.26 and earlier installed a patched Codex. 0.27.0 does not need one.
+
+```sh
+cxstatusline update
+cxstatusline install
+```
+
+Before 0.10.0, `update` did not update cxstatusline itself. On those versions run `npm install -g cxstatusline@latest` instead of the first command.
+
+`install` puts your own Codex back by running `npx cxstatusline@0.26.0 revert`, which needs the npm registry, then turns the footer on. Your settings are kept. If you stop it half way, you may have no `codex` command until you run it again. If Codex's background server started from a copy of the patched Codex, `install` removes that copy, and asks first when the server is running. Then start a new Codex conversation.
+
+The `patch`, `policy`, `hook install`, `install --compile`, `install --codex-version` and `hook uninstall` commands are gone.
+
+To go back to the patched build:
+
+```sh
+cxstatusline revert
+npm install -g cxstatusline@0.26.0
+cxstatusline install
+```
+
+0.26.0 stays on Codex 0.180.0 for good.
 
 ## 🏷️ Supported Versions
 
-cxstatusline supports official releases of the OpenAI Codex CLI on macOS and Linux.
-
-👉 **View the full interactive list**: **[cxstatusline.adrijshikhar.dev/#compatibility](https://cxstatusline.adrijshikhar.dev/#compatibility)**
-
-You can also run `cxstatusline install` at any time to browse supported releases interactively in your terminal. If your version isn't listed, you can [request support on GitHub](https://github.com/adrijshikhar/cxstatusline/issues/new?template=request-version.md).
+Codex **0.178.0 or later**, on macOS and Linux. `cxstatusline install` tells you if your Codex is too old.
 
 ## 🔍 How it Works
 
-OpenAI Codex does not yet provide a native statusline extension API ([openai/codex#17827](https://github.com/openai/codex/issues/17827)). `cxstatusline` bridges this with a lightweight additive Rust patch in `codex-tui` that extracts runtime session telemetry (model, tokens, Git branch, rate limits) and sends it over stdio to a high-performance local TypeScript ANSI renderer.
+Codex has its own status line feature: it asks a "status line provider" for the footer. `cxstatusline install` registers cxstatusline as that provider. Codex sends it the session's details, and cxstatusline sends back the rows to draw. Nothing is patched, downloaded or compiled.
 
-Updates use an immutable **generation-based directory layout** (`~/.local/libexec/cxstatusline/generations/`) with atomic symlink swaps, ensuring active terminal sessions are never interrupted.
+- The model never sees cxstatusline, and it adds nothing to the conversation.
+- Git, pull request and custom commands run in the background, so a slow one never blocks the footer.
+- cxstatusline itself contacts only the npm registry, when you run `cxstatusline update`, or `install` or `revert` on a patched setup. The pull request widget runs your own `gh`.
+- Settings are in `~/.config/cxstatusline/settings.json`, or under `XDG_CONFIG_HOME`.
+- What was selected before is kept in `~/.local/state/cxstatusline/native.json`.
+- Codex writes two entries in its `config.toml`: `mcp_servers.cxstatusline` and `tui.status_line_provider`.
 
-👉 For full architectural diagrams and deep dive, see **[wiki.md](wiki.md)**.
+👉 For the design and a deeper look, see **[wiki.md](wiki.md)**.
 
 ## 🩺 Troubleshooting
 
-- **No statusline visible?** Run `cxstatusline doctor`, verify `which codex` points to `~/.local/bin/codex`, check your `PATH`, accept the hook prompt inside Codex, and restart your terminal session.
-- **Interrupted installation?** Run `cxstatusline doctor`. You can run `cxstatusline revert` at any time to safely restore stock Codex before reinstalling.
-- **Diagnostics**: Run `cxstatusline doctor` to inspect active generation symlinks, daemon status, and binary checksums.
+Start with `cxstatusline doctor`.
 
-## 🙏 Acknowledgments
+- **No footer?** Start a new Codex conversation.
+- **"Status line unavailable" in a resumed conversation?** Codex's background server still has the conversation from before the install. Stop it once with `codex app-server daemon stop`. This can interrupt work that is running in it.
+- **"Status line failed"?** Start a new Codex conversation.
+- **Only one row?** Outside fullscreen, Codex shows only one of cxstatusline's rows.
+- **Removed or switched the Node.js version you installed with?** Install cxstatusline again, then run `cxstatusline install`.
 
-Huge shout-out to **[ccstatusline](https://github.com/sirmalloc/ccstatusline)** by [@sirmalloc](https://github.com/sirmalloc)! The interactive configurator TUI, widget architecture, Powerline themes, and overall statusline UX in `cxstatusline` are directly adapted and inspired by `ccstatusline`'s fantastic work for Claude Code.
+## ⚠️ Known Limits
+
+- Codex does not tell the footer how wide it is. The Terminal Width widget and the `full-until-compact` and `full-minus-40` layouts look it up from your own `codex` process. It is too large while a side panel is open. See [terminal width](docs/usage.md#terminal-width).
+- Custom commands see only the variables Codex passes on. See [environment variables](docs/usage.md#environment-variables).
+- Git change counts need Git 2.26 or later.
+- Dim text shows as a muted colour.
+- A long gradient may have fewer colour steps.
+- In fullscreen, Codex caps the footer at four rows, its own hint line included.
+
+## Acknowledgments
+
+cxstatusline is inspired by **[ccstatusline](https://github.com/sirmalloc/ccstatusline)**, the status line for Claude Code by [@sirmalloc](https://github.com/sirmalloc). Thank you!
 
 ## 📄 License
 

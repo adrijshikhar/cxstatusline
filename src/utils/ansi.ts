@@ -807,9 +807,10 @@ const KEEP_SGR_CONTROL = /[\u0000-\u001F\u007F-\u009F]/;
 /**
  * Keeps SGR colour/attribute sequences (`ESC [ … m`) and drops every other control character:
  * OSC hyperlinks, cursor movement, bells, newlines. The boundary for styled text a widget did not
- * write itself (command output) and for every finished row.
+ * write itself (command output) and for every finished row. `kept` names one control character the
+ * caller put there itself and needs back.
  */
-export function keepSgrOnly(text: string): string {
+export function keepSgrOnly(text: string, kept?: string): string {
     let result = '';
     let index = 0;
 
@@ -832,7 +833,7 @@ export function keepSgrOnly(text: string): string {
             break;
         }
         const character = String.fromCodePoint(codePoint);
-        if (!KEEP_SGR_CONTROL.test(character)) {
+        if (character === kept || !KEEP_SGR_CONTROL.test(character)) {
             result += character;
         }
         index += character.length;

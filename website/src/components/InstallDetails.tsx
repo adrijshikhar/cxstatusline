@@ -4,9 +4,15 @@ export default function InstallDetails() {
   return (
     <Accordion className="mt-4">
       <AccordionItem value="restore">
-        <AccordionTrigger>Restore the stock Codex launcher</AccordionTrigger>
+        <AccordionTrigger>Remove the footer</AccordionTrigger>
         <AccordionPanel>
-          To uninstall the patch, close Codex sessions and run <code>cxstatusline revert</code> to restore the stock launcher.
+          Run <code>cxstatusline revert</code>. It removes the footer and puts back what was selected before. Your settings are kept.
+        </AccordionPanel>
+      </AccordionItem>
+      <AccordionItem value="from-0x">
+        <AccordionTrigger>Coming from 0.26 or earlier</AccordionTrigger>
+        <AccordionPanel>
+          Run <code>cxstatusline update</code>, then <code>cxstatusline install</code>. That puts your own Codex back and turns the footer on. Your settings are kept. On a version before 0.10.0, run <code>npm install -g cxstatusline@latest</code> instead of <code>update</code>.
         </AccordionPanel>
       </AccordionItem>
       <AccordionItem value="import">

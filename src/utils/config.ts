@@ -77,6 +77,11 @@ export async function loadSettings(file: string): Promise<{ settings: Settings; 
     }
   }
 
+  return parseSettings(content);
+}
+
+/** Settings from a file's text, migrated in memory; the defaults and why when the text is no good. */
+export function parseSettings(content: string): { settings: Settings; error: string | null } {
   let raw: unknown;
   try {
     raw = JSON.parse(content);

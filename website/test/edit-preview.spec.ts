@@ -3,6 +3,8 @@ import defaultLayout from "../src/sample-settings.json" with { type: "json" };
 import packageJson from "../../package.json" with { type: "json" };
 
 const storageKey = "cxstatusline.playground.settings.v1";
+const retired = /patch|prebuilt|pre-built|compil|--codex-version/i;
+const supportedVersionsUrl = "https://github.com/adrijshikhar/cxstatusline#%EF%B8%8F-supported-versions";
 
 async function waitForEditor(page: Page): Promise<void> {
   await expect(page.locator("#playground-skeleton")).toBeHidden();
@@ -62,14 +64,37 @@ test("release metadata shows one refreshed npm version", async ({ page }) => {
   await expect(page.locator("#release-sync")).toHaveText("live");
 });
 
-test("compatibility is a dedicated support matrix", async ({ page }) => {
+test("compatibility states one Codex minimum and lists no builds", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   const compatibility = page.locator("#compatibility");
-  await expect(compatibility.getByRole("heading")).toHaveText("Compatibility matrix.");
-  await expect(compatibility).toContainText("0.152.1");
-  await expect(compatibility).toContainText("0.154.0");
-  await expect(compatibility).not.toContainText("Latest release");
+  await expect(compatibility.getByRole("heading")).toHaveText("Compatibility.");
+  await expect(compatibility).toContainText("0.178.0 or later");
+  expect(new Set((await compatibility.innerText()).match(/\b0\.\d{3}\.\d+/g))).toEqual(new Set(["0.178.0"]));
+  await expect(compatibility.getByRole("link", { name: "Supported versions on GitHub" })).toHaveAttribute("href", supportedVersionsUrl);
+  await expect(page.locator('a[href*="template="]')).toHaveCount(0);
+});
+
+test("no page text mentions the retired installer", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  for (const selector of ["#terminal-hero .intro", "#features", "#install", "#compatibility", ".site-footer"]) {
+    expect(await page.locator(selector).innerText()).not.toMatch(retired);
+  }
+  for (const section of ["#install", "#faq"]) {
+    const triggers = page.locator(`${section} [data-slot="accordion-trigger"]`);
+    for (let index = 0; index < await triggers.count(); index += 1) {
+      // Retried because the accordion may not be hydrated yet; only one item stays open.
+      await expect(async () => {
+        if (await triggers.nth(index).getAttribute("aria-expanded") !== "true") await triggers.nth(index).click();
+        await expect(triggers.nth(index)).toHaveAttribute("aria-expanded", "true", { timeout: 500 });
+      }).toPass();
+      expect(await page.locator(section).innerText()).not.toMatch(retired);
+    }
+  }
+  const versions = page.locator("#faq").getByRole("button", { name: "Which versions are supported?" });
+  await versions.click();
+  await expect(page.locator('#faq a[href*="supported-versions"]')).toHaveAttribute("href", supportedVersionsUrl);
 });
 
 test("desktop downloads default settings before any edit", async ({ page }) => {

@@ -13,7 +13,7 @@ export class VersionWidget implements Widget {
   getEditorDisplay(_item: WidgetItem): WidgetEditorDisplay { return { displayText: this.getDisplayName() }; }
   getLabelPrefix(): string { return LABEL; }
   render(item: WidgetItem, context: RenderContext, _settings: Settings): string | null {
-    const version = context.isPreview ? '0.152.1' : context.data.session?.codex_version;
+    const version = context.isPreview ? '0.180.0' : context.data.session?.codex_version;
     if (!version) return null;
     return formatRawOrLabeledValue(item, this.getLabelPrefix(), version);
   }

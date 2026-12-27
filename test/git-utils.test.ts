@@ -18,6 +18,7 @@ describe("git runner timeout", () => {
       status: 0,
       error: undefined,
     } as any);
+    const lookup = spyOn(childProcess, "execFileSync").mockReturnValue("");
 
     try {
       const output = defaultGitRunner(["status", "--porcelain"], "/mock/repo");
@@ -33,6 +34,7 @@ describe("git runner timeout", () => {
       });
     } finally {
       spy.mockRestore();
+      lookup.mockRestore();
     }
   });
 
@@ -88,7 +90,8 @@ describe("git runner timeout", () => {
       };
 
       let execCallCount = 0;
-      const execSpy = (spyOn(childProcess, "execFileSync") as any).mockImplementation(() => {
+      const execSpy = (spyOn(childProcess, "execFileSync") as any).mockImplementation((_file: string, args: string[]) => {
+        if (args.includes("config")) return ""; // the filter lookup before the command
         execCallCount += 1;
         // The command took 6s, longer than the 5s TTL
         currentTime = 7000;
@@ -135,7 +138,8 @@ describe("git runner timeout", () => {
       };
 
       let execCallCount = 0;
-      const execSpy = (spyOn(childProcess, "execFileSync") as any).mockImplementation(() => {
+      const execSpy = (spyOn(childProcess, "execFileSync") as any).mockImplementation((_file: string, args: string[]) => {
+        if (args.includes("config")) return ""; // the filter lookup before the command
         execCallCount += 1;
         // Timeout after 6s
         currentTime = 7000;

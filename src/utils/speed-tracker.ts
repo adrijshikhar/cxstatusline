@@ -26,7 +26,18 @@ export interface SpeedCacheData {
   readonly sessionCumulativeMetrics?: SpeedMetrics;
 }
 
+// The provider lives for hours and sees many sessions; there a dropped one starts a new baseline.
+const MAX_SESSIONS_IN_MEMORY = 200;
+// In order of use, least recent first
 const memoryCache = new Map<string, SpeedCacheData>();
+
+function keepInMemory(sessionId: string, data: SpeedCacheData): void {
+  memoryCache.delete(sessionId);
+  memoryCache.set(sessionId, data);
+  if (memoryCache.size > MAX_SESSIONS_IN_MEMORY) {
+    memoryCache.delete(memoryCache.keys().next().value!);
+  }
+}
 
 export function resetSpeedTrackerMemoryCache(): void {
   memoryCache.clear();
@@ -46,7 +57,7 @@ function readCache(cacheDir: string | undefined, sessionId: string): SpeedCacheD
     const raw = readFileSync(filePath, "utf8");
     const data = JSON.parse(raw);
     if (data?.version === 1 && data?.sessionId === sessionId) {
-      memoryCache.set(sessionId, data);
+      keepInMemory(sessionId, data);
       return data;
     }
   } catch {
@@ -56,7 +67,7 @@ function readCache(cacheDir: string | undefined, sessionId: string): SpeedCacheD
 }
 
 function writeCache(cacheDir: string | undefined, data: SpeedCacheData): void {
-  memoryCache.set(data.sessionId, data);
+  keepInMemory(data.sessionId, data);
   if (!cacheDir) return;
 
   try {
@@ -95,7 +106,9 @@ export function resolveLiveSpeedMetrics(context: RenderContext, windowSeconds?: 
 
   // If commandCacheDir is available, perform robust baseline and delta tracking
   if (context.commandCacheDir) {
-    const cached = readCache(context.commandCacheDir, sessionId);
+    // With `background` the process lives on, so memory holds the history; `render` needs the file.
+    const cacheDir = context.background ? undefined : context.commandCacheDir;
+    const cached = readCache(cacheDir, sessionId);
 
     // If no cache or if this is a fresh process boot for the session, initialize baseline
     if (!cached || cached.sessionId !== sessionId || (startedAt && cached.startedAt !== startedAt)) {
@@ -135,7 +148,7 @@ export function resolveLiveSpeedMetrics(context: RenderContext, windowSeconds?: 
           requestCount: 0,
         },
       };
-      writeCache(context.commandCacheDir, initialCache);
+      writeCache(cacheDir, initialCache);
       return {
         totalDurationMs: 0,
         inputTokens: 0,
@@ -150,8 +163,8 @@ export function resolveLiveSpeedMetrics(context: RenderContext, windowSeconds?: 
     const deltaOutput = rawOutput - cached.lastSample.outputTokens;
     const elapsedSinceLastSec = Math.max(0, (nowMs - cached.lastSample.timeMs) / 1000);
 
-    // Prune samples older than 125 seconds
-    const samples = cached.samples.filter((s) => nowMs - s.timeMs <= 125_000);
+    // Prune samples older than 125 seconds, and the one another widget of this render added
+    const samples = cached.samples.filter((s) => nowMs - s.timeMs <= 125_000 && s.timeMs !== nowMs);
     samples.push({
       timeMs: nowMs,
       inputTokens: rawInput,
@@ -213,7 +226,7 @@ export function resolveLiveSpeedMetrics(context: RenderContext, windowSeconds?: 
       lastActiveTimeMs: nextLastActiveTimeMs,
       sessionCumulativeMetrics: nextSessionCumulative,
     };
-    writeCache(context.commandCacheDir, updatedCache);
+    writeCache(cacheDir, updatedCache);
 
     // 1. If windowed speed is configured:
     if (windowSeconds && windowSeconds > 0) {

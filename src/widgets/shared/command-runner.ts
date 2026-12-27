@@ -22,6 +22,7 @@ export interface CommandResult {
     readonly status: number | null;
     readonly signal: NodeJS.Signals | null;
     readonly stdout: string;
+    readonly stderr?: string;
     readonly errorCode?: string | undefined;
 }
 
