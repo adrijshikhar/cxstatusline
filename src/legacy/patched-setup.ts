@@ -58,6 +58,16 @@ export function hasPatchedSetup(paths: Paths): boolean {
     || read(paths.hooksFile).includes(HOOK_STATUS_MESSAGE);
 }
 
+/** The stock Codex that `codex` will start again after 0.26.0's revert, as 0.26.0 recorded it. */
+export function codexToRestore({ stateDir }: Paths): string | null {
+  try {
+    const target: unknown = JSON.parse(read(join(stateDir, "state.json"))).launcher_restore?.target;
+    return typeof target === "string" && existsSync(target) ? target : null;
+  } catch {
+    return null; // no record, or one that cannot be read: PATH may still know
+  }
+}
+
 /**
  * Null once our launcher is gone, otherwise what to tell the user. 0.26.0 knows its own layout;
  * from the home folder, so that npx does not take a checkout of ours for the package. It asks for a

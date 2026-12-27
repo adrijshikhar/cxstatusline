@@ -54,6 +54,8 @@ function leavePatched(paths: Paths, stock: string): void {
   symlinkSync(generation, paths.currentGeneration);
   executable(paths.wrapperPath, generationWrapperScript(paths.currentGeneration, "/cx"));
   installHook(paths.hooksFile, "/cx");
+  mkdirSync(paths.stateDir, { recursive: true });
+  writeFileSync(join(paths.stateDir, "state.json"), JSON.stringify({ version: 1, launcher_restore: { kind: "symlink", target: stock } }));
 }
 
 /** What `cxstatusline@0.26.0 revert` does to that. */

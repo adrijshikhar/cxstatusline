@@ -1,6 +1,6 @@
 import { daemonCopy } from "../legacy/daemon-copy-fixture";
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, symlinkSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Env } from "../../src/env";
 import { openCodex } from "../../src/native/codex-client";
@@ -230,19 +230,21 @@ describe("install: from the patched build", () => {
     expect(replaced.config().tui.status_line_provider).toEqual(OURS);
   });
 
-  /** On PATH, so it is found while the patched build is still there. */
-  const oldOwn = { codex: "usr-bin/codex", state: { version: "0.154.0", update: { version: "0.180.0" } } };
+  const old = { version: "0.154.0", update: { version: "0.180.0" } };
+  // Our launcher has taken the place of the link Codex's own installer makes, so there it is only recorded.
+  const places = [["recorded by 0.26.0", "stock/codex"], ["on PATH", "usr-bin/codex"]] as const;
 
-  test("offers to update the user's own old Codex once it is back", async () => {
-    const m = patched({ ...oldOwn, answer: true });
+  test.each(places)("offers to update the user's own old Codex, %s, once it is back", async (_, codex) => {
+    const m = patched({ codex, state: old, answer: true });
     expect(await install(m)).toBe(0);
     expect(m.asked).toHaveLength(1);
     expect(m.ran.indexOf(OLD_REVERT)).toBeLessThan(m.ran.findIndex((c) => c.endsWith(" update")));
     expect(m.said.at(-1)).toBe(done(m));
   });
 
-  test.each([["is declined", true], ["cannot be asked about", false]])("leaves the patched build when that update %s", async (_, isTTY) => {
-    const m = patched(oldOwn);
+  test.each(places.flatMap((place) => [[...place, "is declined", true], [...place, "cannot be asked about", false]] as const))("leaves the patched build when the Codex %s (%s) is old and that update %s", async (_, codex, __, isTTY) => {
+    const m = patched({ codex, state: old });
+    if (codex.startsWith("usr-bin")) rmSync(join(m.paths.stateDir, "state.json"));
     expect(await install(m, { isTTY })).toBe(1);
     expect(m.asked).toHaveLength(isTTY ? 1 : 0);
     expect(m.said.at(-1)).toContain("is older than 0.178.0. Update it with ");

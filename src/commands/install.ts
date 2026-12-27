@@ -11,7 +11,7 @@ import { writeFileAtomic } from "../atomic";
 import { readUpstreamVersion, resolveUpstream } from "../codex/upstream";
 import type { Env, Runner } from "../env";
 import { clearDaemonCopy, type Cleared, STOP_IT } from "../legacy/daemon-copy";
-import { hasPatchedSetup, isOurWrapper, MOVING, REVIEW_HOOKS, undoPatched } from "../legacy/patched-setup";
+import { codexToRestore, hasPatchedSetup, isOurWrapper, MOVING, REVIEW_HOOKS, undoPatched } from "../legacy/patched-setup";
 import { backUp, backupNote } from "../native/backup";
 import type { CodexClient, openCodex } from "../native/codex-client";
 import { changeConfig, type ChangeResult, inlineTableIn } from "../native/config-change";
@@ -244,7 +244,7 @@ async function move(yes: boolean, save: () => void, deps: InstallDeps): Promise<
   if (stopped !== null) return stopped;
   // Asked now, because refusing costs nothing yet; updated only after the undo, so that Codex's
   // updater cannot replace our launcher.
-  const own = resolveUpstream(deps.paths, deps.env, isOurWrapper);
+  const own = codexToRestore(deps.paths) ?? resolveUpstream(deps.paths, deps.env, isOurWrapper);
   const version = own === null ? null : versionOf(own, deps);
   const update = version !== null && tooOld(version);
   if (update) {
