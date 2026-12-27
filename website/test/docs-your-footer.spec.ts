@@ -13,6 +13,11 @@ async function open(page: Page, path = "/docs/your-footer/"): Promise<void> {
   if (process.env.PLAYWRIGHT_MODE === "dev") await page.waitForLoadState("networkidle");
   await expect(page.locator("astro-island[ssr]")).toHaveCount(0);
 }
+async function choose(page: Page, list: string | RegExp, name: string): Promise<void> {
+  await page.locator(".yf-options").getByRole("combobox", { name: list }).click();
+  await page.getByRole("option", { name, exact: true }).click();
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+}
 async function middle(page: Page, name: string): Promise<{ x: number; y: number }> {
   const box = (await piece(page, name).boundingBox())!;
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -73,14 +78,45 @@ test("options, theme and new widgets end up in the file, and cxstatusline accept
   await open(page);
   await piece(page, "Git Branch").click();
   await page.getByRole("group", { name: "Keys of Git Branch" }).getByRole("button", { name: "Short" }).click();
-  await page.getByLabel("Theme").selectOption("nord-aurora");
-  await page.getByLabel("Add a widget").selectOption("git-root-dir");
+  await choose(page, /^Theme/, "Nord Aurora");
+  await choose(page, "Add a widget", "Git Root Dir");
   await expect(piece(page, "Git Root Dir")).toHaveAttribute("aria-pressed", "true");
   const { settings, error } = await downloaded(page);
   expect(error).toBeFalsy();
   expect(settings.powerline).toMatchObject({ enabled: true, theme: "nord-aurora" });
   expect(settings.lines.flat().find(({ type }) => type === "git-branch")!.metadata).toEqual({ fishStyle: "true" });
   expect(settings.lines[0]!.at(-1)!.type).toBe("git-root-dir");
+});
+
+test("the list of widgets is searched by typing, and works by keyboard alone", async ({ page }) => {
+  await open(page);
+  const before = await pieces(page, 1).count();
+  await page.locator(".yf-options").getByRole("combobox", { name: "Add a widget" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("option")).toHaveCount(34);
+  await page.keyboard.type("branch");
+  await expect(page.getByRole("option")).toHaveText([/^Git Branch/]);
+  await page.keyboard.type("zzz");
+  await expect(page.getByText("Nothing found")).toBeVisible();
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Backspace");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect(pieces(page, 1)).toHaveCount(before + 1);
+  await expect(pieces(page, 1).last()).toHaveText("Git Branch");
+});
+
+test("a time zone is chosen from a list, whose letters are not taken for keys of the widget", async ({ page }) => {
+  await open(page);
+  await piece(page, "Weekly Reset Timer").click();
+  const keys = page.getByRole("group", { name: "Keys of Weekly Reset Timer" });
+  await keys.getByRole("button", { name: "Date and time" }).click();
+  await keys.getByRole("button", { name: "Time zone" }).click();
+  await page.keyboard.type("Toky");
+  await page.getByRole("option", { name: /Tokyo/ }).click();
+  await expect(footer(page).first()).toContainText("Weekly Reset: ");
+  const { settings } = await downloaded(page);
+  expect(settings.lines.flat().find(({ type }) => type === "weekly-reset-timer")!.metadata).toMatchObject({ absolute: "true", timezone: "Asia/Tokyo" });
 });
 
 test("an emptied footer says so, and its file is still valid", async ({ page }) => {
@@ -91,7 +127,7 @@ test("an emptied footer says so, and its file is still valid", async ({ page }) 
   const { settings, error } = await downloaded(page);
   expect(error).toBeFalsy();
   expect(settings.lines).toEqual([[]]);
-  await page.getByLabel("Add a widget").selectOption("version");
+  await choose(page, "Add a widget", "Version");
   await expect(pieces(page, 1)).toHaveText(["Version"]);
 });
 
@@ -116,14 +152,15 @@ test("letters keep their size, and a row without room ends in an ellipsis, as in
   await expect(footer(page).nth(2)).not.toContainText("…");
   await expect(page.locator(".fr-about")).toContainText(/room for \d+ columns/);
 
-  await page.getByLabel("Add a widget").selectOption("git-root-dir");
+  await choose(page, "Add a widget", "Git Root Dir");
+  await page.locator(".re").evaluate((rows) => rows.scrollIntoView({ block: "center" }));
   await drag(page, "Context Bar", await middle(page, (await pieces(page, 3).first().textContent())!));
-  await page.getByLabel("Theme").selectOption("nord");
+  await choose(page, /^Theme/, "Nord");
   await expect(strip.locator(".fr-shape").first()).toBeVisible();
   expect(await size()).toBe(before);
   expect(await strip.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
 
-  await page.getByLabel("Theme").selectOption("");
+  await choose(page, /^Theme/, "Without Powerline");
   await page.setViewportSize({ width: 1900, height: 800 });
   await expect(strip).not.toContainText("…");
   await expect(page.locator(".fr-about")).toHaveCount(0);

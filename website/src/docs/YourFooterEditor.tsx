@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from "react";
-import { SettingsSchema, type Settings } from "../../../src/types/Settings";
+import { DEFAULT_SETTINGS, SettingsSchema, type Settings } from "../../../src/types/Settings";
 import type { WidgetType } from "../../../src/types/Widget";
 import { getPowerlineThemes } from "../../../src/utils/colors";
 import { WIDGET_MANIFEST } from "../../../src/utils/widget-manifest";
 import { getWidget } from "../../../src/utils/widgets";
 import { KeyRow } from "./KeyRow";
+import { PickFrom, PickOne, type ChoiceGroup } from "./Picker";
 import { FooterNote, FooterRows, isEmpty } from "./Rows";
 import { RowsEditor } from "./RowsEditor";
 import { sample } from "./sample";
@@ -14,10 +15,19 @@ import { find, fresh, place, remove, replace, widgetsOf, withTheme } from "./you
 
 const FILE = "cxstatusline.json";
 
-const CATEGORIES = Map.groupBy(
-  WIDGET_MANIFEST.filter(({ type }) => type !== "separator" && type !== "flex-separator").map(({ type }) => ({ type, name: getWidget(type)!.getDisplayName(), category: getWidget(type)!.getCategory() })),
-  ({ category }) => category,
-);
+/** Every widget with a sample, in the categories of the editor. */
+const WIDGETS: readonly ChoiceGroup[] = [...Map.groupBy(
+  // Codex Session ID is there twice, for presets that use its former name.
+  WIDGET_MANIFEST.map(({ type }) => type).filter((type) => type !== "separator" && type !== "flex-separator" && type !== "claude-session-id"),
+  (type) => getWidget(type)!.getCategory(),
+)].map(([label, types]) => ({
+  label,
+  items: types.map((type) => ({
+    value: type,
+    label: getWidget(type)!.getDisplayName(),
+    sample: <FooterRows settings={{ ...DEFAULT_SETTINGS, lines: [[fresh(DEFAULT_SETTINGS, type)]] }} context={sample()} whole />,
+  })),
+}));
 
 /** What the editor's Import takes: without empty rows at the end, but with at least one. */
 export function fileOf(settings: Settings): string {
@@ -83,14 +93,8 @@ export function YourFooterEditor({ children }: { children?: ReactNode }): ReactN
           </KeyRow>
         )}
         <div className="ex-foot yf-options">
-          <label>Theme <select value={theme} onChange={(event) => changeFooter((now) => withTheme(now, event.target.value))}>
-            <option value="">Without Powerline</option>
-            {themes.map((name) => <option key={name} value={name}>{themeName(name)}</option>)}
-          </select></label>
-          <select aria-label="Add a widget" value="" onChange={(event) => add(event.target.value as WidgetType)}>
-            <option value="" disabled>Add a widget</option>
-            {[...CATEGORIES].map(([category, widgets]) => <optgroup key={category} label={category}>{widgets.map(({ type, name }) => <option key={type} value={type}>{name}</option>)}</optgroup>)}
-          </select>
+          <PickOne label="Theme" value={theme} choices={[{ value: "", label: "Without Powerline" }, ...themes.map((name) => ({ value: name, label: themeName(name) }))]} onChoose={(name) => changeFooter((now) => withTheme(now, name))} />
+          <PickFrom label="Add a widget" groups={WIDGETS} onChoose={(type) => add(type as WidgetType)} />
           {canUndo && <button type="button" className="ex-link" onClick={undo}>Undo</button>}
         </div>
       </div>

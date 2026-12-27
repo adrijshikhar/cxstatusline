@@ -1,9 +1,12 @@
+import { Checkbox } from "@base-ui/react/checkbox";
+import { Check } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { WidgetItem } from "../../../src/types/Widget";
 import { getNumberFormatModifierText } from "../../../src/utils/number-format";
 import { getWidget } from "../../../src/utils/widgets";
 import { getHideModifierText } from "../../../src/widgets/shared/hideable";
 import { getLabelModifierText } from "../../../src/widgets/shared/raw-or-labeled";
+import { PickFrom } from "./Picker";
 import { playKey } from "./sound";
 import { fieldFor, keysOf, press, type Field, type Key } from "./widget-keys";
 
@@ -53,19 +56,27 @@ function FieldInput({ name, field, onChange, onClose }: { name: string; field: F
         <legend>{name}</legend>
         {field.options!.map(({ value, label }, i) => (
           <label key={value}>
-            <input type="checkbox" autoFocus={i === 0} checked={on.includes(value)} onChange={() => onChange((on.includes(value) ? on.filter((other) => other !== value) : [...on, value]).join(","))} />
+            <Checkbox.Root className="kr-check" autoFocus={i === 0} checked={on.includes(value)} onCheckedChange={() => onChange((on.includes(value) ? on.filter((other) => other !== value) : [...on, value]).join(","))}>
+              <Checkbox.Indicator><Check size={13} strokeWidth={3} aria-hidden /></Checkbox.Indicator>
+            </Checkbox.Root>
             {label}
           </label>
         ))}
       </fieldset>
     );
   }
+  if (field.kind === "select") {
+    return (
+      <div className="kr-field" onKeyDown={(event) => event.stopPropagation()}>
+        <span>{name}</span>
+        <PickFrom label={name} value={field.value} groups={[{ label: "", items: field.options! }]} defaultOpen onChoose={onChange} />
+      </div>
+    );
+  }
   return (
     <label className="kr-field" onKeyDown={close}>
       <span>{name}</span>
-      {field.kind === "select"
-        ? <select autoFocus value={field.value} onChange={(event) => onChange(event.target.value)}>{field.options!.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}</select>
-        : <input autoFocus type="text" inputMode={field.kind === "number" ? "numeric" : undefined} value={field.value} aria-describedby={hint} onChange={(event) => onChange(field.kind === "number" ? event.target.value.replace(/\D/g, "") : event.target.value)} />}
+      <input autoFocus type="text" inputMode={field.kind === "number" ? "numeric" : undefined} value={field.value} aria-describedby={hint} onChange={(event) => onChange(field.kind === "number" ? event.target.value.replace(/\D/g, "") : event.target.value)} />
       {field.hint && <small id={hint}>{field.hint}</small>}
     </label>
   );

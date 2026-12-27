@@ -57,7 +57,7 @@ test("hiding shows what happens outside a repository", async ({ page }) => {
   await branch.getByRole("button", { name: "Show it outside a repository" }).click();
   await expect(branch.locator(".fr")).toContainText("no git");
   await branch.getByRole("button", { name: /Hide$/ }).click();
-  await branch.getByLabel("when not in a git repo").check();
+  await branch.getByRole("checkbox", { name: "when not in a git repo" }).click();
   await expect(branch.locator(".fr")).toHaveText("Hidden: this widget shows nothing here.");
 });
 
