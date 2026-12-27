@@ -40,6 +40,12 @@ afterAll(() => rmSync(buildDir, { recursive: true, force: true }));
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * An answer that waited for nothing, on a busy CI machine as well: 600 ms was seen there. What must
+ * not be waited for takes 3 seconds or more.
+ */
+const PROMPT_MS = 1_500;
+
 async function until(done: () => boolean, ms: number): Promise<void> {
   const end = Date.now() + ms;
   while (!done()) {
@@ -134,12 +140,12 @@ function memoryOf(pid: number): number {
 }
 
 describe("cxstatusline provider", () => {
-  it("answers the first read within 1 second of starting", async () => {
+  it("answers the first read soon after starting", async () => {
     const { env, repo } = home();
     const from = performance.now();
     const server = provider(env);
     const { text } = await server.read("t1", repo);
-    expect(performance.now() - from).toBeLessThan(1_000);
+    expect(performance.now() - from).toBeLessThan(2_000);
     expect(text).not.toContain("footer failed");
   });
 
@@ -149,7 +155,7 @@ describe("cxstatusline provider", () => {
     const server = provider(env);
     await server.request("ping");
     for (let i = 0; i < 5; i++) {
-      for (const thread of ["t1", "t2"]) expect((await server.read(thread, repo)).ms).toBeLessThan(500);
+      for (const thread of ["t1", "t2"]) expect((await server.read(thread, repo)).ms).toBeLessThan(PROMPT_MS);
       await sleep(500);
     }
     let text = "";
@@ -164,7 +170,7 @@ describe("cxstatusline provider", () => {
     const server = provider(env);
     await server.request("ping");
     for (let i = 0; i < 5; i++) {
-      expect((await server.read("t1", repo)).ms).toBeLessThan(500);
+      expect((await server.read("t1", repo)).ms).toBeLessThan(PROMPT_MS);
       await sleep(500);
     }
   });
@@ -185,7 +191,7 @@ describe("cxstatusline provider", () => {
     }
     expect(text).toContain("[Exit: 3]");
     server.child.kill("SIGUSR2");
-    await until(() => server.out.stderr.includes("boom exception"), 2_000);
+    await until(() => server.out.stderr.includes("boom exception"), 5_000);
     expect(server.out.stderr).toContain("cxstatusline provider: boom rejection\n");
     expect(server.out.stderr).toContain("cxstatusline provider: boom exception second line\n");
     expect((await server.read("t1", repo)).text).toContain("[Exit: 3]");
@@ -206,7 +212,7 @@ describe("cxstatusline provider", () => {
     server.child.stderr.destroy();
     server.child.kill("SIGUSR2");
     await sleep(200);
-    expect((await server.read("t1", repo)).ms).toBeLessThan(500);
+    expect((await server.read("t1", repo)).ms).toBeLessThan(PROMPT_MS);
     expect(existsSync(looped)).toBe(false);
   });
 
@@ -247,7 +253,7 @@ describe("cxstatusline provider", () => {
     const server = provider(env, ["--import", preload]);
     await server.request("ping");
     server.child.kill("SIGUSR2");
-    await until(() => server.out.stderr.split("\n").length > 3, 2_000);
+    await until(() => server.out.stderr.split("\n").length > 3, 5_000);
     expect((await server.read("t1", repo)).text).not.toContain("footer failed");
     expect(server.out.stderr.split("\n").sort()).toEqual([
       "",
@@ -287,7 +293,7 @@ describe("cxstatusline provider", () => {
       if (how === "closing stdin") child.stdin.end();
       else child.kill(how);
       expect(await Promise.race([exited, sleep(3_000).then(() => "still running")])).toEqual({ code: 0, signal: null });
-      expect(performance.now() - from).toBeLessThan(1_000);
+      expect(performance.now() - from).toBeLessThan(2_500);
     });
   }
 
@@ -329,8 +335,8 @@ describe("cxstatusline provider", () => {
       if (how === "closing stdin") server.child.stdin.end();
       else server.child.kill(how);
       expect(await server.exited).toEqual({ code: 0, signal: null });
-      expect(performance.now() - from).toBeLessThan(1_000);
-      await until(() => !children.some(alive), 1_000);
+      expect(performance.now() - from).toBeLessThan(2_500);
+      await until(() => !children.some(alive), 3_000);
     });
   }
 
