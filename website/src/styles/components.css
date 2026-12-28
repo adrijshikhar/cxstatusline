@@ -109,7 +109,7 @@ html { scrollbar-color: var(--edge) transparent; }
 .st-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1rem; color: var(--sl-color-gray-3); font-size: var(--text-control); }
 .st-head strong { color: var(--sl-color-white); }
 .st-search { display: inline-flex; align-items: center; gap: 0.5rem; height: var(--control-height); margin-inline-start: auto; padding: 0 0.7rem; border: 1px solid var(--edge); border-radius: var(--radius-control); background: var(--sl-color-bg); }
-.st-search:focus-within { border-color: var(--sl-color-text-accent); }
+.st-search:focus-within { border-color: var(--sl-color-text-accent); outline: 1px solid transparent; }
 .st-search input { width: 9rem; border: 0; outline: none; background: none; color: var(--sl-color-white); font: inherit; }
 .st-none { margin: 0.6rem 0 0; color: var(--sl-color-gray-3); }
 .st-none:empty { display: none; }
@@ -194,8 +194,7 @@ html { scrollbar-color: var(--edge) transparent; }
 .kr:has(.kr-field :focus) :is(.with-keyboard, .with-finger):not(.kr-typing *) { display: none; }
 .kr:has(.kr-field :focus) .kr-typing { display: inline; }
 .kr:focus-within:not(:has(.kr-field :focus)) .kr-live { display: inline; color: var(--sl-color-text-accent); }
-.ex:not(.yf):has(.kr:focus-within):not(:has(.kr-field :focus)) { border-color: var(--sl-color-text-accent); box-shadow: 0 0 0 1px var(--sl-color-text-accent); }
-.yf .kr:focus-within:not(:has(.kr-field :focus)) { outline: 2px solid var(--sl-color-text-accent); outline-offset: -2px; }
+.ex:not(.yf):has(.kr:focus-within):not(:has(.kr-field :focus)) { border-color: var(--sl-color-text-accent); }
 .with-finger { display: none; }
 @media (hover: none) and (pointer: coarse), (max-width: 30rem) { .with-finger { display: inline; } .kr-name .with-keyboard, .with-keyboard { display: none; } }
 .kr-keys { display: flex; flex-wrap: wrap; gap: 0.5rem 0.6rem; }
@@ -211,6 +210,8 @@ html { scrollbar-color: var(--edge) transparent; }
 .kr-key:hover kbd { background: linear-gradient(#33445e, #263449); }
 .kr-key[data-on] kbd { background: linear-gradient(#a9e4ff, #74cdf8); color: var(--ink); box-shadow: inset 0 1px 0 #d8f4ff, 0 3px 0 #1c6f98, 0 0 0 1px #4db8ea, 0 3px 0 1px #4db8ea; }
 .kr-key[aria-expanded="true"]:not([data-on]) kbd { box-shadow: inset 0 1px 0 #47597a, 0 3px 0 #0f1826, 0 0 0 1px var(--sl-color-text-accent), 0 3px 0 1px var(--sl-color-text-accent); }
+.kr-key:focus-visible kbd { box-shadow: inset 0 1px 0 #47597a, 0 3px 0 #0f1826, 0 0 0 1px var(--sl-color-text-accent), 0 3px 0 1px var(--sl-color-text-accent); }
+.kr-key[data-on]:focus-visible kbd { box-shadow: inset 0 1px 0 #d8f4ff, 0 3px 0 #1c6f98, 0 0 0 1px #fff, 0 3px 0 1px #fff; }
 .kr-key.down kbd { translate: 0 3px; background: #17202e; box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.55), 0 0 0 1px var(--sl-color-text-accent), 0 0 0 4px rgb(125 211 252 / 0.18); }
 .kr-key[data-on].down kbd { background: #5fbfee; }
 .kr-field { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.7rem; margin: 0.85rem 0 0; padding: 0; border: 0; font-size: var(--text-control); scroll-margin-bottom: 1rem; }
@@ -343,11 +344,24 @@ html { scrollbar-color: var(--edge) transparent; }
 .sl-markdown-content :is(td, p, li) > kbd { display: inline-block; box-sizing: border-box; min-width: 1.6em; height: 1.55em; padding: 0 0.45em; border: 1px solid #3c4e6b; border-bottom-width: 2px; border-radius: var(--radius-key); background: #1f2b3d; color: var(--sl-color-white); font: var(--text-small)/1.35 var(--sl-font-mono); text-align: center; vertical-align: baseline; margin-block: -0.2em; }
 @media (min-width: 50rem) { .sl-markdown-content :is(p, li) > code { white-space: nowrap; } }
 
-/* Keyboard focus: one mark everywhere, and never behind the bar */
-:focus-visible { outline: 2px solid var(--sl-color-text-accent); outline-offset: 2px; }
-.kr:focus-visible, .pk-search input:focus-visible { outline: none; }
-.kr-field input:focus-visible, .yf-rows:focus-visible, .seg button:focus-visible { outline-offset: -2px; border-radius: var(--radius-control); }
-.kr-key:focus-visible { outline-offset: 0; }
+/* Keyboard focus: the control itself shows it, with one highlight, and never behind the bar. */
+/* The outline cannot be seen, but Windows' high contrast mode draws it. */
+:focus-visible { outline: 1px solid transparent; }
+.kr:focus-visible, .pk-search input:focus-visible, .st-piece:focus-visible, .df-parts button:focus-visible { outline: none; }
+/* A control with an edge: the edge, whatever else the control is at the time. */
+:is(.btn, .pk-trigger, site-search > button[data-open-modal], .sl-menu-button, .pagefind-ui__button, .kr-field input, .st-move button, .wl a, .tl-card, .pagination-links a):focus-visible,
+.expressive-code .copy button:focus-visible::before, mobile-starlight-toc summary:focus-visible .toggle, .st-command:has(code:focus-visible) { border-color: var(--sl-color-text-accent) !important; }
+.kr-field input[aria-invalid="true"]:focus-visible { border-color: #ffdad4 !important; }
+.btn.main:focus-visible { background: #d4f1ff !important; }
+.tl-card:focus-visible { background: var(--raised); }
+/* A control without one: what it shows under the pointer, a little stronger. */
+:is(.seg button, .st-add, .sound-toggle, .yf-rows, .pagefind-ui__search-clear, [data-close-modal]):focus-visible { background: #2c3e5a; color: var(--sl-color-white); }
+.seg button[aria-pressed="true"]:focus-visible { background: #2a5777; }
+.yf-rows:focus-visible { border-radius: var(--radius-control); }
+.yf-rows:focus-visible .fr { background: none; }
+a:focus-visible:not(.btn, .wl a, .pagination-links a, .sl-skip-link, .pagefind-ui__result-link) { border-radius: var(--radius-key); background: rgb(125 211 252 / 0.22); }
+/* A search result is its whole box, which Starlight frames from outside. The box's color is enough. */
+.pagefind-ui__result-title:not(.pagefind-ui__result-nested *):focus-within, .pagefind-ui__result-nested:focus-within { outline: 1px solid transparent; background-color: #173d5e; }
 html { scroll-padding-bottom: calc(var(--bar-height) + 1.25rem); }
 html:has(.yf-rows[aria-expanded="true"]) { scroll-padding-bottom: 6.75rem; }
 
