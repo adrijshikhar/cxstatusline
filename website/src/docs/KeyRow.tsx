@@ -89,7 +89,7 @@ function FieldInput({ name, field, focus, onChange, onRefuse, onClear, onClose }
 }
 
 /** The editor's row for one widget: its name, its keys, and the field a key opens. */
-export function KeyRow({ item, onChange, children }: { item: WidgetItem; onChange(item: WidgetItem): void; children?: ReactNode }): ReactNode {
+export function KeyRow({ item, onChange, elsewhere, below, children }: { item: WidgetItem; onChange(item: WidgetItem): void; /** Keys that are pressed outside of this row, and still meant for it. */ elsewhere?: (event: Event) => boolean; below?: ReactNode; children?: ReactNode }): ReactNode {
   const root = useRef<HTMLDivElement>(null);
   const [asking, setAsking] = useState<string | null>(null);
   const before = useRef(item);
@@ -120,13 +120,28 @@ export function KeyRow({ item, onChange, children }: { item: WidgetItem; onChang
       onChange(press(item, action));
     }
   }
-  function onKeyDown(event: KeyboardEvent): void {
+  function onKeyDown(event: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey" | "repeat" | "preventDefault">): void {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const key = keys.find((candidate) => candidate.key === event.key);
     if (!key) return;
     event.preventDefault();
     if (!event.repeat) use(key);
   }
+
+  // The newest one, so that the listeners are added once.
+  const handle = useRef({ onKeyDown, release, elsewhere });
+  handle.current = { onKeyDown, release, elsewhere };
+  useEffect(() => {
+    if (!elsewhere) return;
+    const down = (event: globalThis.KeyboardEvent): void => { if (!event.defaultPrevented && handle.current.elsewhere!(event)) handle.current.onKeyDown(event); };
+    const up = (): void => handle.current.release();
+    addEventListener("keydown", down);
+    addEventListener("keyup", up);
+    return () => {
+      removeEventListener("keydown", down);
+      removeEventListener("keyup", up);
+    };
+  }, [elsewhere !== undefined]);
 
   return (
     <div className="kr" ref={root} tabIndex={-1} role="group" aria-label={`Keys of ${widget.getDisplayName()}`} onKeyDown={onKeyDown} onKeyUp={release}
@@ -143,9 +158,10 @@ export function KeyRow({ item, onChange, children }: { item: WidgetItem; onChang
       onClick={(event) => { if (!(event.target as Element).closest("button, input, select, label")) root.current?.focus(); }}>
       <div className="kr-name" data-pagefind-ignore>
         <span aria-live="polite">{`▶  ${displayText}${modifiers ? ` ${modifiers}` : ""}`}</span>
-        <small className="with-keyboard"><span className="kr-idle">Press a key, or click one</span><span className="kr-live">Keys are live</span></small><small className="with-finger">Tap a key</small>{fields.some(({ kind }) => kind !== "select") && <small className="kr-typing">Enter keeps it, Escape puts it back</small>}
+        <small className="with-keyboard"><span className="kr-idle">{elsewhere ? "Press a key, or click one" : "Click one, then type"}</span><span className="kr-live">Keys are live</span></small><small className="with-finger">Tap a key</small>{fields.some(({ kind }) => kind !== "select") && <small className="kr-typing"><span className="with-keyboard">Enter keeps it, Escape puts it back</span><span className="with-finger">Return keeps it</span></small>}
         {children}
       </div>
+      {below}
       {keys.length > 0 && (
         <Toolbar.Root className="kr-keys" aria-label={`Keys of ${widget.getDisplayName()}`}>
           {keys.map((key) => (

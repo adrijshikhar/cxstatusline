@@ -3,6 +3,7 @@ import { FLEX_MARKER, type Run } from "../../../src/native/sgr";
 import type { RenderContext } from "../../../src/types/RenderContext";
 import type { Settings } from "../../../src/types/Settings";
 import type { WidgetItem } from "../../../src/types/Widget";
+import { getVisibleWidth } from "../../../src/utils/ansi";
 import { renderStatusLines } from "../../../src/utils/renderer";
 import { fit, partsOf, type Part } from "./codex-rows";
 
@@ -18,7 +19,7 @@ const SHAPES: Record<string, string> = {
   "\uE0BC": "polygon(0 0,100% 0,0 100%)", "\uE0BE": "polygon(0 0,100% 0,100% 100%)",
 };
 /** Before the page has been measured, and without JavaScript. */
-const UNKNOWN_WIDTH = 120;
+export const UNKNOWN_WIDTH = 120;
 /** The characters `.fr-ruler` is wide. */
 const RULER = 50;
 /** Codex keeps this much of the terminal free at the left. */
@@ -33,17 +34,17 @@ function Piece({ text, style: { fg, bold, dim, italic, underline } }: Run): Reac
   return text.split(/([\uE0B0-\uE0BF])/).filter(Boolean).map((piece, i) => (
     SHAPES[piece]
       ? <span key={i} className="fr-shape" style={style}><i style={{ clipPath: SHAPES[piece] }} /></span>
-      : <span key={i} style={style}>{piece}</span>
+      : <span key={i} style={style}>{piece.split(/([^\x00-\x7F]+)/).map((letters, j) => (j % 2 ? <span key={j} className="fr-cells" style={{ width: `${getVisibleWidth(letters)}ch` }}>{letters}</span> : letters))}</span>
   ));
 }
 
-function PartOfRow({ part }: { part: Part }): ReactNode {
+export function PartOfRow({ part }: { part: Part }): ReactNode {
   if (part === "spacer") return <span className="fr-spacer" />;
   return <span className="fr-block" style={{ background: colorOf(part.background) }}>{part.runs.map((run, i) => <Piece key={i} {...run} />)}</span>;
 }
 
 /** How many characters fit into a row, or undefined until the page has been measured. */
-function useColumns(row: RefObject<HTMLElement | null>, ruler: RefObject<HTMLElement | null>): number | undefined {
+export function useColumns(row: RefObject<HTMLElement | null>, ruler: RefObject<HTMLElement | null>): number | undefined {
   const [columns, setColumns] = useState<number>();
   useLayoutEffect(() => {
     const measure = (): void => {
@@ -59,7 +60,7 @@ function useColumns(row: RefObject<HTMLElement | null>, ruler: RefObject<HTMLEle
 }
 
 /** cxstatusline looks the width up for these layouts only; with the others Codex lays the row out itself. */
-const needsWidth = ({ flexMode, lines }: Settings): boolean => flexMode !== "full" || lines.flat().some(({ type }) => type === "terminal-width");
+export const needsWidth = ({ flexMode, lines }: Settings): boolean => flexMode !== "full" || lines.flat().some(({ type }) => type === "terminal-width");
 
 export const isEmpty = ({ lines }: Settings): boolean => lines.every((row) => row.length === 0);
 
@@ -78,7 +79,8 @@ export function FooterRows({ settings, context, whole, only, about }: { settings
   const box = useRef<HTMLDivElement>(null);
   const ruler = useRef<HTMLSpanElement>(null);
   const columns = useColumns(box, ruler);
-  const terminalWidth = needsWidth(settings) ? (columns ?? UNKNOWN_WIDTH) + MARGIN : null;
+  // A sample that is shown whole stands in a small box, not in a terminal.
+  const terminalWidth = needsWidth(settings) ? ((!whole && columns) || UNKNOWN_WIDTH) + MARGIN : null;
   const rows = renderStatusLines(settings, { ...context, terminalWidth, flexMarker: FLEX_MARKER }).map(partsOf).filter((_, i) => only === undefined || i === only);
   const shown = columns === undefined || whole ? rows : rows.map((parts) => fit(parts, columns));
   const isCut = JSON.stringify(shown) !== JSON.stringify(rows);

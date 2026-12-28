@@ -1,69 +1,31 @@
-import { useRef, useState, type ReactNode } from "react";
-import { Check, Copy, Download, RotateCcw, Trash2, Undo2 } from "lucide-react";
-import { DEFAULT_SETTINGS, SettingsSchema, type Settings } from "../../../src/types/Settings";
+import { Toggle } from "@base-ui/react/toggle";
+import { ToggleGroup } from "@base-ui/react/toggle-group";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Trash2, Undo2 } from "lucide-react";
 import type { WidgetType } from "../../../src/types/Widget";
 import { getPowerlineThemes } from "../../../src/utils/colors";
-import { getWidget } from "../../../src/utils/widgets";
-import { Button, Go } from "./Button";
+import { Button } from "./Button";
 import { KeyRow } from "./KeyRow";
-import { PickFrom, PickOne, type ChoiceGroup } from "./Picker";
-import { WIDGET_PAGES, widgetsOn, type WidgetPage } from "./pages";
-import { FooterNote, FooterRows, isEmpty } from "./Rows";
-import { nameOf, RowsEditor } from "./RowsEditor";
+import { LAYOUTS, nameOfLayout, startFrom } from "./layouts";
+import { describe } from "./pages";
+import { PickOne } from "./Picker";
+import { moveWidget, nameOf, RowsEditor, step, type Direction } from "./RowsEditor";
 import { sample } from "./sample";
+import { commandOf, copy, CopyCommand, TakeToCodex, useSaid } from "./TakeToCodex";
 import { themeName } from "./theme-name";
+import { useLift, type Place } from "./use-lift";
 import { changeFooter, undo, useCanUndo, useYourFooter } from "./use-your-footer";
-import { find, fresh, place, remove, replace, widgetsOf, withTheme } from "./your-footer";
+import { WidgetAdder } from "./WidgetAdder";
+import { find, fresh, move, place, remove, replace, widgetsOf, withTheme } from "./your-footer";
 
-const FILE = "cxstatusline.json";
+const MOVES: readonly (readonly [Direction, typeof ArrowLeft])[] = [["left", ArrowLeft], ["right", ArrowRight], ["up", ArrowUp], ["down", ArrowDown]];
+/** The header stays at the top of the page and covers this much of it. */
+const HEADER_PX = 80;
 
-/** Every widget with a sample, in the groups of the sidebar. */
-const WIDGETS: readonly ChoiceGroup[] = (Object.keys(WIDGET_PAGES) as WidgetPage[]).map((page) => ({
-  label: WIDGET_PAGES[page],
-  items: widgetsOn(page).map((type) => ({
-    value: type,
-    label: getWidget(type)!.getDisplayName(),
-    sample: <FooterRows settings={{ ...DEFAULT_SETTINGS, lines: [[fresh(DEFAULT_SETTINGS, type)]] }} context={sample()} whole />,
-  })),
-}));
-/** How long a button says what it has done. */
-const SAID_MS = 1500;
-
-/** What the editor's Import takes: without empty rows at the end, but with at least one. */
-export function fileOf(settings: Settings): string {
-  const last = settings.lines.findLastIndex((row) => row.length > 0);
-  return `${JSON.stringify(SettingsSchema.parse({ ...settings, lines: settings.lines.slice(0, Math.max(1, last + 1)) }), null, 2)}\n`;
-}
-
-function Take({ settings }: { settings: Settings }): ReactNode {
-  const [said, setSaid] = useState<{ download?: string; copy?: string }>({});
-  const empty = isEmpty(settings);
-  function say(what: typeof said): void {
-    setSaid(what);
-    setTimeout(() => setSaid((now) => (now === what ? {} : now)), SAID_MS);
-  }
-  function download(): void {
-    const url = URL.createObjectURL(new Blob([fileOf(settings)], { type: "application/json" }));
-    Object.assign(document.createElement("a"), { href: url, download: FILE }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    say({ download: `Downloaded ${FILE}` });
-  }
-  async function copy(): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(fileOf(settings));
-      say({ copy: "Copied" });
-    } catch {
-      say({ copy: "Not copied, please download" });
-    }
-  }
-  return (
-    <div className="yf-take not-content">
-      <Button look="main" icon={said.download ? Check : Download} disabled={empty} onClick={download}>{said.download ?? "Download settings"}</Button>
-      <Button icon={said.copy === "Copied" ? Check : Copy} disabled={empty} onClick={() => void copy()}>{said.copy ?? "Copy settings"}</Button>
-      {empty ? <span>Add a widget first.</span> : <span className="yf-full"><Go href="/#playground">Open in the full editor</Go></span>}
-      <span className="sr-only" role="status">{said.download ?? said.copy}</span>
-    </div>
-  );
+/** Nothing in particular has the focus, as after a click beside the editor, and the rows can be seen. */
+function isOnPage(event: Event, board: HTMLElement): boolean {
+  const { top, bottom } = board.getBoundingClientRect();
+  return (event.target as Element).matches("body, main") && bottom > HEADER_PX && top < innerHeight;
 }
 
 /** The one place that shows the final footer, arranges it, and gives it away. */
@@ -76,52 +38,97 @@ export function YourFooterEditor({ children }: { children?: ReactNode }): ReactN
   const at = selected !== undefined ? find(settings, selected) : undefined;
   const theme = settings.powerline.enabled ? settings.powerline.theme || "custom" : "";
   const themes = getPowerlineThemes().filter((name) => name !== "custom" || theme === "custom");
+  const layout = nameOfLayout(settings);
 
+  const surface = useRef<HTMLDivElement>(null);
+  const board = useRef<HTMLDivElement>(null);
+  const search = useRef<HTMLInputElement>(null);
   const focusRow = useRef(false);
-  const tools = useRef<HTMLDivElement>(null);
-  const [said, setSaid] = useState("");
+  const lifting = useLift(surface, board);
+  const { lift } = lifting;
+  const [said, say] = useState("");
+  const [copied, sayCopied] = useSaid<"command">();
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== "z" || !(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) return;
+      const target = event.target as Element;
+      // In a field it takes back what was typed there.
+      if (target.closest("input") || !(isOnPage(event, board.current!) || surface.current!.contains(target))) return;
+      event.preventDefault();
+      takeBack();
+    };
+    addEventListener("keydown", onKeyDown);
+    return () => removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  function takeBack(): void {
+    undo();
+    say("Undone");
+  }
   /** The next widget gets the focus, or the way to a new one. */
   function take(id: string): void {
     const next = all[all.findIndex((item) => item.id === id) + 1] ?? all.at(-2);
-    setSaid(`${nameOf(find(settings, id)!.item)} removed, ${all.length - 1} left`);
+    say(`${nameOf(find(settings, id)!.item)} removed, ${all.length - 1} left`);
     changeFooter((now) => remove(now, id));
     setChosen(next?.id);
     if (next) focusRow.current = true;
-    else tools.current!.querySelector<HTMLElement>(".pk-add")!.focus();
+    else search.current!.focus();
   }
-  function add(type: WidgetType): void {
+  /** After the chosen widget, or where it was let go. */
+  function add(type: WidgetType, to: Place = at ? { row: at.row, index: at.index + 1 } : { row: 0, index: 0 }): void {
     changeFooter((now) => {
       const item = fresh(now, type);
+      const next = move(place(now, item, to.row), item.id, to.row, to.index);
       setChosen(item.id);
-      return place(now, item, at?.row ?? 0);
+      say(`${nameOf(item)} added: row ${to.row + 1}, place ${find(next, item.id)!.index + 1} of ${widgetsOf(next.lines[to.row]!).length}`);
+      return next;
     });
   }
+  const copyCommand = (): void => void copy(commandOf(settings)).then((ok) => sayCopied("command", ok ? "Copied" : "Not copied"));
 
   return (
     <>
-      <div className="ex yf not-content" data-pagefind-ignore>
-        {isEmpty(settings)
-          ? <FooterNote>Your footer is empty. Add a widget below.</FooterNote>
-          : <FooterRows settings={settings} context={sample()} about={(columns) => <p className="fr-about">{columns} columns fit here. Codex cuts a longer row with … in the same way.</p>} />}
-        <p className="sr-only" aria-live="polite">{said}</p>
-        <div className="yf-tools" ref={tools}>
-          <PickFrom label="Add a widget" groups={WIDGETS} nothing="Nothing found. Try “git” or “tokens”." onChoose={(type) => add(type as WidgetType)} />
-          <PickOne label="Powerline theme" value={theme} choices={[{ value: "", label: "None" }, ...themes.map((name) => ({ value: name, label: themeName(name) }))]} onChoose={(name) => changeFooter((now) => withTheme(now, name))} />
+      <div className="ex yf st not-content" ref={surface} data-pagefind-ignore>
+        <div className="st-top">
+          <span className="st-label" id="st-from">Start from</span>
+          <ToggleGroup className="seg" aria-labelledby="st-from" value={layout ? [layout] : []} onValueChange={([next]) => {
+            if (next === undefined) return;
+            changeFooter((now) => startFrom(next, now));
+            setChosen(undefined);
+            say(`Layout: ${next}`);
+          }}>
+            {LAYOUTS.map((name) => <Toggle key={name} value={name}>{name}</Toggle>)}
+          </ToggleGroup>
           <div className="yf-back">
-            <Button look="quiet" icon={Undo2} idle={!canUndo} onClick={undo}>Undo</Button>
-            <Button look="quiet" icon={RotateCcw} idle={JSON.stringify(settings) === JSON.stringify(DEFAULT_SETTINGS)} onClick={() => changeFooter(() => DEFAULT_SETTINGS)}>Reset to default</Button>
+            <PickOne label="Theme" value={theme} choices={[{ value: "", label: "None" }, ...themes.map((name) => ({ value: name, label: themeName(name) }))]} onChoose={(name) => changeFooter((now) => withTheme(now, name))} />
+            <Button look="quiet" icon={Undo2} idle={!canUndo} title="Ctrl+Z or ⌘Z" onClick={takeBack}>Undo</Button>
+            <CopyCommand settings={settings} said={copied.command} onCopy={copyCommand} look="main" />
           </div>
         </div>
-        <RowsEditor settings={settings} selected={selected} onSelect={setChosen} onRemove={take} focusNext={focusRow} />
+        <RowsEditor settings={settings} context={sample()} selected={selected} onSelect={setChosen} onRemove={take} focusNext={focusRow} lifting={lifting} say={say} board={board} />
+        <p className="sr-only" aria-live="polite">{copied.command ?? said}</p>
         {at && (
-          <KeyRow key={at.item.id} item={at.item} onChange={(next) => changeFooter((now) => replace(now, next))}>
-            <Button look="quiet" icon={Trash2} aria-label={`Remove ${getWidget(at.item.type)!.getDisplayName()}`} onClick={() => take(at.item.id)}>Remove</Button>
+          <KeyRow key={at.item.id} item={at.item} onChange={(next) => changeFooter((now) => replace(now, next))}
+            elsewhere={(event) => isOnPage(event, board.current!) || Boolean((event.target as Element).closest(".st-piece"))}
+            below={<>
+              <p className="st-is">{describe(at.item.type)}</p>
+              <div className="st-move with-finger" role="group" aria-label="Move">
+                <span>Move</span>
+                {MOVES.map(([direction, Icon]) => {
+                  const to = step(settings, at.item.id, direction);
+                  return <button key={direction} type="button" aria-label={`Move ${direction}`} aria-disabled={!to || undefined} onClick={() => { if (!to) return; setChosen(at.item.id); moveWidget(at.item.id, to, say); }}><Icon size={18} aria-hidden /></button>;
+                })}
+              </div>
+            </>}>
+            <Button look="quiet" icon={Trash2} aria-label={`Remove ${nameOf(at.item)}`} onClick={() => take(at.item.id)}>Remove</Button>
           </KeyRow>
         )}
+        <WidgetAdder settings={settings} lifting={lifting} onAdd={add} search={search} />
+        {lift && <span className="st-ghost" aria-hidden style={{ left: lift.x - 20, top: lift.y + (lift.touch ? -52 : 14) }}>{lift.look}</span>}
       </div>
       {children}
-      <Take settings={settings} />
+      <TakeToCodex settings={settings} said={copied.command} onCopy={copyCommand} />
     </>
   );
 }

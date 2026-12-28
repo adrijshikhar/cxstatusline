@@ -244,7 +244,7 @@ test("going to a page without a right column moves neither the search field nor 
 test("what changes something is a button, and only text has underlined links", async ({ page }) => {
   for (const path of ["/docs/", "/docs/widgets/git/", "/docs/your-footer/"]) {
     await open(page, path);
-    const underlined = await page.locator(".not-content :is(a, button)").evaluateAll((all) => all.filter((element) => getComputedStyle(element).textDecorationLine.includes("underline")).map(({ textContent }) => textContent));
+    const underlined = await page.locator(".not-content :is(a:not(p a), button)").evaluateAll((all) => all.filter((element) => getComputedStyle(element).textDecorationLine.includes("underline")).map(({ textContent }) => textContent));
     expect(underlined, path).toEqual([]);
   }
 });
@@ -294,8 +294,8 @@ test("the bar has the colors of the whole footer, also with a theme that goes on
   const inBar = await colors(".yf-bar .fr-row");
   await expect(bar(page).locator(".yf-rows b")).toHaveText(["Row 1", "Row 3"]);
   await page.goto("/docs/your-footer/");
-  await expect(page.locator(".ex > .fr .fr-row")).toHaveCount(2);
-  expect(inBar).toEqual(await colors(".ex > .fr .fr-row"));
+  await expect(page.locator(".st-line > .fr-row")).toHaveCount(2);
+  expect(inBar).toEqual(await colors(".st-line > .fr-row"));
   expect(new Set(inBar).size).toBe(2);
 });
 
@@ -374,8 +374,8 @@ test("the links of the sidebar are never behind the bar", async ({ page }) => {
 test("the name line says what the keyboard does", async ({ page }) => {
   await open(page);
   const branch = example(page, "Git Branch");
-  const hint = branch.locator(".kr-name small span:visible, .kr-name > small.kr-typing:visible");
-  await expect(hint).toHaveText("Press a key, or click one");
+  const hint = branch.locator(".kr-name small span:visible");
+  await expect(hint).toHaveText("Click one, then type");
   await branch.locator(".kr-name").click();
   await expect(hint).toHaveText("Keys are live");
   await page.keyboard.press("w");
