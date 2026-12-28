@@ -658,7 +658,8 @@ test("a second Escape closes a field with a list, and its value stays", async ({
   await expect(page.getByRole("listbox")).toHaveCount(0);
   // Opened again, the first Escape closes only the list.
   await reset.locator(".kr-field .pk-trigger").click();
-  await expect(page.getByRole("listbox")).toBeVisible();
+  // The keyboard goes into the list a moment after it shows.
+  await expect(page.getByRole("combobox", { name: "Search: Time zone" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("listbox")).toHaveCount(0);
   await expect(reset.locator(".kr-field")).toHaveCount(1);
