@@ -11,18 +11,18 @@ export function YourFooterBar(): ReactNode {
   const canUndo = useCanUndo();
   const changed = useChangedRow();
   const [open, setOpen] = useState(false);
-  const all = useRef<HTMLButtonElement>(null);
+  const bar = useRef<HTMLElement>(null);
   // With every widget hidden, the footer still has one row, which says "codex".
   const visible = visibleRows(settings, sample());
   const rows = visible.length > 0 ? visible : [0];
   const last = rows.includes(changed) ? changed : rows[0];
   return (
-    <aside className="yf-bar not-content" aria-label="Your footer" data-pagefind-ignore>
+    <aside className="yf-bar not-content" ref={bar} aria-label="Your footer" data-pagefind-ignore>
       <div className="yf-in">
         {isEmpty(settings)
           ? <p className="yf-none">Your footer is empty. Add a widget from any example.</p>
           : (
-            <button type="button" className="yf-rows" aria-expanded={open} ref={all} aria-label={`Your footer: show ${open ? "one row" : "all rows"}`} onClick={() => setOpen(!open)}>
+            <button type="button" className="yf-rows" aria-expanded={open} aria-label={`Your footer: show ${open ? "one row" : "all rows"}`} onClick={() => setOpen(!open)}>
               {rows.map((row, drawn) => (
                 <span key={row} data-last={row === last || undefined}>
                   <b>Row {row + 1}</b>
@@ -35,7 +35,7 @@ export function YourFooterBar(): ReactNode {
           {canUndo && <Button look="quiet" icon={Undo2} aria-label="Undo" onClick={() => {
             undo();
             // With nothing left to undo the button goes, and its focus with it.
-            setTimeout(() => { if (document.activeElement === document.body) all.current?.focus(); });
+            setTimeout(() => { if (document.activeElement === document.body) bar.current?.querySelector<HTMLElement>("button, a")?.focus(); });
           }}>Undo</Button>}
           <Go href="/docs/your-footer/" aria-label="Open your footer">Open<span className="rest"> your footer</span></Go>
         </div>

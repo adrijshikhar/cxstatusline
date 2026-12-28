@@ -125,7 +125,7 @@ export function KeyRow({ item, onChange, children }: { item: WidgetItem; onChang
       onClick={(event) => { if (!(event.target as Element).closest("button, input, select, label")) root.current?.focus(); }}>
       <div className="kr-name" data-pagefind-ignore>
         <span aria-live="polite">{`▶  ${displayText}${modifiers ? ` ${modifiers}` : ""}`}</span>
-        <small className="with-keyboard"><span className="kr-idle">Press a key, or click one</span><span className="kr-live">Keys are live</span></small><small className="with-finger">Tap a key</small><small className="kr-typing">Enter keeps it, Escape puts it back</small>
+        <small className="with-keyboard"><span className="kr-idle">Press a key, or click one</span><span className="kr-live">Keys are live</span></small><small className="with-finger">Tap a key</small>{fields.some(({ kind }) => kind !== "select") && <small className="kr-typing">Enter keeps it, Escape puts it back</small>}
         {children}
       </div>
       {keys.length > 0 && (

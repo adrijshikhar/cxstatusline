@@ -109,7 +109,8 @@ export function keysOf(item: WidgetItem): Key[] {
     const name = action === "toggle-invert" && key === "v" ? "Fill the other way"
       : action === HIDE ? HIDES[widget!.getHideableStates!()[0]!.label]!
       : option?.name ?? "";
-    return { key, action, name, on: option !== undefined && isOn(item, option) };
+    const on = action === HIDE ? getEnabledHideStates(item, widget!.getHideableStates!()).length > 0 : option !== undefined && isOn(item, option);
+    return { key, action, name, on };
   });
 }
 
@@ -187,7 +188,7 @@ export function fieldsFor(item: WidgetItem, action: string): Field[] {
 
 function fieldFor(item: WidgetItem, action: string): Field | undefined {
   const text = (value: string | undefined, hint: string, set: Field["set"]): Field => ({ kind: "text", value: value ?? "", hint, set });
-  const number = (value: number | string | undefined, hint: string, set: Field["set"], [least, most] = [1, Infinity]): Field => ({
+  const number = (value: number | string | undefined, hint: string, set: Field["set"], [least, most] = [1, Number.MAX_SAFE_INTEGER]): Field => ({
     kind: "number", value: String(value ?? ""), hint, set,
     problem: (typed) => (typed === "" ? undefined : Number(typed) < least ? `At least ${least}` : Number(typed) > most ? `At most ${most}` : undefined),
   });
@@ -207,7 +208,7 @@ function fieldFor(item: WidgetItem, action: string): Field | undefined {
     case "edit-window": return number(getWidgetSpeedWindowSeconds(item) || "", "The last seconds that count, up to 3600. Empty for the whole session. This page always shows the session.", (value) => {
       const seconds = positive(value);
       return seconds ? withWidgetSpeedWindowSeconds(item, seconds) : removeMetadataKeys(item, ["windowSeconds"]);
-    }, [1, 3600]);
+    }, [0, 3600]);
     case "edit-segments": return number(item.metadata?.segments, "How many folders to show. Empty for all.", (value) => {
       const count = positive(value);
       if (!count) return dropEmpty(removeMetadataKeys(item, ["segments"]));

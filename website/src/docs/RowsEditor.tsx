@@ -160,14 +160,18 @@ export function RowsEditor({ settings, selected, onSelect, onRemove, focusNext }
       const next = (arrow[0] < 0 ? rows.slice(0, at.row).reverse() : rows.slice(at.row + 1)).find((row) => row.length > 0);
       if (next) select(next[Math.min(at.index, next.length - 1)]!.id);
     } else if (!moving && (event.key === "Home" || event.key === "End")) {
-      select(rows[at.row]!.at(event.key === "Home" ? 0 : -1)!.id);
+      const next = rows[at.row]!.at(event.key === "Home" ? 0 : -1)!;
+      if (next.id !== id) select(next.id);
     } else return;
     event.preventDefault();
   }
 
   const dragged = drag && (drag.moved || (drag.lifted && lifted.current)) && find(settings, drag.id)?.item;
   return (
-    <div className="re" ref={board} onBlur={({ relatedTarget }) => { if (relatedTarget && !board.current!.contains(relatedTarget)) setMoving(false); }}>
+    <div className="re" ref={board} onBlur={() => {
+      // A moment later, because a widget that goes to another row loses the focus and gets it again.
+      if (moving) setTimeout(() => { if (!board.current?.contains(document.activeElement)) setMoving(false); });
+    }}>
       {rows.map((items, row) => (
         <div className="re-lane" key={row}>
           <span className="re-row">Row {row + 1}</span>

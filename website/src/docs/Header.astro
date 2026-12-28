@@ -22,15 +22,17 @@ import { SoundToggle } from "./SoundToggle";
 
   // In the search: Enter opens the first result, and the arrows go through them.
   const results = (box: Element): HTMLAnchorElement[] => [...box.querySelectorAll<HTMLAnchorElement>(".pagefind-ui__result-link")];
-  const settled = (box: Element, query: string): boolean => (box.querySelector(".pagefind-ui__message")?.textContent ?? "").trim().endsWith(` for ${query}`);
+  const settled = (box: Element, query: string): boolean => /^(?:\d+ results?|No results) for (.*)$/s.exec((box.querySelector(".pagefind-ui__message")?.textContent ?? "").trim())?.[1] === query;
   document.querySelector("site-search dialog")?.addEventListener("keydown", async (event) => {
-    const { key, target, currentTarget } = event as KeyboardEvent;
+    const { key, target, currentTarget, isComposing } = event as KeyboardEvent;
+    // This Enter belongs to the keyboard for Japanese, Chinese and others.
+    if (isComposing) return;
     const box = currentTarget as HTMLDialogElement;
     if (key === "Enter" && target instanceof HTMLInputElement) {
       event.preventDefault();
       const query = target.value.trim();
       // The results follow the typing a moment later.
-      for (let waited = 0; waited < 3000 && query === target.value.trim() && box.open; waited += 50) {
+      for (let waited = 0; waited < 3000 && query === target.value.trim() && document.activeElement === target; waited += 50) {
         if (settled(box, query)) return results(box)[0]?.click();
         await new Promise((resolve) => setTimeout(resolve, 50));
       }

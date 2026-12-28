@@ -126,6 +126,15 @@ test("the arrows go along a row and between rows, Home and End to its ends", asy
   }
 });
 
+test("a move also ends with a click on nothing", async ({ page }) => {
+  await open(page);
+  await piece(page, "Model").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".re-piece.moving")).toHaveCount(1);
+  await page.locator("h1").click();
+  await expect(page.locator(".re-piece.moving")).toHaveCount(0);
+});
+
 test("removing a widget leaves the focus on the next one", async ({ page }) => {
   await open(page);
   const start = await pieces(page, 1).allTextContents();

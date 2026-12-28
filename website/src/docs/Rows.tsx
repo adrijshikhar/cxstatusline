@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, 
 import { FLEX_MARKER, type Run } from "../../../src/native/sgr";
 import type { RenderContext } from "../../../src/types/RenderContext";
 import type { Settings } from "../../../src/types/Settings";
+import type { WidgetItem } from "../../../src/types/Widget";
 import { renderStatusLines } from "../../../src/utils/renderer";
 import { fit, partsOf, type Part } from "./codex-rows";
 
@@ -62,9 +63,12 @@ const needsWidth = ({ flexMode, lines }: Settings): boolean => flexMode !== "ful
 
 export const isEmpty = ({ lines }: Settings): boolean => lines.every((row) => row.length === 0);
 
-/** The rows of the layout that show something. */
-export const visibleRows = (settings: Settings, context: RenderContext): number[] => settings.lines.flatMap((row, i) =>
-  (row.length > 0 && renderStatusLines({ ...settings, lines: [row] }, context).join("") !== "codex" ? [i] : []));
+const LAST: WidgetItem = { id: "last", type: "custom-text", customText: "last" };
+/** The rows of the layout that show something. A row that shows nothing is left out, so only the last one is drawn. */
+export function visibleRows(settings: Settings, context: RenderContext): number[] {
+  const terminalWidth = needsWidth(settings) ? context.terminalWidth ?? UNKNOWN_WIDTH : null;
+  return settings.lines.flatMap((row, i) => (row.length > 0 && renderStatusLines({ ...settings, lines: [row, [LAST]] }, { ...context, terminalWidth }).length === 2 ? [i] : []));
+}
 
 /**
  * The footer as Codex draws it in a terminal as wide as this box, or `whole`. `about` gets the width when something was

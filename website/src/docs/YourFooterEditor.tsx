@@ -84,7 +84,7 @@ export function YourFooterEditor({ children }: { children?: ReactNode }): ReactN
   /** The next widget gets the focus, or the way to a new one. */
   function take(id: string): void {
     const next = all[all.findIndex((item) => item.id === id) + 1] ?? all.at(-2);
-    setSaid(`${nameOf(find(settings, id)!.item)} removed`);
+    setSaid(`${nameOf(find(settings, id)!.item)} removed, ${all.length - 1} left`);
     changeFooter((now) => remove(now, id));
     setChosen(next?.id);
     if (next) focusRow.current = true;

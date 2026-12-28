@@ -84,7 +84,7 @@ html { scrollbar-color: var(--edge) transparent; }
 .kr { padding: 0.45rem 1rem 0.95rem; border-top: 1px solid var(--sl-color-hairline); }
 .kr:focus { outline: none; }
 .kr-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; min-height: var(--control-height); margin-bottom: 0.4rem; color: #3fb950; font: var(--text-small)/1.6 var(--sl-font-mono); }
-.kr-name > span { white-space: pre-wrap; }
+.kr-name > span { overflow-wrap: anywhere; white-space: pre-wrap; }
 .kr-name .btn { margin-inline-start: auto; }
 .kr-name small { color: var(--sl-color-gray-3); font: var(--text-small)/1.6 var(--sl-font); }
 /* The keys work now: not while a field takes the letters. */
@@ -291,7 +291,7 @@ html:has(.yf-rows[aria-expanded="true"]) { scroll-padding-bottom: 6.75rem; }
   .df-parts .fr-row { flex-wrap: nowrap; }
   /* A name above its meaning. */
   .sl-markdown-content table:has(td:first-child > code), .sl-markdown-content table:has(td:first-child > code) :is(tbody, tr, td) { display: block; }
-  .sl-markdown-content table:has(td:first-child > code) :is(thead, tr:has(th)) { display: none; }
+  .sl-markdown-content table:has(td:first-child > code) :is(thead, tr:has(th)) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .sl-markdown-content table:has(td:first-child > code) tr { padding-block: 0.65rem; border-bottom: 1px solid var(--sl-color-hairline); }
   .sl-markdown-content table:has(td:first-child > code) td { min-width: 0; padding: 0.1rem 0; border: 0; }
   .sl-markdown-content table:has(td:first-child > code) td:nth-child(3):not(:empty)::before { content: "Default: "; color: var(--sl-color-gray-3); }

@@ -133,7 +133,15 @@ describe("the keys of a widget in the docs", () => {
     }
   });
 
+  test("hiding for a reason that does not exist is not hiding", () => {
+    const imported = item("git-branch", { metadata: { hide: "" } });
+    expect(keysOf(imported).find(({ action }) => action === "edit-hide-states")!.on).toBe(false);
+    expect(press(imported, "edit-hide-states").metadata).toEqual({ hide: "no-git" });
+  });
+
   test("a number out of range says what is allowed", () => {
+    expect(fieldsFor(item("input-speed"), "edit-window")[0]!.problem!("0")).toBeUndefined();
+    expect(fieldsFor(item("git-branch"), "edit-max-width")[0]!.problem!("9".repeat(40))).toStartWith("At most");
     const refresh = fieldsFor(item("custom-command"), "edit-refresh")[0]!;
     expect(["", "5", "999", "1000", "86400001"].map((value) => refresh.problem!(value))).toEqual([undefined, "At least 1000", "At least 1000", undefined, "At most 86400000"]);
     expect(fieldsFor(item("input-speed"), "edit-window")[0]!.problem!("3601")).toBe("At most 3600");

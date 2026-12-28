@@ -4,11 +4,10 @@ import { useRef, useState, type ReactNode } from "react";
 import { Trash2 } from "lucide-react";
 import { DEFAULT_SETTINGS, type Settings } from "../../../src/types/Settings";
 import type { WidgetItem, WidgetType } from "../../../src/types/Widget";
-import { renderStatusLines } from "../../../src/utils/renderer";
 import { getWidget } from "../../../src/utils/widgets";
 import { Button } from "./Button";
 import { KeyRow } from "./KeyRow";
-import { FooterNote, FooterRows } from "./Rows";
+import { FooterNote, FooterRows, visibleRows } from "./Rows";
 import { sample, type Situation } from "./sample";
 import { changeFooter, useYourFooter } from "./use-your-footer";
 import { find, fresh, place, remove, replace, ROWS } from "./your-footer";
@@ -47,8 +46,7 @@ export function Example({ type }: { type: WidgetType }): ReactNode {
   const item = placed ?? own;
   const situation = situationOf(type);
   const context = sample(missing ? situation : undefined);
-  // The renderer writes "codex" when no widget has anything to show.
-  const hidden = renderStatusLines(only(item), { ...context, terminalWidth: 120 }).join("") === "codex";
+  const hidden = visibleRows(only(item), context).length === 0;
 
   return (
     <div className="ex not-content">

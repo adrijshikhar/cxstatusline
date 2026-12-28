@@ -374,16 +374,19 @@ test("the name line says what the keyboard does", async ({ page }) => {
 test("a number out of range says so, and does not reach the footer", async ({ page }) => {
   await open(page, "/docs/widgets/custom/");
   const command = example(page, "Custom Command");
+  await command.getByRole("button", { name: "Row 2" }).click();
+  const kept = async () => (await saved(page)).lines[1].at(-1).refreshMs;
   await command.getByRole("button", { name: "Run again after" }).click();
   await page.keyboard.type("5");
   await expect(command.locator(".kr-problem")).toHaveText("At least 1000");
   await page.keyboard.press("Enter");
   await expect(command.getByLabel("Run again after", { exact: true })).toBeFocused();
-  await expect(command.locator(".kr-name")).not.toContainText("5ms");
+  expect(await kept()).toBeUndefined();
   await page.keyboard.type("000");
   await expect(command.locator(".kr-problem")).toHaveCount(0);
   await page.keyboard.press("Enter");
   await expect(command.locator(".kr-name")).toContainText("refresh: 5");
+  expect(await kept()).toBe(5000);
 });
 
 test("the focus stays with the reader after Undo and Remove", async ({ page }) => {
@@ -396,6 +399,14 @@ test("the focus stays with the reader after Undo and Remove", async ({ page }) =
   await page.keyboard.press("Enter");
   await expect(bar(page).getByRole("button", { name: "Undo" })).toHaveCount(0);
   await expect(bar(page).locator(".yf-rows")).toBeFocused();
+});
+
+test("the bar names the right rows, whatever they hold", async ({ page }) => {
+  await page.addInitScript(([key, value]) => localStorage.setItem(key!, value!), [STORAGE_KEY, JSON.stringify({
+    version: 3, colorLevel: 0, lines: [[{ id: "1", type: "custom-text" }], [{ id: "2", type: "terminal-width" }], [{ id: "3", type: "custom-text", customText: "codex" }]],
+  })]);
+  await open(page);
+  await expect(bar(page).locator(".yf-rows > span")).toHaveText([/^Row 2Term: \d+$/, "Row 3codex"]);
 });
 
 test("the sidebar shows every page on a laptop, and fades when it cannot", async ({ page }) => {

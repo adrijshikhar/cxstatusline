@@ -23,7 +23,7 @@ export function ThemeList(): ReactNode {
   const chosen = powerline.enabled ? powerline.theme || "custom" : "";
   return (
     <RadioGroup className="tl not-content" aria-label="Theme of your footer" value={chosen} onValueChange={(theme) => changeFooter((settings) => withTheme(settings, theme as string))}>
-      {["", ...getPowerlineThemes().filter((theme) => theme !== "custom")].map((theme) => (
+      {["", ...getPowerlineThemes().filter((theme) => theme !== "custom" || chosen === "custom")].map((theme) => (
         <Radio.Root key={theme} value={theme} className="tl-card" aria-label={theme ? themeName(theme) : "Without Powerline"}>
           <span className="tl-name"><i className="tl-dot" />{theme ? themeName(theme) : "Without Powerline"}{theme === chosen && <small>On your footer</small>}</span>
           <span className="tl-wide"><FooterRows settings={theme ? withTheme(SAMPLE, theme) : SAMPLE} context={sample()} /></span>
