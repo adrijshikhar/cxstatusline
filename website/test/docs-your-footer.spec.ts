@@ -186,7 +186,7 @@ test("keys pressed before the search field has the focus are not lost", async ({
   await page.addInitScript(() => {
     const focus = HTMLElement.prototype.focus;
     HTMLElement.prototype.focus = function (options) {
-      if (this.getAttribute("aria-label")?.startsWith("Search:")) setTimeout(() => focus.call(this, options), 500);
+      if (this.getAttribute("aria-label")?.startsWith("Search:")) addEventListener("focus-now", () => focus.call(this, options), { once: true });
       else focus.call(this, options);
     };
   });
@@ -196,6 +196,7 @@ test("keys pressed before the search field has the focus are not lost", async ({
   for (let i = 0; i < 3; i++) await page.keyboard.press("Backspace");
   const search = page.getByRole("combobox", { name: "Search: Add a widget" });
   await expect(search).not.toBeFocused();
+  await page.evaluate(() => dispatchEvent(new Event("focus-now")));
   await expect(search).toBeFocused();
   await expect(search).toHaveValue("branch");
   await expect(page.getByRole("option")).toHaveText([/^Git Branch/]);
