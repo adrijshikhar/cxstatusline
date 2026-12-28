@@ -7,7 +7,9 @@
 - [Online Playground & Configurator](https://cxstatusline.adrijshikhar.dev): Live browser-based terminal preview to arrange widgets, choose themes, and export configuration JSON.
 - [GitHub Repository](https://github.com/adrijshikhar/cxstatusline): Source code, releases, issue tracker, discussions, and developer documentation.
 - [npm Package](https://www.npmjs.com/package/cxstatusline): Install with `npm install -g cxstatusline`, then `cxstatusline install`, then start a new Codex conversation.
-- [Widget Catalog](https://github.com/adrijshikhar/cxstatusline/blob/main/docs/usage.md#widget-catalog): Full list of 34 widgets including model, thinking effort, Git status, context usage, and custom shell commands.
+- [Documentation](https://cxstatusline.adrijshikhar.dev/docs/): Installation, the editor, every widget with its options, settings.json, and troubleshooting.
+- [Widget Catalog](https://cxstatusline.adrijshikhar.dev/docs/widgets/): Full list of 34 widgets including model, thinking effort, Git status, context usage, and custom shell commands.
+- [settings.json](https://cxstatusline.adrijshikhar.dev/docs/reference/settings/): Every field of the settings file.
 - [Supported Versions](https://github.com/adrijshikhar/cxstatusline#%EF%B8%8F-supported-versions): Supported Codex CLI versions and systems.
 
 ## Key facts

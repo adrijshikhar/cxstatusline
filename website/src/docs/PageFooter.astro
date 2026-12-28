@@ -1,0 +1,6 @@
+---
+import Default from "@astrojs/starlight/components/Footer.astro";
+import { YourFooterBar } from "./YourFooterBar";
+---
+<Default><slot /></Default>
+{Astro.locals.starlightRoute.id !== "docs/your-footer" && <YourFooterBar client:idle />}

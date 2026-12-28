@@ -1,0 +1,40 @@
+---
+title: Getting around
+description: How to move through the cxstatusline editor in your terminal, and what its main menu offers.
+---
+Run `cxstatusline` to open it. The preview at the top always shows what your footer will look like. It uses sample values
+and never runs your custom commands. On a computer, you can try the editor [in your browser](/#playground)
+first.
+
+## Keys everywhere
+
+| Key | Does |
+|---|---|
+| <kbd>↑</kbd> <kbd>↓</kbd> | Choose an entry |
+| <kbd>Enter</kbd> | Open or confirm it |
+| <kbd>Escape</kbd> | Go back one screen. Your changes stay until you leave the editor. |
+| <kbd>Ctrl+S</kbd> | Save, and stay in the editor |
+| <kbd>Ctrl+C</kbd> | Leave without saving |
+
+Each screen lists its keys. The letter in brackets is the one to press: `(a)dd` means <kbd>a</kbd>. A footer that is
+already running shows a saved change within a second or two.
+
+## Your first change
+
+1. Run `cxstatusline`, choose **Lines**, and press <kbd>Enter</kbd> on a row.
+2. Press <kbd>a</kbd>, type `branch`, and press <kbd>Enter</kbd>.
+3. Press <kbd>Ctrl+S</kbd>. Git Branch is now in that row.
+
+## Main menu
+
+| Entry | For |
+|---|---|
+| [Lines](/docs/editor/lines/) | Which widgets are in which row, and their options |
+| [Colors](/docs/editor/colors/) | Color, bold and dim for each widget |
+| [Powerline](/docs/editor/powerline/) | Colored segments with arrows, and ready-made themes |
+| [Global Overrides](/docs/editor/global-overrides/) | What holds for every widget: padding, separators, number formats |
+| [Terminal Width](/docs/editor/terminal-width/) | How much of the row the footer uses |
+| [Export](/docs/editor/export-and-import/) | Save your setup to a file |
+| [Import](/docs/editor/export-and-import/) | Load a setup from a file |
+| Save & Exit | Save, then leave |
+| Exit Without Saving | Leave, and keep the settings there were |

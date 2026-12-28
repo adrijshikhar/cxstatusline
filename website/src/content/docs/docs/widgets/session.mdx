@@ -1,0 +1,25 @@
+---
+title: Session
+description: Name, duration and ID of the Codex conversation in the footer.
+---
+import Widget from "../../../../docs/Widget.astro";
+
+What tells one conversation from another.
+
+## Session Name
+
+The title Codex gave the conversation, or yours.
+
+<Widget type="session-name" />
+
+## Session Clock
+
+The time since the footer first saw the conversation.
+
+<Widget type="session-clock" />
+
+## Codex Session ID
+
+For `codex resume`. The list of widgets has it twice: `claude-session-id` is the name that presets from ccstatusline use.
+
+<Widget type="codex-session-id" />

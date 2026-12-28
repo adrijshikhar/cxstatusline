@@ -1,0 +1,25 @@
+---
+title: Terminal width
+description: How much of the terminal row the cxstatusline footer uses, and how it finds out the width.
+tableOfContents: false
+---
+| Choice in the editor | In settings.json | The footer uses |
+|---|---|---|
+| Full width always | `full` | The whole row. This is the default. |
+| Full width minus 40 | `full-minus-40` | All but 40 columns on the right |
+| Full width until compact | `full-until-compact` | All but 6 columns, and all but 40 once the share of the context you enter is used |
+
+To push widgets to the right edge, put a [flex separator](/docs/editor/lines/#separators) before them.
+
+## How it knows the width
+
+Codex does not tell the footer how wide it is. cxstatusline looks it up when your layout needs it: with one of the two
+choices that leave 40 columns free, or with the [Terminal Width](/docs/widgets/environment/#terminal-width) widget. It
+finds your own `codex` process that works in the same folder, and reads the size of its terminal.
+
+- The width is too large while a side panel is open in Codex.
+- With two windows in the same folder, the narrower one counts.
+- When no terminal is found, the width is unknown.
+- With the Terminal Width widget, `full` cuts long rows 6 columns early.
+
+With every other layout, Codex itself shortens what does not fit with `…`.

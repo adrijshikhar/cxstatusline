@@ -1,0 +1,60 @@
+---
+title: Tokens and speed
+description: Tokens of the Codex conversation, the cache hit rate and the speed of the answers in the footer.
+---
+import Widget from "../../../../docs/Widget.astro";
+
+How many tokens the conversation has used, and how fast they come.
+
+## Tokens Input
+
+What went to the model: your messages, files, and the output of commands.
+
+<Widget type="tokens-input" />
+
+## Tokens Output
+
+What the model wrote, its thinking included.
+
+<Widget type="tokens-output" />
+
+## Tokens Cached
+
+Input that did not have to be read again, because it was still in the cache.
+
+<Widget type="tokens-cached" />
+
+## Tokens Total
+
+Input and output together.
+
+<Widget type="tokens-total" />
+
+## Cache Hit Rate
+
+The share of the input that came from the cache.
+
+<Widget type="cache-hit-rate" />
+
+## Speed
+
+Tokens for each second, on average over the conversation. **Time window** counts only the last seconds instead, up to an
+hour.
+
+### Input Speed
+
+How fast the model reads.
+
+<Widget type="input-speed" />
+
+### Output Speed
+
+How fast it answers.
+
+<Widget type="output-speed" />
+
+### Total Speed
+
+Both together.
+
+<Widget type="total-speed" />

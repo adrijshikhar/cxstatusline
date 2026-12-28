@@ -1,0 +1,8 @@
+---
+import type { WidgetType } from "../../../src/types/Widget";
+import { Example } from "./Example";
+
+interface Props { type: WidgetType }
+const { type } = Astro.props;
+---
+<Example type={type} client:visible />

@@ -1,0 +1,38 @@
+---
+title: Context
+description: How full the context window of Codex is, as a bar, a percentage or tokens.
+---
+import Widget from "../../../../docs/Widget.astro";
+
+How much of the model's context window the conversation uses. When it is full, Codex shortens the conversation.
+
+## Context Bar
+
+A bar, with the tokens in use and the size of the window.
+
+<Widget type="context-bar" />
+
+## Context %
+
+The share in use, or what remains.
+
+<Widget type="context-percentage" />
+
+## Context % (usable)
+
+The same, measured against the part you can use before Codex shortens the conversation. That is 80 % of the window, or
+all of it when automatic shortening is off.
+
+<Widget type="context-percentage-usable" />
+
+## Context Length
+
+The tokens in use.
+
+<Widget type="context-length" />
+
+## Context Window
+
+The size of the window. It depends on the model.
+
+<Widget type="context-window" />

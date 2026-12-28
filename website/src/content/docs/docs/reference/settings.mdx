@@ -1,0 +1,58 @@
+---
+title: settings.json
+description: Where the cxstatusline settings are, and what every field means.
+tableOfContents: false
+---
+The [editor](/docs/editor/) writes this file, so you rarely need to open it. It is `~/.config/cxstatusline/settings.json`,
+or `$XDG_CONFIG_HOME/cxstatusline/settings.json`.
+
+| Field | Meaning | Default |
+|---|---|---|
+| `version` | The version of the format | `3` |
+| `lines` | One to three rows, each a list of widgets | the layout on the [overview](/docs/) |
+| `flexMode` | [Terminal width](/docs/editor/terminal-width/): `full`, `full-minus-40` or `full-until-compact` | `full` |
+| `compactThreshold` | The share of the context for `full-until-compact`, in percent | `60` |
+| `colorLevel` | Colors of your terminal: `0` none, `1` 16, `2` 256, `3` all of them | `2` |
+| `defaultSeparator` | One separator between all widgets | |
+| `defaultPadding` | The padding around each widget | |
+| `defaultPaddingSide` | `both`, `left` or `right` | `both` |
+| `inheritSeparatorColors` | Separators take the color of the widget before them | `false` |
+| `overrideForegroundColor` | One text color, or a gradient, for everything | |
+| `overrideBackgroundColor` | One background for everything | |
+| `globalBold` | Everything bold | `false` |
+| `minimalistMode` | Every widget without its label | `false` |
+| `numberFormat` | Number styles for `token`, `speed`, `percent` and `memory` | |
+| `terminalWidthCacheTtlSeconds` | Has no effect here. It is kept for presets; the footer looks the width up every 2 seconds. | `5` |
+| `powerline` | Everything on the [Powerline](/docs/editor/powerline/) screen: `enabled`, `theme`, `separators`, `separatorInvertBackground`, `startCaps`, `endCaps`, `autoAlign`, `continueThemeAcrossLines` | off |
+
+## A widget
+
+```json
+{
+  "id": "4",
+  "type": "git-branch",
+  "color": "magenta",
+  "maxWidth": 20,
+  "metadata": { "fishStyle": "true" }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `id` | Any text that no other widget has |
+| `type` | Which widget |
+| `color`, `backgroundColor` | A color name, `ansi256:208` or `hex:C678DD` |
+| `bold`, `dim` | `true` or `false`. `dim` can also be `"parens"`, for what is in parentheses. |
+| `rawValue` | Without symbol or label |
+| `character` | The symbol of the widget, or the character of a separator |
+| `maxWidth` | The longest width, in characters |
+| `merge` | `true` for no separator after it, `"no-padding"` for no padding either |
+| `numberFormat` | The number style of this widget |
+| `customText`, `customSymbol`, `commandPath` | What a [custom widget](/docs/widgets/custom/) shows or runs |
+| `refreshMs`, `timeout` | How often a command runs, and how long it may take with `render`, in milliseconds |
+| `preserveColors` | Keep the colors a command prints |
+| `excludeFromAutoAlign` | Leave it out of Powerline's alignment |
+| `metadata` | The options behind the widget's own keys |
+
+A file that cannot be read is never overwritten without asking. A running footer keeps the last layout it could read; one
+that starts meanwhile shows the default layout.

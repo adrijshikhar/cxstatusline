@@ -1,0 +1,23 @@
+---
+import { SoundToggle } from "./SoundToggle";
+
+const { sidebar } = Astro.locals.starlightRoute;
+const groups = sidebar.flatMap((group) => (group.type === "group" ? [group] : []));
+---
+{groups.map(({ label, entries }, i) => (
+  <div class="side-group">
+    <h2 id={`side-${i}`}>{label}</h2>
+    <ul aria-labelledby={`side-${i}`}>
+      {entries.map((link) => link.type === "link" && <li><a href={link.href} aria-current={link.isCurrent ? "page" : undefined}>{link.label}</a></li>)}
+    </ul>
+  </div>
+))}
+<div class="side-end"><SoundToggle client:idle /><a class="plain" href="https://github.com/adrijshikhar/cxstatusline">GitHub</a></div>
+<script is:inline>
+  {
+    const current = document.querySelector('.side-group [aria-current="page"]');
+    // Not before the bar at the bottom is there, because the list ends above it.
+    addEventListener("DOMContentLoaded", () => current?.scrollIntoView({ block: "nearest" }));
+    document.querySelector("sl-sidebar-pane")?.addEventListener("toggle", ({ newState }) => newState === "open" && current?.scrollIntoView({ block: "center" }));
+  }
+</script>

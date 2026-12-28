@@ -1,0 +1,26 @@
+---
+title: Troubleshooting
+description: What to do when the cxstatusline footer does not show in Codex.
+tableOfContents: false
+---
+Start with `cxstatusline doctor`. It says what is wrong and changes nothing.
+
+| What you see | What to do |
+|---|---|
+| No footer | Start a new Codex conversation. |
+| "Status line unavailable" in a resumed conversation | Codex's background server still has the conversation from before the install. Stop it once with `codex app-server daemon stop`. That can interrupt work running in it. |
+| "Status line failed" | Start a new Codex conversation. |
+| Only one row | Outside fullscreen, Codex shows only one row of the footer. |
+| No footer after you changed your Node.js version | Install cxstatusline again, then run `cxstatusline install`. |
+| Boxes or question marks | Your font does not have the Powerline symbols. See [Powerline themes](/docs/editor/powerline/#boxes-or-question-marks-instead-of-arrows). |
+| Git Changes stays hidden | It needs Git 2.26 or later. |
+| Git PR/MR stays hidden | It needs the GitHub CLI, `gh`, signed in, and an open pull request for the branch. |
+| `[Timeout]`, `[Exit: 1]` or `[Cmd not found]` | Your command. See [Custom Command](/docs/widgets/custom/#custom-command). |
+
+## Limits of Codex
+
+- In fullscreen, Codex gives the footer four rows at most, its own hint line included.
+- Links do not work in the footer. They do in the output of `cxstatusline render`.
+- Codex does not tell the footer how wide the terminal is. See [Terminal width](/docs/editor/terminal-width/).
+
+Something else? [Open an issue](https://github.com/adrijshikhar/cxstatusline/issues) with what `doctor` prints.

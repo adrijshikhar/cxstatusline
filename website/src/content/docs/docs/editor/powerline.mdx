@@ -1,0 +1,31 @@
+---
+title: Powerline themes
+description: All ten Powerline themes for the Codex footer with the same widgets, and how to set them up.
+---
+import Themes from "../../../../docs/Themes.astro";
+
+Powerline draws each widget as a colored segment with an arrow to the next one. Choose a theme to see it on your footer
+below.
+
+<Themes />
+
+## In the editor
+
+| Key | Does |
+|---|---|
+| <kbd>t</kbd> | Powerline on or off. Your own separators are kept, and not shown while it is on. |
+| <kbd>i</kbd> | Install fonts with the Powerline symbols, after asking |
+| <kbd>a</kbd> | Align the widgets of the rows below each other |
+| <kbd>c</kbd> | Continue the theme's colors on the next row instead of starting again |
+
+- **Themes:** <kbd>↑</kbd> <kbd>↓</kbd> show each theme in the preview, <kbd>Enter</kbd> keeps it, <kbd>Escape</kbd> puts
+  the old one back. <kbd>c</kbd> copies the theme's colors to your widgets, so that you can change them under Colors.
+- **Separator, Start Cap, End Cap:** <kbd>←</kbd> <kbd>→</kbd> change the shape, <kbd>a</kbd> and <kbd>i</kbd> add another
+  one, <kbd>d</kbd> deletes it, <kbd>c</kbd> goes back to the default, and <kbd>h</kbd> takes any character by its Unicode
+  number. With several, the footer goes through them in turn. <kbd>t</kbd> swaps the colors of a separator.
+
+## Boxes or question marks instead of arrows?
+
+Your terminal's font does not have the symbols. Press <kbd>i</kbd> on the Powerline screen, restart your terminal, and
+choose one of the installed fonts in its settings, such as "Meslo LG S for Powerline". These fonts have the triangle
+shapes. For the round and diagonal ones, install a [Nerd Font](https://www.nerdfonts.com).

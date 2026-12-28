@@ -1,0 +1,22 @@
+---
+import { ChevronRight } from "lucide-react";
+import { DEFAULT_SETTINGS } from "../../../src/types/Settings";
+import { getWidget } from "../../../src/utils/widgets";
+import { describe, pageOf, widgetsOn, type WidgetPage } from "./pages";
+import { FooterRows } from "./Rows";
+import { sample } from "./sample";
+import { fresh } from "./your-footer";
+
+interface Props { page: WidgetPage }
+---
+<ul class="wl not-content">
+  {widgetsOn(Astro.props.page).map((type) => (
+    <li>
+      <a href={pageOf(type)}>
+        <strong>{getWidget(type)!.getDisplayName()}<ChevronRight size={16} aria-hidden /></strong>
+        <span data-pagefind-ignore><FooterRows settings={{ ...DEFAULT_SETTINGS, lines: [[fresh(DEFAULT_SETTINGS, type)]] }} context={sample()} /></span>
+        <p>{describe(type)}</p>
+      </a>
+    </li>
+  ))}
+</ul>

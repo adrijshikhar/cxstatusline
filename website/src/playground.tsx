@@ -6,7 +6,7 @@ import { SettingsSchema, type Settings } from "../../src/types/Settings";
 import { migrateSettings } from "../../src/utils/migrations";
 import defaultLayout from "../../src/default-settings.json";
 import { PreviewFooter } from "./PreviewFooter";
-import { loadSavedSettings, persistSettings } from "./settings-store";
+import { loadSavedSettings, persistSettings, STORAGE_KEY } from "./settings-store";
 
 const desktopPlayground = document.querySelector<HTMLElement>("#desktop-playground")!;
 const featuresTitle = document.querySelector<HTMLElement>("#features-title")!;
@@ -109,8 +109,19 @@ async function renderEditor(): Promise<void> {
   });
 }
 
+/** The documentation changes the same layout, in another tab or before the Back button. Says whether it has. */
+function readStored(): boolean {
+  let settings: Settings | null;
+  try { ({ settings } = loadSavedSettings(window.localStorage)); } catch { return false; /* no storage, nothing to follow */ }
+  if (!settings || JSON.stringify(settings) === JSON.stringify(savedSettings)) return false;
+  savedSettings = settings;
+  hasSavedSettings = true;
+  return true;
+}
+
 function showPreview(focus = true, rerender = true): void {
   view = "preview";
+  readStored();
   chat.hidden = false;
   editButton.hidden = false;
   terminalWindow?.classList.remove("editing");
@@ -282,6 +293,12 @@ async function handleImport(): Promise<void> {
   }
 }
 
+/** An open editor keeps what it has, and the preview after it is up to date again. */
+function followStorage(): void {
+  if (mounted && view === "preview" && readStored()) showPreview(false);
+}
+window.addEventListener("storage", ({ key }) => { if (key === STORAGE_KEY) followStorage(); });
+window.addEventListener("pageshow", ({ persisted }) => { if (persisted) followStorage(); });
 editButton.addEventListener("click", () => { void renderEditor(); });
 importButton?.addEventListener("click", () => { void handleImport(); });
 downloadButton.addEventListener("click", () => {

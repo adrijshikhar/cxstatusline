@@ -1,0 +1,47 @@
+---
+import Search from "@astrojs/starlight/components/Search.astro";
+import SiteTitle from "./SiteTitle.astro";
+import { SoundToggle } from "./SoundToggle";
+---
+<div class="header-in">
+  <SiteTitle />
+  <Search />
+  <div class="header-end">
+    <SoundToggle client:idle />
+    <a class="plain" href="https://github.com/adrijshikhar/cxstatusline">GitHub</a>
+  </div>
+</div>
+<script>
+  // As in a terminal's pager. Starlight itself listens to ⌘K and Ctrl+K.
+  addEventListener("keydown", (event) => {
+    if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+    if ((event.target as Element).closest("input, textarea, select, dialog, [role=combobox]")) return;
+    event.preventDefault();
+    document.querySelector<HTMLButtonElement>("button[data-open-modal]")?.click();
+  });
+
+  // In the search: Enter opens the first result, and the arrows go through them.
+  const results = (box: Element): HTMLAnchorElement[] => [...box.querySelectorAll<HTMLAnchorElement>(".pagefind-ui__result-link")];
+  const settled = (box: Element, query: string): boolean => /^(?:\d+ results?|No results) for (.*)$/s.exec((box.querySelector(".pagefind-ui__message")?.textContent ?? "").trim())?.[1] === query;
+  document.querySelector("site-search dialog")?.addEventListener("keydown", async (event) => {
+    const { key, target, currentTarget, isComposing } = event as KeyboardEvent;
+    // This Enter belongs to the keyboard for Japanese, Chinese and others.
+    if (isComposing) return;
+    const box = currentTarget as HTMLDialogElement;
+    if (key === "Enter" && target instanceof HTMLInputElement) {
+      event.preventDefault();
+      const query = target.value.trim();
+      // The results follow the typing a moment later.
+      for (let waited = 0; waited < 10_000 && query !== "" && query === target.value.trim() && document.activeElement === target; waited += 50) {
+        const first = settled(box, query) ? results(box)[0] : undefined;
+        if (first) return first.click();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    }
+    if (key !== "ArrowDown" && key !== "ArrowUp") return;
+    event.preventDefault();
+    const all = results(box);
+    const next = all.indexOf(target as HTMLAnchorElement) + (key === "ArrowDown" ? 1 : -1);
+    (next < 0 ? box.querySelector("input") : all[Math.min(next, all.length - 1)])?.focus();
+  });
+</script>

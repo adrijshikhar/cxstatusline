@@ -19,6 +19,12 @@ Ink Web is pinned to 0.2.0. All application Ink imports resolve to its prebundle
 
 Regenerate the version-free 1200×630 social image with `bun scripts/generate-og-image.ts` from `website/` after installing Playwright Chromium.
 
+## Documentation
+
+Starlight builds `/docs/` from `src/content/docs/docs/`; `src/docs/sidebar.mjs` has the order. Its styles are in `src/styles/docs.css` and reach no other page.
+
+The examples are drawn by cxstatusline's own renderer, once while the page is built and again in the browser: `Widget.astro` for one widget with its keys, `YourFooter.astro` for the whole layout. A new key needs a name in `src/docs/widget-keys.ts`, and a new widget a place in `src/docs/pages.ts` and on that page; the tests say so. The layout is the one of the landing page's editor, in the same place in the browser.
+
 ## Cloudflare Pages
 
 The `cxstatusline` Pages project builds from the repository root with `bun install --frozen-lockfile && cd website && bun install --frozen-lockfile && bun run build` and publishes `website/dist`. Production deployments from `main` are disabled pending an intentional release. Preview deployments are limited to `*preview*` and the slash-form companion `preview/*`; their `*.cxstatusline.pages.dev` URLs require Cloudflare Access sign-in as `adrijshikhar26@gmail.com`. The production custom domain is `cxstatusline.adrijshikhar.dev`.

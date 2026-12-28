@@ -33,7 +33,7 @@ Codex reads the footer about once a second. The model never sees cxstatusline, a
 ## 2. From snapshot to footer
 
 1. **Snapshot adapter**: turns Codex's session details (model, context, tokens, rate limits, working directory and more) into the [payload](docs/payload.md). A value Codex does not send stays missing.
-2. **Background facts**: Git, the pull request (your own `gh`), custom commands and the terminal width are looked up in the background. A footer read uses what is already known and never waits, so a slow command cannot stop the footer. See [how often custom commands run](docs/usage.md#how-often-commands-run) and [terminal width](docs/usage.md#terminal-width).
+2. **Background facts**: Git, the pull request (your own `gh`), custom commands and the terminal width are looked up in the background. A footer read uses what is already known and never waits, so a slow command cannot stop the footer. See [how often custom commands run](https://cxstatusline.adrijshikhar.dev/docs/widgets/custom/#how-often-it-runs) and [terminal width](https://cxstatusline.adrijshikhar.dev/docs/editor/terminal-width/).
 3. **Renderer**: the same one the editor preview and `cxstatusline render` use. It reads `~/.config/cxstatusline/settings.json` and applies widgets, themes, colors and Powerline symbols. An invalid settings file does not replace the last good settings.
 4. **Tree converter**: Codex does not take ANSI text, so each row is converted into its UI elements. Codex limits how large a footer can be; a footer over the limit is sent as plain text. Dim text becomes a muted colour, and long gradients may have fewer steps.
 
