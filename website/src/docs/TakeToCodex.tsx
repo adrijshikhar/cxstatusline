@@ -56,7 +56,7 @@ export function Copied({ ok }: { ok: boolean }): ReactNode {
 }
 
 /** The one place that gives the footer away: a command, and a file for those who want one. */
-export function TakeToCodex({ settings, said: copied, onCopy }: { settings: Settings; said: string | undefined; onCopy(): void }): ReactNode {
+export function TakeToCodex({ settings, said: copied, onCopy, onCopySettings }: { settings: Settings; said: string | undefined; onCopy(): void; /** The clipboard no longer has the command. */ onCopySettings(): void }): ReactNode {
   const [said, say] = useSaid<"download" | "copy">();
   const empty = isEmpty(settings);
   function download(): void {
@@ -82,7 +82,7 @@ export function TakeToCodex({ settings, said: copied, onCopy }: { settings: Sett
       <div className="st-other">
         <span>Or as a file:</span>
         <Button look="quiet" icon={said.download ? Check : Download} disabled={empty} onClick={download}>{said.download ?? "Download settings"}</Button>
-        <Button look="quiet" icon={said.copy === "Copied" ? Check : Copy} disabled={empty} onClick={() => void copy(fileOf(settings)).then((ok) => say("copy", ok ? "Copied" : "Not copied, please download"))}>{said.copy ?? "Copy settings"}</Button>
+        <Button look="quiet" icon={said.copy === "Copied" ? Check : Copy} disabled={empty} onClick={() => void copy(fileOf(settings)).then((ok) => { say("copy", ok ? "Copied" : "Not copied, please download"); if (ok) onCopySettings(); })}>{said.copy ?? "Copy settings"}</Button>
         <span className="yf-full"><Go href="/#playground">Open in the full editor</Go></span>
         <span className="sr-only" role="status">{said.download ?? said.copy}</span>
       </div>

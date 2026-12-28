@@ -38,6 +38,8 @@ export function PickOne({ label, value, choices, onChoose }: { label: string; va
   );
 }
 
+/** The header stays at the top of the page and covers this much of it. */
+export const HEADER_PX = 80;
 /** Below its button, a list needs this much for its search field and a few entries. */
 const ROOM_PX = 280;
 
@@ -49,7 +51,9 @@ export function PickFrom({ label, value, groups, defaultOpen, nothing = "Nothing
   // It opens downwards, so that it does not cover what it changes. With too little room, the page moves up.
   useEffect(() => {
     if (!open) return;
-    const missing = ROOM_PX - (innerHeight - trigger.current!.getBoundingClientRect().bottom);
+    const { top, bottom } = trigger.current!.getBoundingClientRect();
+    // Never so far that the button goes behind the header.
+    const missing = Math.min(ROOM_PX - (innerHeight - bottom), top - HEADER_PX);
     if (missing > 0) scrollBy({ top: missing, behavior: "instant" });
   }, [open]);
   const chosen = groups.flatMap(({ items }) => items).find((choice) => choice.value === value) ?? null;

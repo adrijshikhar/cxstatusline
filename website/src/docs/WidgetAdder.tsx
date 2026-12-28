@@ -58,6 +58,8 @@ export function WidgetAdder({ settings, lifting, onAdd, search }: { settings: Se
   const add = (type: WidgetType, to?: Place): void => sayAdded(type, `Added to row ${onAdd(type, to) + 1}`);
 
   function onSearchKeyDown(event: KeyboardEvent): void {
+    // A key that composes a letter belongs to the input method.
+    if (event.nativeEvent.isComposing) return;
     if (event.key === "ArrowDown") list.current!.querySelector<HTMLElement>('.st-add[tabindex="0"]')?.focus();
     else if (event.key === "Enter" && !event.repeat && shown.length === 1) add(shown[0]!);
     else return;

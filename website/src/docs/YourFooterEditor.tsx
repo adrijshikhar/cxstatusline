@@ -8,7 +8,7 @@ import { Button } from "./Button";
 import { KeyRow } from "./KeyRow";
 import { LAYOUTS, nameOfLayout, startFrom } from "./layouts";
 import { describe } from "./pages";
-import { PickOne } from "./Picker";
+import { HEADER_PX, PickOne } from "./Picker";
 import { nameOf, RowsEditor } from "./RowsEditor";
 import { sample } from "./sample";
 import { commandOf, Copied, copy, CopyCommand, TakeToCodex, useSaid } from "./TakeToCodex";
@@ -17,9 +17,6 @@ import { useLift, type Place } from "./use-lift";
 import { changeFooter, undo, useCanUndo, useYourFooter } from "./use-your-footer";
 import { WidgetAdder } from "./WidgetAdder";
 import { find, fresh, move, place, remove, replace, widgetsOf, withTheme } from "./your-footer";
-
-/** The header stays at the top of the page and covers this much of it. */
-const HEADER_PX = 80;
 
 /** Nothing in particular has the focus, as after a click beside the editor, and the rows can be seen. */
 function isOnPage(event: Event, board: HTMLElement): boolean {
@@ -127,7 +124,7 @@ export function YourFooterEditor({ children }: { children?: ReactNode }): ReactN
         {lift && <span className="st-ghost" aria-hidden style={{ left: lift.x - 20, top: lift.y + (lift.touch ? -52 : 14) }}>{lift.look}</span>}
       </div>
       {children}
-      <TakeToCodex settings={settings} said={copied.command} onCopy={copyCommand} />
+      <TakeToCodex settings={settings} said={copied.command} onCopy={copyCommand} onCopySettings={() => setTaken(undefined)} />
     </>
   );
 }

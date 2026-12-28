@@ -198,8 +198,12 @@ test("the arrow leads from the search field into the list, and Enter adds the on
   await expectRow(page, 1, ROW_1);
   await search.fill("root dir");
   await expect(page.locator(".st-add")).toHaveCount(1);
+  const added = page.locator('.st-piece[aria-label="Git Root Dir"]');
+  // The Enter that ends the composing of a letter is not meant for the list.
+  await search.dispatchEvent("keydown", { key: "Enter", isComposing: true });
+  await expect(added).toHaveCount(0);
   await page.keyboard.press("Enter");
-  await expect(piece(page, "Git Root Dir")).toHaveCount(1);
+  await expect(added).toHaveCount(1);
   await expect(search).toHaveValue("root dir");
   await expect(search).toBeFocused();
 });
@@ -222,6 +226,9 @@ test("after the command is copied the page says what to do with it, until the fo
 
   await page.locator(".st-command").getByRole("button", { name: "Copy command" }).click();
   await expect(note).toContainText("Paste it into your terminal.");
+  // The settings take the command's place on the clipboard.
+  await page.getByRole("button", { name: "Copy settings" }).click();
+  await expect(note).toHaveCount(0);
 
   await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error("no")); });
   await layout(page, "Git").click();
@@ -247,6 +254,25 @@ for (const [width, height] of [[1440, 900], [1440, 600], [390, 844]] as const) {
     }).toEqual({ below: true, inSight: true, usable: true });
   });
 }
+
+test("on a very low window the list of time zones leaves its button below the header", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 320 });
+  await open(page);
+  await piece(page, "Weekly Reset Timer").click();
+  const keys = page.getByRole("group", { name: "Keys of Weekly Reset Timer" });
+  await keys.getByRole("button", { name: "Date and time" }).click();
+  await keys.getByRole("button", { name: "Time zone" }).click();
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  const trigger = keys.locator(".kr-field .pk-trigger");
+  // Opened again in the middle of the window, where nothing else scrolls it back.
+  await trigger.evaluate((button) => scrollBy({ top: button.getBoundingClientRect().top - 150, behavior: "instant" }));
+  await trigger.click();
+  await expect(page.getByRole("listbox")).toBeVisible();
+  const header = (await page.locator("header.header").boundingBox())!;
+  expect((await trigger.boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height);
+});
 
 test("letting go far from the rows moves nothing", async ({ page }) => {
   await open(page);
