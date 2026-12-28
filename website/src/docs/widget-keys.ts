@@ -192,9 +192,11 @@ export function wordsOfZone(zone: string): string {
   let words = zoneWords.get(zone);
   if (words === undefined) {
     let long = "";
-    // "local" is no zone, and an older browser may not know the style.
-    try { long = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "longGeneric" }).formatToParts().find(({ type }) => type === "timeZoneName")?.value ?? ""; } catch { /* found by its name only */ }
-    zoneWords.set(zone, (words = `${long} ${NOW_CALLED[zone] ?? ""}`.trim()));
+    // "local" is no zone.
+    try { long = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "long" }).formatToParts().find(({ type }) => type === "timeZoneName")?.value ?? ""; } catch { /* found by its name only */ }
+    // Also without what changes with the season: "Eastern Time".
+    const always = long.replace(/ (Standard|Daylight|Summer)(?= Time)/, "");
+    zoneWords.set(zone, (words = `${long} ${always === long ? "" : always} ${NOW_CALLED[zone] ?? ""}`.trim()));
   }
   return words;
 }

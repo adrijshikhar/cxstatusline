@@ -653,9 +653,13 @@ test.describe("with a finger", () => {
 
   for (const [row, name] of [[1, "Model"], [3, "Memory Usage"]] as const) {
     test(`after a tap on a widget of row ${row} all of its keys can be seen`, async ({ page }) => {
+      // Without the slow scroll, so that the page can be put back before the tap that counts.
+      await page.emulateMedia({ reducedMotion: "reduce" });
       await open(page);
       // Another one first: Model is chosen from the start.
       await piece(page, "Context Bar").tap();
+      await expect(page.locator(".st .kr")).toHaveAccessibleName("Keys of Context Bar");
+      await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => { scrollTo(0, 0); done(); })));
       await piece(page, name).tap();
       const keys = page.locator(".st .kr");
       await expect(keys).toHaveAccessibleName(`Keys of ${name}`);
