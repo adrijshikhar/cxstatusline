@@ -408,6 +408,32 @@ test("a number that grows too large leaves the old one, and going on closes the 
   expect(await kept()).toBe(7000);
 });
 
+test("a click below an open field reaches its button, although the field goes", async ({ page }) => {
+  await open(page);
+  const root = example(page, "Git Root Dir");
+  await root.getByRole("button", { name: "Longest width" }).click();
+  await page.keyboard.type("3");
+  const row = (await root.getByRole("button", { name: "Row 2" }).boundingBox())!;
+  await page.mouse.move(row.x + row.width / 2, row.y + row.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(80);
+  await page.mouse.up();
+  await expect(root.getByRole("button", { name: "Row 2" })).toHaveAttribute("aria-pressed", "true");
+  await expect(root.locator(".kr-field")).toHaveCount(0);
+});
+
+test("what is refused is nothing to undo", async ({ page }) => {
+  await open(page, "/docs/widgets/custom/");
+  const command = example(page, "Custom Command");
+  await command.getByRole("button", { name: "Row 2" }).click();
+  await command.getByRole("button", { name: "Run again after" }).click();
+  await page.keyboard.type("123");
+  await page.keyboard.press("Escape");
+  await bar(page).getByRole("button", { name: "Undo" }).click();
+  await expect(bar(page).getByRole("button", { name: "Undo" })).toHaveCount(0);
+  await expect(command.locator(".ex-rows")).toContainText("Add to your footer");
+});
+
 test("in a low window the sidebar shows the page one is on", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 640 });
   await open(page, "/docs/reference/troubleshooting/");

@@ -53,7 +53,8 @@ export const useCanUndo = (): boolean => useSyncExternalStore(subscribe, () => p
 export function changeFooter(change: (settings: Settings) => Settings): void {
   const before = (current ??= read());
   const next = change(before);
-  if (next === before) return;
+  // Nothing to take back when nothing is different.
+  if (JSON.stringify(next) === JSON.stringify(before)) return;
   past = [...past.slice(1 - UNDO_STEPS), before];
   write(next);
 }

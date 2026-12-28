@@ -94,6 +94,14 @@ export function KeyRow({ item, onChange, children }: { item: WidgetItem; onChang
   const [asking, setAsking] = useState<string | null>(null);
   const before = useRef(item);
   const { down, push, release } = useKeyDown();
+  const pressed = useRef(false);
+  useEffect(() => {
+    if (asking === null) return;
+    const follow = ({ type }: Event): void => { pressed.current = type === "pointerdown"; };
+    const types = ["pointerdown", "pointerup", "pointercancel"];
+    for (const type of types) addEventListener(type, follow, true);
+    return () => { for (const type of types) removeEventListener(type, follow, true); };
+  }, [asking]);
   const widget = getWidget(item.type)!;
   const { displayText, modifierText } = widget.getEditorDisplay(item);
   const modifiers = [modifierText, getNumberFormatModifierText(item), getLabelModifierText(item), getHideModifierText(item, widget.getHideableStates?.() ?? [])].filter(Boolean).join(" ");
@@ -126,7 +134,11 @@ export function KeyRow({ item, onChange, children }: { item: WidgetItem; onChang
         if (event.currentTarget.contains(event.relatedTarget)) return;
         release();
         // Going on to something else closes a field. A list opens outside of this box, and closes itself.
-        if (fields.some(({ kind }) => kind !== "select")) setTimeout(() => { if (!root.current?.contains(document.activeElement)) setAsking(null); });
+        if (fields.every(({ kind }) => kind === "select")) return;
+        const close = (): void => void setTimeout(() => { if (!root.current?.contains(document.activeElement)) setAsking(null); });
+        // What is being pressed must not move away before it is let go.
+        if (pressed.current) addEventListener("pointerup", close, { once: true });
+        else close();
       }}
       onClick={(event) => { if (!(event.target as Element).closest("button, input, select, label")) root.current?.focus(); }}>
       <div className="kr-name" data-pagefind-ignore>

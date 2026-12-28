@@ -60,6 +60,7 @@ html { scrollbar-color: var(--edge) transparent; }
 .go::before { margin-inline-end: 0.15em; }
 .go::after { margin-inline-start: 0.15em; }
 .go::before, .go::after { color: var(--sl-color-gray-3); }
+.go .rest { white-space: pre; }
 .go:hover { color: var(--sl-color-white); }
 .go:hover::before, .go:hover::after { color: var(--sl-color-text-accent); }
 
