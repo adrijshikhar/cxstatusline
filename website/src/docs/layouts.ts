@@ -23,6 +23,6 @@ export const startFrom = (name: string, { powerline, defaultPadding }: Settings)
   ({ ...layoutOf(name), ...(powerline.enabled && { powerline, ...(defaultPadding !== undefined && { defaultPadding }) }) });
 
 /** Without the ids, which say nothing about how a footer looks. */
-const plain = ({ lines }: Settings): string => JSON.stringify(lines.filter((row) => row.length > 0).map((row) => row.map(({ id: _, ...item }) => item)));
+const plain = ({ lines }: Settings): string => JSON.stringify(lines.slice(0, lines.findLastIndex((row) => row.length > 0) + 1).map((row) => row.map(({ id: _, ...item }) => item)));
 const PLAIN = new Map(LAYOUTS.map((name) => [plain(layoutOf(name)), name]));
 export const nameOfLayout = (settings: Settings): string | undefined => PLAIN.get(plain(settings));

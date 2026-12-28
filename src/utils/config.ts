@@ -46,20 +46,23 @@ async function getReplacedFileMode(filePath: string): Promise<number> {
   }
 }
 
-async function writeSettingsJson(file: string, settings: Settings): Promise<void> {
+/** Writes the file behind a link, whole or not at all, with the permissions it had or those given. */
+export async function writeSettingsText(file: string, text: string, permissions?: number): Promise<void> {
   await mkdir(dirname(file), { recursive: true });
   const target = await resolveAtomicWriteTarget(file);
   await mkdir(target.tempDir, { recursive: true });
   const tempPath = resolve(target.tempDir, `${basename(target.targetPath)}.${process.pid}.${Date.now()}.tmp`);
-  const mode = await getReplacedFileMode(target.targetPath);
+  const mode = permissions ?? await getReplacedFileMode(target.targetPath);
   try {
-    await writeFile(tempPath, JSON.stringify(settings, null, 2), { encoding: "utf8", mode });
+    await writeFile(tempPath, text, { encoding: "utf8", mode });
     await rename(tempPath, target.targetPath);
   } catch (error) {
     await unlink(tempPath).catch(() => undefined);
     throw error;
   }
 }
+
+const writeSettingsJson = (file: string, settings: Settings): Promise<void> => writeSettingsText(file, JSON.stringify(settings, null, 2));
 
 export async function loadSettings(file: string): Promise<{ settings: Settings; error: string | null }> {
   let content: string;

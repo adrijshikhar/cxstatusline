@@ -68,6 +68,7 @@ html { scrollbar-color: var(--edge) transparent; }
 
 /* "Your footer": the rows are the editor */
 .st-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; padding: 0.55rem 1rem; font-size: var(--text-control); }
+.st-top .seg { flex-wrap: wrap; max-width: 100%; }
 .st-label { color: var(--sl-color-gray-3); }
 .st-top .pk-trigger { min-width: 8.5rem; }
 .st-top .btn.main { min-width: 10rem; justify-content: center; }

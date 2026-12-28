@@ -34,7 +34,7 @@ function Piece({ text, style: { fg, bold, dim, italic, underline } }: Run): Reac
   return text.split(/([\uE0B0-\uE0BF])/).filter(Boolean).map((piece, i) => (
     SHAPES[piece]
       ? <span key={i} className="fr-shape" style={style}><i style={{ clipPath: SHAPES[piece] }} /></span>
-      : <span key={i} style={style}>{piece.split(/([^\x00-\x7F]+)/).map((letters, j) => (j % 2 ? <span key={j} className="fr-cells" style={{ width: `${getVisibleWidth(letters)}ch` }}>{letters}</span> : letters))}</span>
+      : <span key={i} style={style}>{piece.split(/([\x00-\x7F]\p{M}+|[^\x00-\x7F]+)/u).map((letters, j) => (j % 2 ? <span key={j} className="fr-cells" style={{ width: `${getVisibleWidth(letters)}ch` }}>{letters}</span> : letters))}</span>
   ));
 }
 

@@ -22,10 +22,12 @@ function targetAt(board: HTMLElement, x: number, y: number): Target | null {
   const below = lanes.findIndex((lane) => y < lane.getBoundingClientRect().bottom);
   const row = below < 0 ? lanes.length - 1 : below;
   const lane = lanes[row]!.getBoundingClientRect();
-  const boxes = [...lanes[row]!.querySelectorAll(".st-piece")].map((piece) => piece.getBoundingClientRect());
+  const pieces = [...lanes[row]!.querySelectorAll<HTMLElement>(".st-piece")];
+  const boxes = pieces.map((piece) => piece.getBoundingClientRect());
   const found = boxes.findIndex((box) => y < box.top || (y <= box.bottom && x < box.left + box.width / 2));
-  const index = found < 0 ? boxes.length : found;
-  const next = boxes[index];
+  // What does not fit stands below, so the order on the screen is not the order in the row.
+  const index = found < 0 ? boxes.length : Number(pieces[found]!.dataset.index);
+  const next = boxes[found];
   const last = boxes.at(-1);
   const beside = next ?? last ?? lane;
   const left = next ? next.left - 7 : last ? last.right + 5 : lane.left;
@@ -86,10 +88,11 @@ export function useLift(surface: RefObject<HTMLElement | null>, board: RefObject
       dragged.current = true;
       setLift({ key: now.key, look: now.look, x, y, touch: now.touch, to: targetAt(board.current!, x, y) });
     },
-    onPointerUp({ pointerId }: PointerEvent): void {
+    onPointerUp({ clientX, clientY, pointerId }: PointerEvent): void {
       const now = grab.current;
       if (now?.pointer !== pointerId) return;
-      const to = lift?.to;
+      // Measured again, because the page may have scrolled under a hand that is still.
+      const to = dragged.current ? targetAt(board.current!, clientX, clientY) : null;
       letGo();
       if (!to) return;
       void playKey("press", " ");
@@ -99,6 +102,8 @@ export function useLift(surface: RefObject<HTMLElement | null>, board: RefObject
     // A held finger lifts the widget, and opens no menu.
     onContextMenu(event: MouseEvent): void { if (grab.current?.touch) event.preventDefault(); },
   });
-  return { lift, letGo, handlers, wasDragged: () => dragged.current };
+  /** The click that follows a drag. One from the keyboard has no count. */
+  const endsDrag = ({ detail }: MouseEvent): boolean => detail > 0 && dragged.current;
+  return { lift, letGo, handlers, endsDrag };
 }
 export type Lifting = ReturnType<typeof useLift>;

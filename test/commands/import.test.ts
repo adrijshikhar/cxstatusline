@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { runImport, undoImport, type ImportDeps } from "../../src/commands/import";
 import { main } from "../../src/main";
@@ -50,9 +50,9 @@ describe("cxstatusline import", () => {
     t.write("{ broken, but mine");
     await runImport(LAYOUT, false, t.deps);
     const imported = readFileSync(t.settingsFile, "utf8");
-    expect(undoImport(t.deps)).toBe(0);
+    expect(await undoImport(t.deps)).toBe(0);
     expect(readFileSync(t.settingsFile, "utf8")).toBe("{ broken, but mine");
-    expect(undoImport(t.deps)).toBe(0);
+    expect(await undoImport(t.deps)).toBe(0);
     expect(readFileSync(t.settingsFile, "utf8")).toBe(imported);
   });
 
@@ -63,16 +63,33 @@ describe("cxstatusline import", () => {
     expect(await runImport(LAYOUT, false, t.deps)).toBe(0);
     expect(t.asked).toHaveLength(1);
     expect(t.said.at(-1)).toContain("already have this footer");
-    undoImport(t.deps);
+    await undoImport(t.deps);
     expect(readFileSync(t.settingsFile, "utf8")).toBe("mine");
+  });
+
+  test("a disk that is full loses neither the footer nor the way back", async () => {
+    const t = setup();
+    t.write("mine");
+    await runImport(LAYOUT, false, t.deps);
+    const now = readFileSync(t.settingsFile, "utf8");
+    // A folder in the way makes the second of the two writes fail.
+    const inTheWay = join(dirname(t.settingsFile), "gone", "settings.json");
+    rmSync(t.settingsFile);
+    symlinkSync(inTheWay, t.settingsFile);
+    writeFileSync(dirname(inTheWay), "a file, not a folder");
+    await expect(runImport('{"lines":[["version"]]}', true, t.deps)).rejects.toThrow();
+    await expect(undoImport(t.deps)).rejects.toThrow();
+    expect(readFileSync(`${t.settingsFile}.previous`, "utf8")).toBe("mine");
+    expect(existsSync(`${t.settingsFile}.previous.new`)).toBe(false);
+    expect(now).toContain("git-branch");
   });
 
   test("without settings before, going back gives the default layout", async () => {
     const t = setup();
-    expect(undoImport(t.deps)).toBe(1);
+    expect(await undoImport(t.deps)).toBe(1);
     expect(t.said).toEqual(["There is no earlier footer to go back to."]);
     await runImport(LAYOUT, false, t.deps);
-    expect(undoImport(t.deps)).toBe(0);
+    expect(await undoImport(t.deps)).toBe(0);
     expect(JSON.parse(readFileSync(t.settingsFile, "utf8"))).toEqual(DEFAULT_SETTINGS);
   });
 
@@ -86,8 +103,10 @@ describe("cxstatusline import", () => {
     await runImport(LAYOUT, false, t.deps);
     expect(statSync(`${t.settingsFile}.previous`).mode & 0o777).toBe(0o600);
     expect(readFileSync(real, "utf8")).toContain("git-branch");
-    undoImport(t.deps);
+    chmodSync(real, 0o644);
+    await undoImport(t.deps);
     expect(readFileSync(real, "utf8")).toBe("mine");
+    // Private before, so private again, whatever came in between.
     expect(statSync(real).mode & 0o777).toBe(0o600);
   });
 
@@ -130,7 +149,8 @@ describe("cxstatusline import", () => {
 
   test.each([
     ['{"lines":[["model"', "not valid JSON"],
-    ["no-such-file.json", "There is no file no-such-file.json"],
+    ["no-such-\u001b[2Kfile.json", "There is no file no-such-\\u001b[2Kfile.json"],
+    [import.meta.dir, "is not a file"],
     ['{"lines":[]}', "one to three lines"],
     ['{"lines":[[]]}', "empty"],
     ['{"version":99,"lines":[["model"]]}', "newer cxstatusline"],
@@ -164,7 +184,7 @@ describe("the short form of a layout", () => {
     ...DEFAULT_SETTINGS, globalBold: true, powerline: { ...DEFAULT_SETTINGS.powerline, enabled: true, theme: "nord" },
     lines: [[{ id: "a", type: "model" }, { id: "b", type: "separator" }, { id: "c", type: "custom-text", customText: "it's \\d+ \"$HOME\" `x` !! \n ⎇ %s" }], [], [{ id: "d", type: "git-branch", color: "hex:C678DD" }]],
   };
-  const withoutIds = ({ lines, ...rest }: Settings) => ({ ...rest, lines: lines.filter((line) => line.length > 0).map((line) => line.map(({ id: _, ...item }) => item)) });
+  const withoutIds = ({ lines, ...rest }: Settings) => ({ ...rest, lines: lines.map((line) => line.map(({ id: _, ...item }) => item)) });
 
   test("is taken over whole, with new ids", async () => {
     const t = setup();

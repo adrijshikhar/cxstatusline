@@ -86,9 +86,11 @@ export function goBackTo(then: ReturnType<typeof mark>): void {
   write(settings);
 }
 
-export function undo(): void {
+/** Says whether there was something to take back. */
+export function undo(): boolean {
   const before = past.at(-1);
-  if (!before) return;
+  if (!before) return false;
   past = past.slice(0, -1);
   write(before);
+  return true;
 }

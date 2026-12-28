@@ -61,14 +61,14 @@ export function TakeToCodex({ settings, said: copied, onCopy }: { settings: Sett
         <code tabIndex={0} role="textbox" aria-readonly aria-label="Command">{empty ? "Add a widget first." : commandOf(settings)}</code>
         <CopyCommand settings={settings} said={copied} onCopy={onCopy} />
       </div>
-      <p>Paste it into your terminal. It needs cxstatusline {SINCE} or later: <a href="/docs/install/">install or update</a>. It shows the footer and asks before it changes anything:</p>
+      {!empty && <><p>Paste it into your terminal. It needs cxstatusline {SINCE} or later: <a href="/docs/install/">install or update</a>. It shows the footer and asks before it changes anything:</p>
       <div className="st-term" data-pagefind-ignore>
         <div><i>$ </i>cxstatusline import '…'</div>
-        <div className="st-out">{!empty && <FooterRows settings={settings} context={sample()} />}</div>
+        <div className="st-out"><FooterRows settings={settings} context={sample()} /></div>
         <div>Use this footer? Your current one is saved first. <b>[y/N]</b> y</div>
         <div className="good">Done. A running Codex shows it within a second or two.</div>
         <div className="dim">To go back: cxstatusline import --undo</div>
-      </div>
+      </div></>}
       <div className="st-other">
         <span>Or as a file:</span>
         <Button look="quiet" icon={said.download ? Check : Download} disabled={empty} onClick={download}>{said.download ?? "Download settings"}</Button>

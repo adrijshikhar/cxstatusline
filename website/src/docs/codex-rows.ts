@@ -79,7 +79,9 @@ export function spotsOf(parts: readonly Part[], texts: readonly string[], column
 /** The column where the ellipsis stands, or none. */
 export function cutAt(parts: readonly Part[], shown: readonly Part[]): number {
   const first = parts.findIndex((part, i) => shown[i] === undefined || widthOf(shown[i]) < widthOf(part) || JSON.stringify(shown[i]) !== JSON.stringify(part));
-  return first < 0 ? Infinity : shown.slice(0, first + 1).reduce((sum, part) => sum + widthOf(part), 0);
+  // After the ellipsis there can be empty room, where a whole word did not fit.
+  const until = (part: Part, i: number): number => (i === first ? getVisibleWidth(lettersOf(part).trimEnd()) : widthOf(part));
+  return first < 0 ? Infinity : shown.slice(0, first + 1).reduce((sum, part, i) => sum + until(part, i), 0);
 }
 
 function cutTo(block: Block, columns: number): Block {

@@ -2,10 +2,9 @@
  * `cxstatusline import`: takes over a layout, from the documentation's "Your footer" page or a file.
  * It shows the footer and asks first, and keeps the settings from before for `--undo`.
  */
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { writeFileAtomic } from "../atomic";
+import { existsSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { escapeControlCharacters } from "../utils/control-characters";
-import { parseSettings, saveSettings } from "../utils/config";
+import { parseSettings, saveSettings, writeSettingsText } from "../utils/config";
 import { exportShort, previewImport, type ImportPreview } from "../utils/presets";
 import { PREVIEW_CONTEXT } from "../utils/preview-context";
 import { renderStatusLines } from "../utils/renderer";
@@ -25,9 +24,14 @@ const previousOf = (file: string): string => `${file}.previous`;
 
 /** The layout itself, a file, or "-" for standard input. */
 function textOf(source: string, stdin: () => string): string {
-  if (source === "-") return stdin();
+  if (source === "-") {
+    const text = stdin();
+    if (text.length > LARGEST_BYTES) throw new Error("The input is larger than 1 MB.");
+    return text;
+  }
   if (source.trimStart().startsWith("{")) return source;
   if (!existsSync(source)) throw new Error(`There is no file ${source}.`);
+  if (!statSync(source).isFile()) throw new Error(`${source} is not a file.`);
   if (statSync(source).size > LARGEST_BYTES) throw new Error("The file is larger than 1 MB.");
   return readFileSync(source, "utf8");
 }
@@ -45,7 +49,24 @@ function read(source: string, stdin: () => string): ImportPreview {
   return preview;
 }
 
-const modeOf = (file: string): { mode: number } | undefined => (existsSync(file) ? { mode: statSync(file).mode & 0o777 } : undefined);
+const modeOf = (file: string): number => (existsSync(file) ? statSync(file).mode & 0o777 : 0o666);
+const usual = (): string => JSON.stringify(DEFAULT_SETTINGS, null, 2);
+
+/**
+ * Puts `next` in the place of the settings, and `now` beside them for `--undo`. `now` is written first, and takes the place
+ * of an older one last, so that a full disk in between loses neither.
+ */
+async function exchange(file: string, now: string, next: () => Promise<void>, permissions: number): Promise<void> {
+  const waiting = `${previousOf(file)}.new`;
+  await writeSettingsText(waiting, now, permissions);
+  try {
+    await next();
+  } catch (error) {
+    rmSync(waiting, { force: true });
+    throw error;
+  }
+  renameSync(waiting, previousOf(file));
+}
 
 /** `yes` skips the question, except for a layout that runs commands. */
 export async function runImport(source: string, yes: boolean, deps: ImportDeps): Promise<0 | 1> {
@@ -53,7 +74,7 @@ export async function runImport(source: string, yes: boolean, deps: ImportDeps):
   try {
     preview = read(source, deps.stdin);
   } catch (error) {
-    deps.say(error instanceof Error ? error.message : String(error));
+    deps.say(escapeControlCharacters(error instanceof Error ? error.message : String(error)));
     return 1;
   }
   const { settings, omittedTypes } = preview;
@@ -66,7 +87,7 @@ export async function runImport(source: string, yes: boolean, deps: ImportDeps):
   }
 
   const { settingsFile } = deps;
-  const before = existsSync(settingsFile) ? readFileSync(settingsFile, "utf8") : JSON.stringify(DEFAULT_SETTINGS, null, 2);
+  const before = existsSync(settingsFile) ? readFileSync(settingsFile, "utf8") : usual();
   const current = parseSettings(before);
   if (existsSync(settingsFile) && !current.error && exportShort(current.settings) === exportShort(settings)) {
     // Saving it again would take the place of the one to go back to.
@@ -85,26 +106,24 @@ export async function runImport(source: string, yes: boolean, deps: ImportDeps):
     }
   }
 
-  writeFileAtomic(previousOf(settingsFile), before, modeOf(settingsFile));
-  await saveSettings(settingsFile, settings);
+  await exchange(settingsFile, before, () => saveSettings(settingsFile, settings), modeOf(settingsFile));
   deps.say("Done. A running Codex shows it within a second or two. Not turned on yet? Run `cxstatusline install`.");
   deps.say("To go back: cxstatusline import --undo");
   return 0;
 }
 
 /** Swaps the settings with those from before, so a second time goes forward again. */
-export function undoImport({ settingsFile, say }: Pick<ImportDeps, "settingsFile" | "say">): 0 | 1 {
+export async function undoImport({ settingsFile, say }: Pick<ImportDeps, "settingsFile" | "say">): Promise<0 | 1> {
   const previous = previousOf(settingsFile);
   if (!existsSync(previous)) {
     say("There is no earlier footer to go back to.");
     return 1;
   }
-  // The file behind a link, so that the link stays.
-  const target = existsSync(settingsFile) ? realpathSync(settingsFile) : settingsFile;
-  const now = existsSync(target) ? readFileSync(target, "utf8") : JSON.stringify(DEFAULT_SETTINGS, null, 2);
-  const mode = modeOf(target) ?? modeOf(previous);
-  writeFileAtomic(target, readFileSync(previous, "utf8"), mode);
-  writeFileAtomic(previous, now, mode);
+  const now = existsSync(settingsFile) ? readFileSync(settingsFile, "utf8") : usual();
+  const next = readFileSync(previous, "utf8");
+  // What one of the two kept private stays private in both.
+  const permissions = modeOf(settingsFile) & modeOf(previous);
+  await exchange(settingsFile, now, () => writeSettingsText(settingsFile, next, permissions), permissions);
   say("Your footer from before is back. The same command again takes the other one.");
   return 0;
 }

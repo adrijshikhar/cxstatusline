@@ -30,7 +30,7 @@ export function ImportPreviewDialog({ preview, terminalWidth, busy = false, onCo
       <Text bold>Import Preview</Text>
       <Text dimColor>Preview rendered by the production statusline renderer:</Text>
       <Box marginTop={1} flexDirection="column">{rows.map((row, index) => <Text key={index}>{row}</Text>)}</Box>
-      {preview.omittedTypes.length > 0 && <Text color="yellow">{`Deferred unsupported widgets: ${preview.omittedTypes.join(", ")}`}</Text>}
+      {preview.omittedTypes.length > 0 && <Text color="yellow">{`Deferred unsupported widgets: ${escapeControlCharacters(preview.omittedTypes.join(", "))}`}</Text>}
       {uncachedCommands.length > 0 && <Box flexDirection="column">
         <Text color="yellow">Commands that will run on every render:</Text>
         {uncachedCommands.map((command, index) => <Text key={index} color="yellow">{`  ${command}`}</Text>)}

@@ -81,7 +81,8 @@ export function exportPreset(settings: Settings): string {
 export function exportShort(settings: Settings): string {
   const { version, lines, ...rest } = SettingsSchema.parse(settings);
   const usual: Record<string, unknown> = SettingsSchema.parse({ lines: [[]] });
-  const rows = lines.filter((line) => line.length > 0).map((line) => line.map(({ id: _, ...item }) => (Object.keys(item).length === 1 ? item.type : item)));
+  // An empty row between two others keeps its place.
+  const rows = lines.filter((_, i) => lines.slice(i).some((line) => line.length > 0)).map((line) => line.map(({ id: _, ...item }) => (Object.keys(item).length === 1 ? item.type : item)));
   const changed = Object.entries(rest).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(usual[key]));
   return JSON.stringify({ version, lines: rows.length > 0 ? rows : [[]], ...Object.fromEntries(changed) })
     .replaceAll("\\\\", "\\u005c").replaceAll("'", "\\u0027");

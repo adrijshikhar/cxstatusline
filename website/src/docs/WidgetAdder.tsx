@@ -76,7 +76,7 @@ export function WidgetAdder({ settings, lifting, onAdd, search }: { settings: Se
                 return (
                   <li key={type}>
                     <button type="button" className="st-add" aria-label={`Add ${label}`} title={describe(type)} tabIndex={type === stop ? 0 : -1} onFocus={() => setCurrent(type)}
-                      onClick={() => { if (!lifting.wasDragged()) onAdd(type); }} {...lifting.handlers(`add ${type}`, look, (to) => onAdd(type, to))}>
+                      onClick={(event) => { if (!lifting.endsDrag(event)) onAdd(type); }} {...lifting.handlers(`add ${type}`, look, (to) => onAdd(type, to))}>
                       <span className="st-name">{label}</span>{row >= 0 && <small>Row {row + 1}</small>}{look}
                     </button>
                   </li>

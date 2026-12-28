@@ -17,6 +17,7 @@ describe("layouts", () => {
       expect(visibleRows(settings, sample()), name).toHaveLength(name === "Empty" ? 0 : settings.lines.length);
       if (name !== "Empty") expect(nameOfLayout(previewImport(JSON.parse(exportShort(settings))).settings), name).toBe(name);
     }
+    expect(nameOfLayout({ ...DEFAULT_SETTINGS, lines: [[], ...layoutOf("One row").lines] })).toBeUndefined();
     expect(nameOfLayout({ ...DEFAULT_SETTINGS, lines: [[{ id: "1", type: "version" }]] })).toBeUndefined();
   });
 
@@ -46,5 +47,7 @@ describe("where the widgets stand in a row", () => {
     const parts = [text("one two three", "red"), text("four", "blue")];
     expect(cutAt(parts, fit(parts, 40))).toBe(Infinity);
     expect(cutAt(parts, fit(parts, 10))).toBe(9);
+    // "three" does not fit in what is left, and leaves room after the ellipsis.
+    expect(cutAt([text("one twenty-three")], fit([text("one twenty-three")], 9))).toBeLessThan(9);
   });
 });

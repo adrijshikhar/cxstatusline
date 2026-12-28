@@ -63,8 +63,7 @@ export function YourFooterEditor({ children }: { children?: ReactNode }): ReactN
   }, []);
 
   function takeBack(): void {
-    undo();
-    say("Undone");
+    if (undo()) say("Undone");
   }
   /** The next widget gets the focus, or the way to a new one. */
   function take(id: string): void {

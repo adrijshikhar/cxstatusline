@@ -97,7 +97,7 @@ export function RowsEditor({ settings, context, selected, onSelect, onRemove, fo
   });
   useEffect(() => {
     // Another tab, or Undo, has changed what is being dragged.
-    if (lift) lifting.letGo();
+    lifting.letGo();
   }, [settings]);
 
   function select(id: string | undefined): void {
@@ -147,13 +147,13 @@ export function RowsEditor({ settings, context, selected, onSelect, onRemove, fo
     const look = <FooterRows settings={{ ...settings, lines: [[item]] }} context={context} whole />;
     return (
       <button key={item.id} type="button" className={`st-piece${on && moving ? " moving" : ""}${lift?.key === item.id ? " lifted" : ""}`} style={style}
-        aria-pressed={on} aria-label={nameOf(item)} title={nameOf(item)} tabIndex={on || (selected === undefined && item === rows.flat()[0]) ? 0 : -1}
-        onClick={() => { if (lifting.wasDragged()) return; setMoving(false); select(item.id); }} onKeyDown={(event) => onKeyDown(event, item.id)}
+        data-index={rows[find(settings, item.id)!.row]!.indexOf(item)} aria-pressed={on} aria-label={nameOf(item)} title={nameOf(item)} tabIndex={on || (selected === undefined && item === rows.flat()[0]) ? 0 : -1}
+        onClick={(event) => { if (lifting.endsDrag(event)) return; setMoving(false); select(item.id); }} onKeyDown={(event) => onKeyDown(event, item.id)}
         {...handlers(item.id, look, (to) => moveTo(item.id, to))}>{children}</button>
     );
   }
 
-  const isCut = lanes.some(({ hidden, drawing }) => drawing && hidden.some(({ parts }) => parts.length > 0));
+  const isCut = lanes.some(({ drawing }) => drawing && drawing.cut < Infinity);
   return (
     <>
       <div className="st-rows" ref={board} onFocus={() => { hasFocus.current = true; }} onBlur={() => {

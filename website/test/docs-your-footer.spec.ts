@@ -12,6 +12,7 @@ const line = (page: Page, row: number) => page.locator(".st-line").nth(row - 1);
 const top = (page: Page) => page.locator(".st-top");
 const add = (page: Page, name: string) => page.getByRole("button", { name: `Add ${name}`, exact: true });
 const layout = (page: Page, name: string) => top(page).getByRole("button", { name, exact: true });
+const saved = (page: Page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), STORAGE_KEY);
 const ROW_1 = ["Model", "Weekly Reset Timer", "Context Bar", "Git Branch", "Git Changes", "Current Working Dir"];
 
 async function open(page: Page, path = "/docs/your-footer/"): Promise<void> {
@@ -94,7 +95,7 @@ test("what does not fit stands below its row, and can be chosen and moved", asyn
   await page.setViewportSize({ width: 1100, height: 800 });
   await open(page);
   await expect(line(page, 1)).toHaveText(/^Model: .*…\s*$/);
-  const below = page.locator(".st-rest .st-piece");
+  const below = page.locator(".st-lane").first().locator(".st-rest .st-piece");
   await expect(below.last()).toHaveAttribute("aria-label", "Current Working Dir");
   await expect(page.locator(".st-about")).toHaveText(/a terminal of \d+ columns cuts off/);
   await below.last().click();
@@ -207,6 +208,7 @@ test("the keys of the chosen widget work on the whole page, but not from other c
   for (const control of [layout(page, "Git"), page.getByRole("link", { name: "Lines" }).first(), add(page, "Model"), page.getByRole("textbox", { name: "Command" })]) {
     await control.focus();
     await page.keyboard.press("r");
+    await expect(line(page, 1)).toHaveText(label);
   }
   await page.getByRole("searchbox", { name: "Search the widgets" }).fill("r");
   await expect(line(page, 1)).toHaveText(label);
@@ -253,6 +255,22 @@ test("a new widget comes after the chosen one, or where it is dragged", async ({
   await drag(page, { x: from.x + 30, y: from.y + from.height / 2 }, { x: to.x - 40, y: to.y });
   await expect.poll(async () => (await names(page, 3)).slice(0, 3)).toEqual(["Memory Usage", "Tokens Total", "Session Name"]);
   expect((await names(page, 1)).includes("Tokens Total")).toBe(false);
+  // The keyboard adds right after a drag, too.
+  await add(page, "Version").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator('.st-piece[aria-label="Version"]')).toHaveCount(2);
+});
+
+test("a widget is let go before the one it is shown before, also when one without a value stands between them", async ({ page }) => {
+  await page.addInitScript(([key, value]) => localStorage.setItem(key!, value!), [STORAGE_KEY, JSON.stringify({
+    version: 3, lines: [[{ id: "1", type: "model" }, { id: "2", type: "separator" }, { id: "3", type: "custom-text" }, { id: "4", type: "separator" }, { id: "5", type: "version" }], [{ id: "6", type: "git-branch" }]],
+  })]);
+  await open(page);
+  await expect(page.locator(".st-rest")).toContainText("Custom Text: nothing to show yet");
+  await expect(page.locator(".st-about")).toHaveCount(0);
+  const to = await middle(page, "Version");
+  await drag(page, await middle(page, "Git Branch"), { x: to.x - 10, y: to.y });
+  await expect.poll(async () => (await saved(page)).lines[0].map(({ type }: { type: string }) => type).filter((type: string) => type !== "separator")).toEqual(["model", "custom-text", "git-branch", "version"]);
 });
 
 test("the list is searched by what a widget does, and is one stop for the Tab key", async ({ page }) => {
@@ -419,6 +437,12 @@ for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 800 });
     await open(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    // Nor is one of the layouts cut off by the edge of the box.
+    const edge = (await page.locator(".st").boundingBox())!;
+    for (const button of await top(page).getByRole("button").all()) {
+      const box = (await button.boundingBox())!;
+      expect(box.x + box.width, (await button.textContent())!).toBeLessThanOrEqual(edge.x + edge.width);
+    }
   });
 }
 
