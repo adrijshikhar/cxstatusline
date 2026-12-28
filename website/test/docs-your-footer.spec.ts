@@ -67,6 +67,8 @@ test("every widget is chosen where its letters stand, also after a flex separato
     version: 3, lines: [[{ id: "1", type: "model" }, { id: "2", type: "separator" }, { id: "3", type: "git-branch" }, { id: "4", type: "flex-separator" }, { id: "5", type: "version" }], [{ id: "6", type: "version" }]],
   })]);
   await open(page);
+  // The default layout stands there until the saved one has taken its place.
+  await expectRow(page, 1, ["Model", "Git Branch", "Version"]);
   /** The letters under a button, from the text of the row and where each letter was drawn. */
   const under = (nth: number) => page.locator(".st-lane").first().locator(".st-piece").nth(nth).evaluate((button) => {
     const box = button.getBoundingClientRect(), row = button.parentElement!.querySelector(".fr-row")!;
@@ -418,6 +420,7 @@ test("a flex separator pushes to the right edge, and the width widget knows the 
   })]);
   await page.setViewportSize({ width: 1100, height: 800 });
   await open(page);
+  await expectRow(page, 1, ["Model", "Version"]);
   const row = line(page, 1).locator(".fr-row");
   const edges = await row.evaluate((element) => [element.getBoundingClientRect().right, element.lastElementChild!.getBoundingClientRect().right]);
   const letter = await page.locator(".fr-ruler").first().evaluate((ruler) => ruler.getBoundingClientRect().width / 50);
