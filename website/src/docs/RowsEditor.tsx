@@ -85,8 +85,9 @@ export function RowsEditor({ settings, context, selected, onSelect, onRemove, fo
     requestAnimationFrame(() => {
       const keys = board.current!.parentElement!.querySelector(".kr");
       if (!keys) return;
-      const missing = Math.min(keys.getBoundingClientRect().bottom - innerHeight, tapped.getBoundingClientRect().top - HEADER_PX);
-      if (missing > 0) scrollBy({ top: Math.ceil(missing), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+      // Whole pixels, rounded so that the widget never ends up a fraction behind the header.
+      const missing = Math.min(Math.ceil(keys.getBoundingClientRect().bottom - innerHeight), Math.floor(tapped.getBoundingClientRect().top - HEADER_PX));
+      if (missing > 0) scrollBy({ top: missing, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
     });
   }
 
