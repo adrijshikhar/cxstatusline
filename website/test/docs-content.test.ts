@@ -43,8 +43,12 @@ describe("the documentation is complete", () => {
   test("a shared link has a picture, and a wrong address a page that says so", () => {
     const image = new URL("/og-image.png", process.env.SITE_URL || "https://cxstatusline.adrijshikhar.dev").href;
     for (const [path, html] of pages) expect(html, path).toContain(`<meta property="og:image" content="${image}"`);
-    const missing = textOf(readFileSync(join(dist, "404.html"), "utf8"));
-    expect(missing).toContain("Page not found");
+    const missing = readFileSync(join(dist, "404.html"), "utf8");
+    expect(textOf(missing)).toContain("Page not found");
+    const text = /<div class="sl-markdown-content">.*<\/main>/s.exec(missing)![0];
+    for (const to of ["/docs/", "/docs/widgets/", "/"]) expect(text).toContain(`href="${to}"`);
+    expect(missing).not.toContain("data-pagefind-body");
+    expect(readFileSync(join(dist, "sitemap-0.xml"), "utf8")).not.toContain("404");
   });
 
   test("every widget has an example with all its keys, where the list of widgets says it is", () => {
