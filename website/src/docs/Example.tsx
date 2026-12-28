@@ -1,7 +1,7 @@
 import { Toggle } from "@base-ui/react/toggle";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
 import { useRef, useState, type ReactNode } from "react";
-import { Trash2 } from "lucide-react";
+import { Eye, Trash2 } from "lucide-react";
 import { DEFAULT_SETTINGS, type Settings } from "../../../src/types/Settings";
 import type { WidgetItem, WidgetType } from "../../../src/types/Widget";
 import { getWidget } from "../../../src/utils/widgets";
@@ -12,7 +12,7 @@ import { sample, type Situation } from "./sample";
 import { changeFooter, useYourFooter } from "./use-your-footer";
 import { find, fresh, place, remove, replace, ROWS } from "./your-footer";
 
-const SITUATIONS: Record<Situation, string> = { "no-git": "outside a repository", "no-data": "before there is data" };
+const SITUATIONS: Record<Situation, string> = { "no-git": "outside a repository", "no-data": "without data" };
 
 function situationOf(type: WidgetType): Situation | undefined {
   const widget = getWidget(type)!;
@@ -50,9 +50,9 @@ export function Example({ type }: { type: WidgetType }): ReactNode {
 
   return (
     <div className="ex not-content">
-      <div className="ex-top">
+      <div className="ex-top" data-pagefind-ignore>
         {hidden ? <FooterNote>Hidden: this widget shows nothing here.</FooterNote> : <FooterRows settings={only(item)} context={context} />}
-        {situation && <span data-pagefind-ignore><Button onClick={() => setMissing(!missing)}>{missing ? "Show it with data again" : `Show it ${SITUATIONS[situation]}`}</Button></span>}
+        {situation && <span><Button look="quiet" icon={Eye} onClick={() => setMissing(!missing)}>{missing ? "Show it with data again" : `Show it ${SITUATIONS[situation]}`}</Button></span>}
       </div>
       <KeyRow key={item.id} item={item} onChange={(next) => (placed ? changeFooter((settings) => replace(settings, next)) : setOwn(next))} />
       <div className="ex-foot" ref={foot} data-pagefind-ignore>

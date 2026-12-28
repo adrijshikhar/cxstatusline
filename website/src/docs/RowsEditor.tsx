@@ -159,7 +159,9 @@ export function RowsEditor({ settings, selected, onSelect, onRemove, focusNext }
       // Up and down change the row, as they do while a widget is moved.
       const next = (arrow[0] < 0 ? rows.slice(0, at.row).reverse() : rows.slice(at.row + 1)).find((row) => row.length > 0);
       if (next) select(next[Math.min(at.index, next.length - 1)]!.id);
-    } else if (!moving && (event.key === "Home" || event.key === "End")) {
+    } else if (moving && (event.key === "Home" || event.key === "End")) {
+      moveTo(id, { row: at.row, index: event.key === "Home" ? 0 : rows[at.row]!.length });
+    } else if (event.key === "Home" || event.key === "End") {
       const next = rows[at.row]!.at(event.key === "Home" ? 0 : -1)!;
       if (next.id !== id) select(next.id);
     } else return;

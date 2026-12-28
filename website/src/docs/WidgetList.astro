@@ -14,7 +14,7 @@ interface Props { page: WidgetPage }
     <li>
       <a href={pageOf(type)}>
         <strong>{getWidget(type)!.getDisplayName()}<ChevronRight size={16} aria-hidden /></strong>
-        <FooterRows settings={{ ...DEFAULT_SETTINGS, lines: [[fresh(DEFAULT_SETTINGS, type)]] }} context={sample()} />
+        <span data-pagefind-ignore><FooterRows settings={{ ...DEFAULT_SETTINGS, lines: [[fresh(DEFAULT_SETTINGS, type)]] }} context={sample()} /></span>
         <p>{describe(type)}</p>
       </a>
     </li>

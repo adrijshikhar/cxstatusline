@@ -24,7 +24,7 @@ const HIDES: Record<string, string> = {
   "when under 1 minute": "Hide in the first minute",
   "when there is no speed data (—)": "Hide without data",
   "when usage data is unavailable": "Hide without data",
-  "when merge target is hidden": "Hide with its neighbor",
+  "when merge target is hidden": "Hide when its neighbor hides",
 };
 
 interface Option {

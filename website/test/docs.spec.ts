@@ -389,6 +389,32 @@ test("a number out of range says so, and does not reach the footer", async ({ pa
   expect(await kept()).toBe(5000);
 });
 
+test("a number that grows too large leaves the old one, and going on closes the field", async ({ page }) => {
+  await open(page, "/docs/widgets/custom/");
+  const command = example(page, "Custom Command");
+  await command.getByRole("button", { name: "Row 2" }).click();
+  const kept = async () => (await saved(page)).lines[1].at(-1).refreshMs;
+  await command.getByRole("button", { name: "Run again after" }).click();
+  await page.keyboard.type("90000000");
+  await expect(command.locator(".kr-problem")).toHaveText("At most 86400000");
+  await page.locator("h1").click();
+  await expect(command.locator(".kr-field")).toHaveCount(0);
+  expect(await kept()).toBeUndefined();
+
+  await command.getByRole("button", { name: "Run again after" }).click();
+  await page.keyboard.type("7000");
+  await page.locator("h1").click();
+  await expect(command.locator(".kr-field")).toHaveCount(0);
+  expect(await kept()).toBe(7000);
+});
+
+test("in a low window the sidebar shows the page one is on", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 640 });
+  await open(page, "/docs/reference/troubleshooting/");
+  const current = (await page.locator('.side-group [aria-current="page"]').boundingBox())!;
+  expect(current.y + current.height).toBeLessThan((await bar(page).boundingBox())!.y - 24);
+});
+
 test("the focus stays with the reader after Undo and Remove", async ({ page }) => {
   await open(page);
   const branch = example(page, "Git Branch");
@@ -458,19 +484,21 @@ test("Enter right after typing opens the result for these words", async ({ page 
   test.skip(process.env.PLAYWRIGHT_MODE === "dev", "the search index is made by the build");
   await open(page, "/docs/");
   await page.keyboard.press("/");
+  await expect(page.getByRole("dialog").getByPlaceholder("Search")).toBeFocused();
   await page.keyboard.type("weekday");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/docs\/widgets\/usage-limits\//);
 });
 
-test("the search does not find what is only in the footer bar", async ({ page }) => {
+test("the search does not find the sample values", async ({ page }) => {
   test.skip(process.env.PLAYWRIGHT_MODE === "dev", "the search index is made by the build");
   await open(page, "/docs/");
   await page.keyboard.press("/");
   await page.keyboard.type("0192a7f0");
   await expect(page.locator(".pagefind-ui__message")).toContainText(/for 0192a7f0/);
-  // The overview, all widgets, Session and Your footer.
-  await expect(page.locator(".pagefind-ui__message")).toHaveText(/^4 results/);
+  // What it finds instead are numbers that begin alike.
+  await expect(page.locator(".pagefind-ui__drawer")).not.toContainText("Session ID: 0192");
+  expect(await page.locator(".pagefind-ui__result").count()).toBeLessThan(4);
 });
 
 test("no page is wider than a phone", async ({ page }) => {

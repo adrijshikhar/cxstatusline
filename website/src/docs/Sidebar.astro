@@ -16,7 +16,8 @@ const groups = sidebar.flatMap((group) => (group.type === "group" ? [group] : []
 <script is:inline>
   {
     const current = document.querySelector('.side-group [aria-current="page"]');
-    current?.scrollIntoView({ block: "nearest" });
+    // Not before the bar at the bottom is there, because the list ends above it.
+    addEventListener("DOMContentLoaded", () => current?.scrollIntoView({ block: "nearest" }));
     document.querySelector("sl-sidebar-pane")?.addEventListener("toggle", ({ newState }) => newState === "open" && current?.scrollIntoView({ block: "center" }));
   }
 </script>

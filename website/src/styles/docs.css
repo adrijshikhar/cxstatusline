@@ -92,7 +92,10 @@ starlight-toc a { padding: 0.2rem 0 !important; font-size: var(--text-small); li
 .expressive-code .copy button { width: var(--control-height); height: var(--control-height); border-radius: var(--radius-control); background: var(--raised); opacity: 1; }
 .expressive-code .copy button::before { border-color: var(--edge); }
 .expressive-code .copy button:hover { background: var(--raised-hover); }
-.pagination-links { grid-template-columns: 1fr 1fr !important; max-width: 49.5rem; margin-top: 2rem !important; }
+/* It says "copied" as the others do, with a check mark. The words are still there to be read out. */
+.expressive-code .copy .feedback { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.expressive-code .copy:has(.feedback.show) button::after { mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E"); }
+.pagination-links { grid-template-columns: 1fr 1fr !important; max-width: 49.5rem; margin-top: 1rem !important; }
 .pagination-links [rel="next"] { grid-column: 2; }
 .pagination-links a { padding: 0.7rem 0.9rem; border-radius: var(--radius-control); font-size: var(--text-small); line-height: 1.45; box-shadow: none; }
 .pagination-links .link-title { font-size: 1rem; }
@@ -111,7 +114,9 @@ starlight-toc a { padding: 0.2rem 0 !important; font-size: var(--text-small); li
   .right-sidebar-panel { padding: 0; }
   :root[data-has-sidebar][data-has-toc] .main-pane { flex: 1; width: auto; min-width: 0; }
   :root[data-has-toc] .content-panel { padding-inline-end: 2.5rem; }
+  /* Only the editor of the footer takes the room of the list. */
   :root:not([data-has-toc]) .content-panel { padding-inline-end: 1.5rem; }
+  :root:not([data-has-toc]) .sl-container:not(:has(.yf)) { max-width: 49.5rem; }
 }
 @media (max-width: 72rem) {
   .content-panel { padding-inline-end: 1.5rem; }

@@ -16,7 +16,7 @@ export function DefaultFooterParts(): ReactNode {
   const name = getWidget(type)!.getDisplayName();
   return (
     <div className="ex not-content">
-      <div className="df">
+      <div className="df" data-pagefind-ignore>
         {rows.map((row, r) => (
           <div className="df-row" key={r}>
             <b>Row {r + 1}</b>

@@ -45,11 +45,11 @@ function useKeyDown(): { down: string | null; push(key: string): void; release()
 }
 
 /** Escape gives up what was typed since the field was opened. */
-function FieldInput({ name, field, focus, onChange, onClear, onClose }: { name: string; field: Field; focus: boolean; onChange(value: string): void; onClear(): void; onClose(keep: boolean): void }): ReactNode {
+function FieldInput({ name, field, focus, onChange, onRefuse, onClear, onClose }: { name: string; field: Field; focus: boolean; onChange(value: string): void; onRefuse(): void; onClear(): void; onClose(keep: boolean): void }): ReactNode {
   const hint = useId();
   const input = useId();
   const box = useRef<HTMLDivElement>(null);
-  /** What was typed and is not allowed. The widget keeps its last good value meanwhile. */
+  /** What was typed and is not allowed. The widget has its old value meanwhile. */
   const [refused, setRefused] = useState<string>();
   const problem = refused === undefined ? undefined : field.problem?.(refused);
   useEffect(() => {
@@ -67,7 +67,8 @@ function FieldInput({ name, field, focus, onChange, onClear, onClose }: { name: 
   function type(value: string): void {
     const wrong = field.problem?.(value) !== undefined;
     setRefused(wrong ? value : undefined);
-    if (!wrong) onChange(value);
+    if (wrong) onRefuse();
+    else onChange(value);
   }
   if (field.kind === "select") {
     return (
@@ -121,7 +122,12 @@ export function KeyRow({ item, onChange, children }: { item: WidgetItem; onChang
 
   return (
     <div className="kr" ref={root} tabIndex={-1} role="group" aria-label={`Keys of ${widget.getDisplayName()}`} onKeyDown={onKeyDown} onKeyUp={release}
-      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) release(); }}
+      onBlur={(event) => {
+        if (event.currentTarget.contains(event.relatedTarget)) return;
+        release();
+        // Going on to something else closes a field. A list opens outside of this box, and closes itself.
+        if (fields.some(({ kind }) => kind !== "select")) setTimeout(() => { if (!root.current?.contains(document.activeElement)) setAsking(null); });
+      }}
       onClick={(event) => { if (!(event.target as Element).closest("button, input, select, label")) root.current?.focus(); }}>
       <div className="kr-name" data-pagefind-ignore>
         <span aria-live="polite">{`▶  ${displayText}${modifiers ? ` ${modifiers}` : ""}`}</span>
@@ -138,7 +144,7 @@ export function KeyRow({ item, onChange, children }: { item: WidgetItem; onChang
         </Toolbar.Root>
       )}
       {asked && fields.map((field, i) => (
-        <FieldInput key={`${asked.action}${i}`} name={field.name ?? asked.name} field={field} focus={i === 0} onChange={(value) => onChange(field.set(value))} onClear={() => onChange(field.clear!())}
+        <FieldInput key={`${asked.action}${i}`} name={field.name ?? asked.name} field={field} focus={i === 0} onChange={(value) => onChange(field.set(value))} onRefuse={() => onChange(restore(item, asked.action, before.current))} onClear={() => onChange(field.clear!())}
           onClose={(keep) => {
             if (!keep) onChange(restore(item, asked.action, before.current));
             setAsking(null);

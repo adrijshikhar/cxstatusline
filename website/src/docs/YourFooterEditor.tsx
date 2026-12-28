@@ -100,7 +100,7 @@ export function YourFooterEditor({ children }: { children?: ReactNode }): ReactN
 
   return (
     <>
-      <div className="ex yf not-content">
+      <div className="ex yf not-content" data-pagefind-ignore>
         {isEmpty(settings)
           ? <FooterNote>Your footer is empty. Add a widget below.</FooterNote>
           : <FooterRows settings={settings} context={sample()} about={(columns) => <p className="fr-about">{columns} columns fit here. Codex cuts a longer row with … in the same way.</p>} />}
