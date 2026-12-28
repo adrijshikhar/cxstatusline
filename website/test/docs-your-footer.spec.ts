@@ -414,6 +414,29 @@ test("letters keep their size, whatever the width and the theme", async ({ page 
   expect(await size()).toBe(before);
 });
 
+test("only symbols get cells of their own, letters keep their size", async ({ page }) => {
+  // One é composed and one decomposed, and a symbol with its variation selector.
+  await page.addInitScript(([key, value]) => localStorage.setItem(key!, value!), [STORAGE_KEY, JSON.stringify({
+    version: 3, lines: [[{ id: "1", type: "custom-text", customText: "Caf\u00e9 cafe\u0301 \u00dcber \u65e5\u672c \u26a0\ufe0f \u2387" }]],
+  })]);
+  await open(page);
+  await expectRow(page, 1, ["Custom Text"]);
+  const row = line(page, 1).locator(".fr-row");
+  await expect(row.locator(".fr-cells")).toHaveText(["\u26a0\ufe0f", "\u2387"]);
+  const sizes = await row.evaluate((element) => {
+    const found = new Set<string>();
+    for (const walk = document.createTreeWalker(element, NodeFilter.SHOW_TEXT); walk.nextNode();) {
+      const node = walk.currentNode as Text;
+      if (/\p{L}/u.test(node.data)) found.add(getComputedStyle(node.parentElement!).fontSize);
+    }
+    return [getComputedStyle(element).fontSize, ...found];
+  });
+  expect(new Set(sizes).size).toBe(1);
+  // Wide letters still fill two cells each, so that what follows stands where it is chosen.
+  const cell = await page.locator(".fr-ruler").first().evaluate((ruler) => ruler.getBoundingClientRect().width / 50);
+  expect((await row.locator(".fr-wide").boundingBox())!.width / cell).toBeCloseTo(4, 1);
+});
+
 test("a flex separator pushes to the right edge, and the width widget knows the room", async ({ page }) => {
   await page.addInitScript(([key, value]) => localStorage.setItem(key!, value!), [STORAGE_KEY, JSON.stringify({
     version: 3, lines: [[{ id: "1", type: "model" }, { id: "2", type: "flex-separator" }, { id: "3", type: "version" }], [{ id: "4", type: "terminal-width" }]],

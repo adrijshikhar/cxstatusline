@@ -27,6 +27,11 @@ export const MARGIN = 2;
 
 const colorOf = (color: string | undefined): string | undefined => (color ? COLORS[color] ?? color : undefined);
 
+/** East Asian scripts, whose letters are two cells wide in a terminal and not in a browser. */
+const WIDE = /^[\p{scx=Han}\p{scx=Hira}\p{scx=Kana}\p{scx=Hang}]/u;
+/** A run of wide letters, or of symbols. A mark stays with what it stands on. Other letters are left as they are. */
+const BOXED = /((?:[\p{scx=Han}\p{scx=Hira}\p{scx=Kana}\p{scx=Hang}]\p{M}*)+|(?:(?![\u2580-\u259F\p{L}\p{M}])[^\x00-\x7F]\p{M}*)+)/u;
+/** Letters keep their size: only symbols are drawn smaller to fit their cells. */
 function Piece({ text, style: { fg, bold, dim, italic, underline } }: Run): ReactNode {
   const style: CSSProperties = {
     color: colorOf(fg), fontWeight: bold && 700, opacity: dim && 0.6, fontStyle: italic && "italic", textDecoration: underline && "underline",
@@ -34,7 +39,7 @@ function Piece({ text, style: { fg, bold, dim, italic, underline } }: Run): Reac
   return text.split(/([\uE0B0-\uE0BF])/).filter(Boolean).map((piece, i) => (
     SHAPES[piece]
       ? <span key={i} className="fr-shape" style={style}><i style={{ clipPath: SHAPES[piece] }} /></span>
-      : <span key={i} style={style}>{piece.split(/([\x00-\x7F]\p{M}+|(?:(?![\u2580-\u259F])[^\x00-\x7F])+)/u).map((letters, j) => (j % 2 ? <span key={j} className="fr-cells" style={{ "--cells": getVisibleWidth(letters) } as CSSProperties}>{letters}</span> : letters))}</span>
+      : <span key={i} style={style}>{piece.split(BOXED).map((letters, j) => (j % 2 ? <span key={j} className={WIDE.test(letters) ? "fr-wide" : "fr-cells"} style={{ "--cells": getVisibleWidth(letters) } as CSSProperties}>{letters}</span> : letters))}</span>
   ));
 }
 

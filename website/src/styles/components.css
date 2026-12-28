@@ -32,7 +32,8 @@ html { scrollbar-color: var(--edge) transparent; }
 .fr-ruler { position: absolute; width: 50ch; }
 .fr-row { display: flex; overflow: hidden; white-space: pre; }
 .fr-block { flex: none; }
-/* Symbols come from other fonts and other widths. In a terminal each has its cells. */
+/* Symbols and wide letters come from other fonts and other widths. In a terminal each has its cells. */
+.fr-wide { display: inline-block; vertical-align: top; width: calc(var(--cells) * 1ch); }
 .fr-cells { display: inline-block; vertical-align: top; width: calc(var(--cells) * 1ch / 0.85); font-size: 0.85em; }
 .fr-spacer { flex: 1; }
 .fr-shape { display: inline-block; width: 1ch; height: 1.6em; vertical-align: top; }
