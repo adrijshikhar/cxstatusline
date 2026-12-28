@@ -46,6 +46,8 @@ export function PickFrom({ label, value, groups, defaultOpen, nothing = "Nothing
     <Combobox.Root items={groups} autoHighlight value={chosen} open={open} onOpenChange={setOpen} inputValue={typed} onInputValueChange={setTyped} onValueChange={(next) => next && onChoose(next.value)} isItemEqualToValue={(a: Choice, b: Choice) => a.value === b.value}>
       <Combobox.Trigger className={value === undefined ? "pk-trigger pk-add" : "pk-trigger"} aria-label={chosen ? `${label}: ${chosen.label}` : label}
         onKeyDown={(event) => {
+          // The search field gets the focus a moment after the list opens. Until then its keys arrive here.
+          if (event.key === "Backspace") setTyped((before) => before.slice(0, -1));
           // On its own, a letter would choose the first match at once. Here it starts the search.
           if (event.key.length !== 1 || event.key === " " || event.metaKey || event.ctrlKey || event.altKey) return;
           event.preventBaseUIHandler();
