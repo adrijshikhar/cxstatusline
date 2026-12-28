@@ -376,6 +376,9 @@ test("failed clipboard fallback preserves keyboard focus and allows retry", asyn
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto("/");
   const copy = page.locator("#copy-install");
+  await copy.scrollIntoViewIfNeeded();
+  // Before its script is there, the button does nothing.
+  await expect(page.locator("astro-island[ssr]", { has: copy })).toHaveCount(0);
   await copy.press("Enter");
   const status = page.locator("#install").getByRole("status");
   await expect(status).toContainText("Could not copy");
