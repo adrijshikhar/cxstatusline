@@ -99,6 +99,7 @@ html { scrollbar-color: var(--edge) transparent; }
 .st-piece:focus-visible::after { outline: 2px solid var(--sl-color-text-accent); outline-offset: -2px; }
 /* On the colors of a theme */
 .st-line:has(.fr-shape) .st-piece[aria-pressed="true"]::after { background: none; outline: 2px solid #fff; }
+.st-line:has(.fr-shape) .st-piece[aria-pressed="true"]:focus-visible::after { outline: 3px solid #fff; outline-offset: -3px; }
 .st-piece.moving::after { background: rgb(125 211 252 / 0.3); outline: 2px dashed var(--sl-color-text-accent); }
 .st-piece.lifted { opacity: 0.35; }
 .st-mark { position: absolute; width: 3px; border-radius: 2px; background: var(--sl-color-accent); }
@@ -212,6 +213,8 @@ html { scrollbar-color: var(--edge) transparent; }
 .kr-key[aria-expanded="true"]:not([data-on]) kbd { box-shadow: inset 0 1px 0 #47597a, 0 3px 0 #0f1826, 0 0 0 1px var(--sl-color-text-accent), 0 3px 0 1px var(--sl-color-text-accent); }
 .kr-key:focus-visible kbd { box-shadow: inset 0 1px 0 #47597a, 0 3px 0 #0f1826, 0 0 0 1px var(--sl-color-text-accent), 0 3px 0 1px var(--sl-color-text-accent); }
 .kr-key[data-on]:focus-visible kbd { box-shadow: inset 0 1px 0 #d8f4ff, 0 3px 0 #1c6f98, 0 0 0 1px #fff, 0 3px 0 1px #fff; }
+/* Its field is open, so the edge has the accent already. */
+.kr-key[aria-expanded="true"]:not([data-on]):focus-visible kbd { box-shadow: inset 0 1px 0 #47597a, 0 3px 0 #0f1826, 0 0 0 1px #fff, 0 3px 0 1px #fff; }
 .kr-key.down kbd { translate: 0 3px; background: #17202e; box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.55), 0 0 0 1px var(--sl-color-text-accent), 0 0 0 4px rgb(125 211 252 / 0.18); }
 .kr-key[data-on].down kbd { background: #5fbfee; }
 .kr-field { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.7rem; margin: 0.85rem 0 0; padding: 0; border: 0; font-size: var(--text-control); scroll-margin-bottom: 1rem; }
