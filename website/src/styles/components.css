@@ -365,6 +365,8 @@ html { scrollbar-color: var(--edge) transparent; }
 a:focus-visible:not(.btn, .wl a, .pagination-links a, .sl-skip-link, .pagefind-ui__result-link) { border-radius: var(--radius-key); background: rgb(125 211 252 / 0.22); }
 /* A search result is its whole box, which Starlight frames from outside. The box's color is enough. */
 .pagefind-ui__result-title:not(.pagefind-ui__result-nested *):focus-within, .pagefind-ui__result-nested:focus-within { outline: 1px solid transparent; background-color: #173d5e; }
+/* The sidebar's grey is too faint on the tint. */
+.side-group a:focus-visible:not([aria-current]) { color: var(--sl-color-white); }
 html { scroll-padding-bottom: calc(var(--bar-height) + 1.25rem); }
 html:has(.yf-rows[aria-expanded="true"]) { scroll-padding-bottom: 6.75rem; }
 

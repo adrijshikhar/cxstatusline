@@ -154,3 +154,11 @@ test("a field with a wrong value has one highlight, its border", async ({ page }
   await field.evaluate((input) => input.setAttribute("aria-invalid", "true"));
   await expect(field).toHaveCSS("outline-color", "rgba(0, 0, 0, 0)");
 });
+
+test("a focused link of the sidebar can be read on its tint", async ({ page }) => {
+  await open(page, "/docs/");
+  const link = page.locator(".side-group a:not([aria-current])").first();
+  await page.keyboard.press("Shift");
+  await link.focus();
+  await expect(link).toHaveCSS("color", "rgb(240, 246, 252)");
+});
