@@ -14,5 +14,9 @@ const groups = sidebar.flatMap((group) => (group.type === "group" ? [group] : []
 ))}
 <div class="side-end"><SoundToggle client:idle /><a class="plain" href="https://github.com/adrijshikhar/cxstatusline">GitHub</a></div>
 <script is:inline>
-  document.querySelector('.side-group [aria-current="page"]')?.scrollIntoView({ block: "nearest" });
+  {
+    const current = document.querySelector('.side-group [aria-current="page"]');
+    current?.scrollIntoView({ block: "nearest" });
+    document.querySelector("sl-sidebar-pane")?.addEventListener("toggle", ({ newState }) => newState === "open" && current?.scrollIntoView({ block: "center" }));
+  }
 </script>

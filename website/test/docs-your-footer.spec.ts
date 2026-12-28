@@ -101,6 +101,31 @@ test("a move ends when the reader goes on to something else, so Escape takes bac
   await expect(pieces(page, 2).nth(1)).toHaveText("Weekly Reset Timer");
 });
 
+test("letting go far from the rows moves nothing", async ({ page }) => {
+  await open(page);
+  const start = await page.locator(".re-pieces").allTextContents();
+  const from = await middle(page, "Model");
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 40, from.y + 60, { steps: 3 });
+  await expect(page.locator(".re-mark")).toHaveCount(1);
+  await page.mouse.move(40, 300, { steps: 3 });
+  await expect(page.locator(".re-piece.ghost")).toHaveCount(1);
+  await expect(page.locator(".re-mark")).toHaveCount(0);
+  await page.mouse.up();
+  expect(await page.locator(".re-pieces").allTextContents()).toEqual(start);
+});
+
+test("the arrows go along a row and between rows, Home and End to its ends", async ({ page }) => {
+  await open(page);
+  await piece(page, "Context Bar").focus();
+  const on = page.locator(".re-piece:focus");
+  for (const [key, name] of [["ArrowDown", "Weekly Usage"], ["ArrowDown", "Codex Session ID"], ["ArrowUp", "Weekly Usage"], ["Home", "Thinking Effort"], ["End", "Tokens Cached"], ["ArrowRight", "Memory Usage"]] as const) {
+    await page.keyboard.press(key);
+    await expect(on, key).toHaveText(name);
+  }
+});
+
 test("removing a widget leaves the focus on the next one", async ({ page }) => {
   await open(page);
   const start = await pieces(page, 1).allTextContents();

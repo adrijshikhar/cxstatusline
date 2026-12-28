@@ -19,4 +19,26 @@ import { SoundToggle } from "./SoundToggle";
     event.preventDefault();
     document.querySelector<HTMLButtonElement>("button[data-open-modal]")?.click();
   });
+
+  // In the search: Enter opens the first result, and the arrows go through them.
+  const results = (box: Element): HTMLAnchorElement[] => [...box.querySelectorAll<HTMLAnchorElement>(".pagefind-ui__result-link")];
+  const settled = (box: Element, query: string): boolean => (box.querySelector(".pagefind-ui__message")?.textContent ?? "").trim().endsWith(` for ${query}`);
+  document.querySelector("site-search dialog")?.addEventListener("keydown", async (event) => {
+    const { key, target, currentTarget } = event as KeyboardEvent;
+    const box = currentTarget as HTMLDialogElement;
+    if (key === "Enter" && target instanceof HTMLInputElement) {
+      event.preventDefault();
+      const query = target.value.trim();
+      // The results follow the typing a moment later.
+      for (let waited = 0; waited < 3000 && query === target.value.trim() && box.open; waited += 50) {
+        if (settled(box, query)) return results(box)[0]?.click();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    }
+    if (key !== "ArrowDown" && key !== "ArrowUp") return;
+    event.preventDefault();
+    const all = results(box);
+    const next = all.indexOf(target as HTMLAnchorElement) + (key === "ArrowDown" ? 1 : -1);
+    (next < 0 ? box.querySelector("input") : all[Math.min(next, all.length - 1)])?.focus();
+  });
 </script>

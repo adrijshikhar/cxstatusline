@@ -9,7 +9,7 @@ import { KeyRow } from "./KeyRow";
 import { PickFrom, PickOne, type ChoiceGroup } from "./Picker";
 import { WIDGET_PAGES, widgetsOn, type WidgetPage } from "./pages";
 import { FooterNote, FooterRows, isEmpty } from "./Rows";
-import { RowsEditor } from "./RowsEditor";
+import { nameOf, RowsEditor } from "./RowsEditor";
 import { sample } from "./sample";
 import { themeName } from "./theme-name";
 import { changeFooter, undo, useCanUndo, useYourFooter } from "./use-your-footer";
@@ -79,10 +79,12 @@ export function YourFooterEditor({ children }: { children?: ReactNode }): ReactN
 
   const focusRow = useRef(false);
   const tools = useRef<HTMLDivElement>(null);
+  const [said, setSaid] = useState("");
 
   /** The next widget gets the focus, or the way to a new one. */
   function take(id: string): void {
     const next = all[all.findIndex((item) => item.id === id) + 1] ?? all.at(-2);
+    setSaid(`${nameOf(find(settings, id)!.item)} removed`);
     changeFooter((now) => remove(now, id));
     setChosen(next?.id);
     if (next) focusRow.current = true;
@@ -102,12 +104,13 @@ export function YourFooterEditor({ children }: { children?: ReactNode }): ReactN
         {isEmpty(settings)
           ? <FooterNote>Your footer is empty. Add a widget below.</FooterNote>
           : <FooterRows settings={settings} context={sample()} about={(columns) => <p className="fr-about">{columns} columns fit here. Codex cuts a longer row with … in the same way.</p>} />}
+        <p className="sr-only" aria-live="polite">{said}</p>
         <div className="yf-tools" ref={tools}>
           <PickFrom label="Add a widget" groups={WIDGETS} nothing="Nothing found. Try “git” or “tokens”." onChoose={(type) => add(type as WidgetType)} />
           <PickOne label="Powerline theme" value={theme} choices={[{ value: "", label: "None" }, ...themes.map((name) => ({ value: name, label: themeName(name) }))]} onChoose={(name) => changeFooter((now) => withTheme(now, name))} />
           <div className="yf-back">
-            <Button look="quiet" icon={Undo2} disabled={!canUndo} onClick={undo}>Undo</Button>
-            <Button look="quiet" icon={RotateCcw} disabled={JSON.stringify(settings) === JSON.stringify(DEFAULT_SETTINGS)} onClick={() => changeFooter(() => DEFAULT_SETTINGS)}>Reset to default</Button>
+            <Button look="quiet" icon={Undo2} idle={!canUndo} onClick={undo}>Undo</Button>
+            <Button look="quiet" icon={RotateCcw} idle={JSON.stringify(settings) === JSON.stringify(DEFAULT_SETTINGS)} onClick={() => changeFooter(() => DEFAULT_SETTINGS)}>Reset to default</Button>
           </div>
         </div>
         <RowsEditor settings={settings} selected={selected} onSelect={setChosen} onRemove={take} focusNext={focusRow} />

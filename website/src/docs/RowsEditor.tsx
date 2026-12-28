@@ -13,7 +13,7 @@ const HOLD_TO_LIFT_MS = 250;
 const ARROWS: Record<string, readonly [row: number, column: number]> = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] };
 
 interface Place { row: number; index: number }
-interface Drag { id: string; at: string; lifted: boolean; pointer: number; from: { x: number; y: number }; by: { x: number; y: number }; box: DOMRect; to: Place | null }
+interface Drag { id: string; moved: boolean; at: string; lifted: boolean; pointer: number; from: { x: number; y: number }; by: { x: number; y: number }; box: DOMRect; to: Place | null }
 
 export const nameOf = (item: WidgetItem): string => getWidget(item.type)?.getDisplayName() ?? item.type;
 
@@ -22,8 +22,13 @@ const placeOf = (settings: Settings, id: string): string => {
   return at ? `${at.row}.${at.index}` : "";
 };
 
+/** A hand may be this far off. Further away, letting go leaves everything as it was. */
+const REACH_PX = 32;
+
 /** The row under the pointer, before the first piece whose middle is to the right of it. */
-function placeAt(board: HTMLElement, x: number, y: number): Place {
+function placeAt(board: HTMLElement, x: number, y: number): Place | null {
+  const edge = board.getBoundingClientRect();
+  if (x < edge.left - REACH_PX || x > edge.right + REACH_PX || y < edge.top - REACH_PX || y > edge.bottom + REACH_PX) return null;
   const lanes = [...board.querySelectorAll(".re-lane")];
   const below = lanes.findIndex((lane) => y < lane.getBoundingClientRect().bottom);
   const row = below < 0 ? lanes.length - 1 : below;
@@ -96,7 +101,7 @@ export function RowsEditor({ settings, selected, onSelect, onRemove, focusNext }
     if (event.button !== 0 || drag) return;
     const touch = event.pointerType === "touch";
     if (!touch) event.currentTarget.setPointerCapture(event.pointerId);
-    setDrag({ id, at: placeOf(settings, id), lifted: !touch, pointer: event.pointerId, from: { x: event.clientX, y: event.clientY }, by: { x: 0, y: 0 }, box: event.currentTarget.getBoundingClientRect(), to: null });
+    setDrag({ id, moved: false, at: placeOf(settings, id), lifted: !touch, pointer: event.pointerId, from: { x: event.clientX, y: event.clientY }, by: { x: 0, y: 0 }, box: event.currentTarget.getBoundingClientRect(), to: null });
     if (touch) hold.current = setTimeout(() => {
       lifted.current = true;
       setDrag((now) => now && { ...now, lifted: true });
@@ -110,8 +115,8 @@ export function RowsEditor({ settings, selected, onSelect, onRemove, focusNext }
       if (Math.hypot(by.x, by.y) >= DRAG_STARTS_AFTER_PX) letGo();
       return;
     }
-    if (!drag.to && Math.hypot(by.x, by.y) < DRAG_STARTS_AFTER_PX) return;
-    setDrag({ ...drag, by, to: placeAt(board.current!, clientX, clientY) });
+    if (!drag.moved && Math.hypot(by.x, by.y) < DRAG_STARTS_AFTER_PX) return;
+    setDrag({ ...drag, moved: true, by, to: placeAt(board.current!, clientX, clientY) });
   }
   function onPointerUp({ pointerId }: PointerEvent): void {
     if (drag?.pointer !== pointerId) return;
@@ -139,7 +144,6 @@ export function RowsEditor({ settings, selected, onSelect, onRemove, focusNext }
       select(id);
     }
     else if (event.key === "Delete" || event.key === "Backspace") {
-      setSaid(`${nameOf(at.item)} removed`);
       setMoving(false);
       onRemove(id);
     } else if (arrow && moving) {
@@ -147,15 +151,21 @@ export function RowsEditor({ settings, selected, onSelect, onRemove, focusNext }
       if (row !== at.row) moveTo(id, { row, index: Math.min(at.index, rows[row]!.length) });
       else if (arrow[1] < 0 && at.index > 0) moveTo(id, { row, index: at.index - 1 });
       else if (arrow[1] > 0 && at.index < rows[row]!.length - 1) moveTo(id, { row, index: at.index + 2 });
-    } else if (arrow) {
+    } else if (arrow?.[1]) {
       const all = rows.flat();
-      const next = all[all.findIndex((item) => item.id === id) + (arrow[0] || arrow[1])];
+      const next = all[all.findIndex((item) => item.id === id) + arrow[1]];
       if (next) select(next.id);
+    } else if (arrow) {
+      // Up and down change the row, as they do while a widget is moved.
+      const next = (arrow[0] < 0 ? rows.slice(0, at.row).reverse() : rows.slice(at.row + 1)).find((row) => row.length > 0);
+      if (next) select(next[Math.min(at.index, next.length - 1)]!.id);
+    } else if (!moving && (event.key === "Home" || event.key === "End")) {
+      select(rows[at.row]!.at(event.key === "Home" ? 0 : -1)!.id);
     } else return;
     event.preventDefault();
   }
 
-  const dragged = drag && (drag.to || (drag.lifted && lifted.current)) && find(settings, drag.id)?.item;
+  const dragged = drag && (drag.moved || (drag.lifted && lifted.current)) && find(settings, drag.id)?.item;
   return (
     <div className="re" ref={board} onBlur={({ relatedTarget }) => { if (relatedTarget && !board.current!.contains(relatedTarget)) setMoving(false); }}>
       {rows.map((items, row) => (

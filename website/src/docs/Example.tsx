@@ -1,6 +1,6 @@
 import { Toggle } from "@base-ui/react/toggle";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Trash2 } from "lucide-react";
 import { DEFAULT_SETTINGS, type Settings } from "../../../src/types/Settings";
 import type { WidgetItem, WidgetType } from "../../../src/types/Widget";
@@ -26,7 +26,7 @@ const only = (item: WidgetItem): Settings => ({ ...DEFAULT_SETTINGS, lines: [[it
 function RowButtons({ item, row }: { item: WidgetItem; row: number | undefined }): ReactNode {
   return (
     <span className={row === undefined ? "ex-rows" : "ex-rows placed"}>
-      <span>{row === undefined ? "Add to your footer" : "In your footer"}</span>
+      <span aria-live="polite">{row === undefined ? "Add to your footer" : "In your footer"}</span>
       <ToggleGroup className="seg" aria-label="Row of your footer" value={row === undefined ? [] : [String(row)]}
         onValueChange={([next]) => next !== undefined && changeFooter((settings) => place(settings, row === undefined ? { ...item, id: fresh(settings, item.type).id } : item, Number(next)))}>
         {Array.from({ length: ROWS }, (_, r) => <Toggle key={r} value={String(r)}>Row {r + 1}</Toggle>)}
@@ -43,6 +43,7 @@ export function Example({ type }: { type: WidgetType }): ReactNode {
   const placed = yours.lines.flat().find((item) => names.includes(item.type));
   const [own, setOwn] = useState(() => fresh(DEFAULT_SETTINGS, type));
   const [missing, setMissing] = useState(false);
+  const foot = useRef<HTMLDivElement>(null);
   const item = placed ?? own;
   const situation = situationOf(type);
   const context = sample(missing ? situation : undefined);
@@ -51,12 +52,14 @@ export function Example({ type }: { type: WidgetType }): ReactNode {
 
   return (
     <div className="ex not-content">
-      {hidden ? <FooterNote>Hidden: this widget shows nothing here.</FooterNote> : <FooterRows settings={only(item)} context={context} />}
+      <div className="ex-top">
+        {hidden ? <FooterNote>Hidden: this widget shows nothing here.</FooterNote> : <FooterRows settings={only(item)} context={context} />}
+        {situation && <span data-pagefind-ignore><Button onClick={() => setMissing(!missing)}>{missing ? "Show it with data again" : `Show it ${SITUATIONS[situation]}`}</Button></span>}
+      </div>
       <KeyRow key={item.id} item={item} onChange={(next) => (placed ? changeFooter((settings) => replace(settings, next)) : setOwn(next))} />
-      <div className="ex-foot">
-        {situation && <Button onClick={() => setMissing(!missing)}>{missing ? "Show it with data again" : `Show it ${SITUATIONS[situation]}`}</Button>}
+      <div className="ex-foot" ref={foot} data-pagefind-ignore>
         <RowButtons item={item} row={placed && find(yours, placed.id)?.row} />
-        {placed && <Button look="quiet" icon={Trash2} aria-label="Remove" onClick={() => { setOwn(placed); changeFooter((settings) => remove(settings, placed.id)); }}>Remove</Button>}
+        {placed && <Button look="quiet" icon={Trash2} aria-label="Remove" onClick={() => { setOwn(placed); changeFooter((settings) => remove(settings, placed.id)); foot.current!.querySelector<HTMLElement>(".seg button")!.focus(); }}>Remove</Button>}
       </div>
     </div>
   );

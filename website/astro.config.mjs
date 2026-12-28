@@ -49,6 +49,9 @@ const rendererForDocs = {
     return shared ? found.id + DOCS_COPY : found;
   },
 };
+/** Lucide's "copy", as on the other buttons. */
+const COPY_ICON = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='14' height='14' x='8' y='8' rx='2' ry='2'/%3E%3Cpath d='M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2'/%3E%3C/svg%3E")`;
+
 export default defineConfig({
   site: process.env.SITE_URL || "https://cxstatusline.adrijshikhar.dev",
   output: "static",
@@ -56,7 +59,7 @@ export default defineConfig({
     title: "cxstatusline docs",
     favicon: "/favicon.svg",
     disable404Route: true,
-    expressiveCode: { defaultProps: { frame: "none" }, styleOverrides: { borderRadius: "0.65rem" } },
+    expressiveCode: { defaultProps: { frame: "none" }, styleOverrides: { borderRadius: "0.65rem", frames: { copyIcon: COPY_ICON, inlineButtonBackground: "transparent", inlineButtonBorderOpacity: "1", tooltipSuccessBackground: "#1d4f70", tooltipSuccessForeground: "#fff" } } },
     sidebar,
     customCss: ["./src/styles/docs.css", "./src/styles/components.css"],
     social: [{ icon: "github", label: "GitHub", href: "https://github.com/adrijshikhar/cxstatusline" }],

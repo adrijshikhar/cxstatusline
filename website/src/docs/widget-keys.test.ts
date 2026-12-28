@@ -87,7 +87,6 @@ describe("the keys of a widget in the docs", () => {
     const start: [WidgetItem, string, string][] = [
       [item("git-branch", { character: "x", maxWidth: 9 }), "edit-symbol-override", "y"],
       [item("git-branch", { character: "x", maxWidth: 9 }), "edit-max-width", "3"],
-      [item("git-branch"), "edit-hide-states", "no-git"],
       [item("git-changes", { metadata: { symbolDeletions: "↓" } }), "edit-symbol-override", "↑"],
       [item("model"), "edit-label", "AI: "],
       [item("custom-text", { customText: "[PROD]" }), "edit-text", ""],
@@ -120,11 +119,25 @@ describe("the keys of a widget in the docs", () => {
     expect(bars.size).toBe(6);
   });
 
-  test("hiding uses the widget's own states", () => {
-    const field = fieldsFor(item("git-branch"), "edit-hide-states")[0]!;
-    expect(field.options).toEqual([{ value: "no-git", label: "when not in a git repo" }]);
-    expect(field.set("no-git")).toMatchObject({ metadata: { hide: "no-git" } });
-    expect(field.set("")).toEqual(item("git-branch"));
+  test("one press hides a widget for its one reason, and the next one shows it again", () => {
+    for (const { type } of WIDGET_MANIFEST) {
+      const states = getWidget(type)?.getHideableStates?.();
+      if (!states) continue;
+      expect(states.length, type).toBe(1);
+      const [key] = keysOf(item(type)).filter(({ action }) => action === "edit-hide-states");
+      expect(key!.name, type).toStartWith("Hide ");
+      const hidden = press(item(type), "edit-hide-states");
+      expect(hidden, type).toEqual({ ...item(type), metadata: { hide: states[0]!.key } });
+      expect(keysOf(hidden).find(({ action }) => action === "edit-hide-states")!.on).toBe(true);
+      expect(press(hidden, "edit-hide-states"), type).toEqual(item(type));
+    }
+  });
+
+  test("a number out of range says what is allowed", () => {
+    const refresh = fieldsFor(item("custom-command"), "edit-refresh")[0]!;
+    expect(["", "5", "999", "1000", "86400001"].map((value) => refresh.problem!(value))).toEqual([undefined, "At least 1000", "At least 1000", undefined, "At most 86400000"]);
+    expect(fieldsFor(item("input-speed"), "edit-window")[0]!.problem!("3601")).toBe("At most 3600");
+    expect(fieldsFor(item("git-branch"), "edit-max-width")[0]!.problem!("0")).toBe("At least 1");
   });
 
   test("raw value is offered only where the widget has it", () => {

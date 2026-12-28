@@ -83,8 +83,7 @@ test("hiding shows what happens outside a repository", async ({ page }) => {
   const branch = example(page, "Git Branch");
   await branch.getByRole("button", { name: "Show it outside a repository" }).click();
   await expect(branch.locator(".fr")).toContainText("no git");
-  await branch.getByRole("button", { name: /Hide$/ }).click();
-  await branch.getByRole("checkbox", { name: "Hide when not in a Git repository" }).click();
+  await branch.getByRole("button", { name: "Hide outside a repository" }).click();
   await expect(branch.locator(".fr")).toHaveText("Hidden: this widget shows nothing here.");
 });
 
@@ -136,8 +135,8 @@ test("the keys sound, and stay muted once the reader mutes them", async ({ page 
   const short = example(page, "Git Branch").getByRole("button", { name: "Short" });
   await short.click();
   await expect.poll(played).toBe(2);
-  const toggle = page.getByRole("banner").getByRole("button", { name: "Sound of the keys" });
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  const toggle = page.getByRole("banner").getByRole("switch", { name: "Sound of the keys" });
+  await expect(toggle).toBeChecked();
   await toggle.click();
   await short.click();
   await page.waitForTimeout(400);
@@ -145,7 +144,7 @@ test("the keys sound, and stay muted once the reader mutes them", async ({ page 
 
   loaded = 0;
   await page.reload();
-  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(toggle).not.toBeChecked();
   await example(page, "Git Branch").getByRole("button", { name: "Short" }).click();
   await page.waitForTimeout(400);
   expect(loaded).toBe(0);
@@ -158,10 +157,10 @@ test("a phone has the mute button in the menu, and only the header and the bar s
   await expect(page.locator("mobile-starlight-toc nav")).not.toBeInViewport();
   await expect(bar(page)).toBeInViewport();
   await page.getByRole("button", { name: "Menu" }).click();
-  const toggle = page.locator(".side-end").getByRole("button", { name: "Sound of the keys" });
+  const toggle = page.locator(".side-end").getByRole("switch", { name: "Sound of the keys" });
   await expect(toggle).toBeVisible();
   await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(toggle).not.toBeChecked();
 });
 
 test("without JavaScript the examples still show the footer", async ({ browser }) => {
@@ -256,7 +255,7 @@ test("the bar shows the row that changed, and all rows when pointed at or opened
   for (const row of [0, 1, 2]) await expect(rows.nth(row)).toBeVisible();
   await page.mouse.move(600, 300);
   await expect(rows.nth(0)).toBeHidden();
-  await bar(page).getByRole("button", { name: "Show all rows" }).focus();
+  await bar(page).getByRole("button", { name: "Your footer: show all rows" }).focus();
   await page.keyboard.press("Enter");
   for (const row of [0, 1, 2]) await expect(rows.nth(row)).toBeVisible();
 });
@@ -289,7 +288,7 @@ test("the bar has the colors of the whole footer, also with a theme that goes on
   expect(new Set(inBar).size).toBe(2);
 });
 
-test("an example is four stops of the Tab key, with arrows between the keys", async ({ page }) => {
+test("the keys of an example are one stop of the Tab key, and so are the rows", async ({ page }) => {
   await open(page);
   const branch = example(page, "Git Branch");
   await branch.locator(".kr-key").first().focus();
@@ -300,7 +299,7 @@ test("an example is four stops of the Tab key, with arrows between the keys", as
     stops.push(await page.evaluate(() => document.activeElement!.textContent!));
     await page.keyboard.press("Tab");
   }
-  expect(stops).toEqual(["wLongest width", "Show it outside a repository", "Row 1", "Remove"]);
+  expect(stops).toEqual(["wLongest width", "Row 1", "Remove"]);
 });
 
 test("Enter closes a field, and its key has the focus", async ({ page }) => {
@@ -361,14 +360,49 @@ test("the links of the sidebar are never behind the bar", async ({ page }) => {
   }
 });
 
-test("the field of Hide takes the keyboard", async ({ page }) => {
+test("the name line says what the keyboard does", async ({ page }) => {
   await open(page);
   const branch = example(page, "Git Branch");
+  const hint = branch.locator(".kr-name small span:visible, .kr-name > small.kr-typing:visible");
+  await expect(hint).toHaveText("Press a key, or click one");
   await branch.locator(".kr-name").click();
-  await expect(branch.locator(".kr-live")).toBeVisible();
-  await page.keyboard.press("h");
-  await page.keyboard.press("Space");
-  await expect(branch.getByRole("checkbox")).toBeChecked();
+  await expect(hint).toHaveText("Keys are live");
+  await page.keyboard.press("w");
+  await expect(hint).toHaveText("Enter keeps it, Escape puts it back");
+});
+
+test("a number out of range says so, and does not reach the footer", async ({ page }) => {
+  await open(page, "/docs/widgets/custom/");
+  const command = example(page, "Custom Command");
+  await command.getByRole("button", { name: "Run again after" }).click();
+  await page.keyboard.type("5");
+  await expect(command.locator(".kr-problem")).toHaveText("At least 1000");
+  await page.keyboard.press("Enter");
+  await expect(command.getByLabel("Run again after", { exact: true })).toBeFocused();
+  await expect(command.locator(".kr-name")).not.toContainText("5ms");
+  await page.keyboard.type("000");
+  await expect(command.locator(".kr-problem")).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(command.locator(".kr-name")).toContainText("refresh: 5");
+});
+
+test("the focus stays with the reader after Undo and Remove", async ({ page }) => {
+  await open(page);
+  const branch = example(page, "Git Branch");
+  await branch.getByRole("button", { name: "Remove" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(branch.getByRole("button", { name: "Row 1" })).toBeFocused();
+  await bar(page).getByRole("button", { name: "Undo" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(bar(page).getByRole("button", { name: "Undo" })).toHaveCount(0);
+  await expect(bar(page).locator(".yf-rows")).toBeFocused();
+});
+
+test("the sidebar shows every page on a laptop, and fades when it cannot", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+  const last = page.locator(".side-group a").last();
+  expect((await last.boundingBox())!.y + (await last.boundingBox())!.height).toBeLessThan((await bar(page).boundingBox())!.y);
 });
 
 test("the overview explains the part that is chosen", async ({ page }) => {
@@ -385,12 +419,13 @@ test("a theme goes on the footer, and off again", async ({ page }) => {
   await open(page, "/docs/editor/powerline/");
   await page.locator(".tl").scrollIntoViewIfNeeded();
   await expect(page.locator("astro-island[ssr]")).toHaveCount(0);
-  const nord = page.locator(".tl button", { hasText: /^Nord(?! Aurora)/ });
+  const nord = page.getByRole("radio", { name: "Nord", exact: true });
   await nord.click();
-  await expect(nord).toHaveAttribute("aria-pressed", "true");
+  await expect(nord).toBeChecked();
   await expect(bar(page).locator(".fr-shape").first()).toBeVisible();
   expect((await saved(page)).powerline).toMatchObject({ enabled: true, theme: "nord" });
-  await nord.click();
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("radio", { name: "Without Powerline" })).toBeChecked();
   await expect(bar(page).locator(".fr-shape")).toHaveCount(0);
 });
 
@@ -400,6 +435,31 @@ test("the search finds a widget", async ({ page }) => {
   await page.getByRole("button", { name: "Search" }).click();
   await page.getByRole("dialog").getByRole("textbox").or(page.getByRole("dialog").getByRole("searchbox")).first().fill("weekday");
   await expect(page.getByRole("dialog").getByRole("link", { name: /Usage limits/ }).first()).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("dialog").locator(".pagefind-ui__result-link").first()).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("dialog").getByPlaceholder("Search")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/docs\/widgets\/usage-limits\//);
+});
+
+test("Enter right after typing opens the result for these words", async ({ page }) => {
+  test.skip(process.env.PLAYWRIGHT_MODE === "dev", "the search index is made by the build");
+  await open(page, "/docs/");
+  await page.keyboard.press("/");
+  await page.keyboard.type("weekday");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/docs\/widgets\/usage-limits\//);
+});
+
+test("the search does not find what is only in the footer bar", async ({ page }) => {
+  test.skip(process.env.PLAYWRIGHT_MODE === "dev", "the search index is made by the build");
+  await open(page, "/docs/");
+  await page.keyboard.press("/");
+  await page.keyboard.type("0192a7f0");
+  await expect(page.locator(".pagefind-ui__message")).toContainText(/for 0192a7f0/);
+  // The overview, all widgets, Session and Your footer.
+  await expect(page.locator(".pagefind-ui__message")).toHaveText(/^4 results/);
 });
 
 test("no page is wider than a phone", async ({ page }) => {

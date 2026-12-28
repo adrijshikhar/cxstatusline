@@ -1,6 +1,5 @@
-import { Checkbox } from "@base-ui/react/checkbox";
 import { Toolbar } from "@base-ui/react/toolbar";
-import { Check, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { WidgetItem } from "../../../src/types/Widget";
 import { getNumberFormatModifierText } from "../../../src/utils/number-format";
@@ -49,11 +48,13 @@ function useKeyDown(): { down: string | null; push(key: string): void; release()
 function FieldInput({ name, field, focus, onChange, onClear, onClose }: { name: string; field: Field; focus: boolean; onChange(value: string): void; onClear(): void; onClose(keep: boolean): void }): ReactNode {
   const hint = useId();
   const input = useId();
-  const box = useRef<HTMLDivElement & HTMLFieldSetElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  /** What was typed and is not allowed. The widget keeps its last good value meanwhile. */
+  const [refused, setRefused] = useState<string>();
+  const problem = refused === undefined ? undefined : field.problem?.(refused);
   useEffect(() => {
     // The bar at the bottom would cover a field that opens behind it.
     box.current!.scrollIntoView({ block: "nearest" });
-    if (focus) box.current!.querySelector<HTMLElement>('[role="checkbox"]')?.focus();
   }, []);
   const close = (event: KeyboardEvent): void => {
     event.stopPropagation();
@@ -61,22 +62,12 @@ function FieldInput({ name, field, focus, onChange, onClear, onClose }: { name: 
     if (event.key !== "Escape" && (event.key !== "Enter" || event.target instanceof HTMLButtonElement)) return;
     // The key that opened the field gets the focus, and must not get this Enter as well.
     event.preventDefault();
-    onClose(event.key === "Enter");
+    if (event.key === "Escape" || !problem) onClose(event.key === "Enter");
   };
-  if (field.kind === "checks") {
-    const on = field.value.split(",").filter(Boolean);
-    return (
-      <fieldset className="kr-field" ref={box} aria-label={name} onKeyDown={close}>
-        {field.options!.map(({ value, label }) => (
-          <label key={value}>
-            <Checkbox.Root className="kr-check" checked={on.includes(value)} onCheckedChange={() => onChange((on.includes(value) ? on.filter((other) => other !== value) : [...on, value]).join(","))}>
-              <Checkbox.Indicator><Check size={13} strokeWidth={3} aria-hidden /></Checkbox.Indicator>
-            </Checkbox.Root>
-            {`${name} ${label.replace("a git repo", "a Git repository")}`}
-          </label>
-        ))}
-      </fieldset>
-    );
+  function type(value: string): void {
+    const wrong = field.problem?.(value) !== undefined;
+    setRefused(wrong ? value : undefined);
+    if (!wrong) onChange(value);
   }
   if (field.kind === "select") {
     return (
@@ -89,9 +80,9 @@ function FieldInput({ name, field, focus, onChange, onClear, onClose }: { name: 
   return (
     <div className="kr-field" ref={box} onKeyDown={close}>
       <label htmlFor={input}>{name}</label>
-      <input id={input} autoFocus={focus} type="text" inputMode={field.kind === "number" ? "numeric" : undefined} value={field.value} aria-describedby={hint} onChange={(event) => onChange(field.kind === "number" ? event.target.value.replace(/\D/g, "") : event.target.value)} />
+      <input id={input} autoFocus={focus} type="text" inputMode={field.kind === "number" ? "numeric" : undefined} value={refused ?? field.value} aria-invalid={problem !== undefined} aria-describedby={hint} onChange={(event) => type(field.kind === "number" ? event.target.value.replace(/\D/g, "") : event.target.value)} />
       {field.clear && <Button look="quiet" icon={RotateCcw} disabled={field.usual} onClick={onClear}>Reset</Button>}
-      {field.hint && <small id={hint}>{field.hint}</small>}
+      <small id={hint} className={problem && "kr-problem"} aria-live="polite">{problem ?? field.hint}</small>
     </div>
   );
 }
@@ -132,9 +123,9 @@ export function KeyRow({ item, onChange, children }: { item: WidgetItem; onChang
     <div className="kr" ref={root} tabIndex={-1} role="group" aria-label={`Keys of ${widget.getDisplayName()}`} onKeyDown={onKeyDown} onKeyUp={release}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) release(); }}
       onClick={(event) => { if (!(event.target as Element).closest("button, input, select, label")) root.current?.focus(); }}>
-      <div className="kr-name">
-        <span>{`▶  ${displayText}${modifiers ? ` ${modifiers}` : ""}`}</span>
-        <small className="with-keyboard"><span className="kr-idle">Press a key, or click one</span><span className="kr-live">Keys are live</span></small><small className="with-finger">Tap a key</small>
+      <div className="kr-name" data-pagefind-ignore>
+        <span aria-live="polite">{`▶  ${displayText}${modifiers ? ` ${modifiers}` : ""}`}</span>
+        <small className="with-keyboard"><span className="kr-idle">Press a key, or click one</span><span className="kr-live">Keys are live</span></small><small className="with-finger">Tap a key</small><small className="kr-typing">Enter keeps it, Escape puts it back</small>
         {children}
       </div>
       {keys.length > 0 && (

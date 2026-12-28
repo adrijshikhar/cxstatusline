@@ -16,6 +16,16 @@ import { clearLabel, getLabel, setLabel } from "../../../src/widgets/shared/raw-
 import { getUsageLocale, getUsageTimezone, setUsageLocale, setUsageTimezone } from "../../../src/widgets/shared/usage-display";
 
 const RAW = "toggle-raw-value";
+const HIDE = "edit-hide-states";
+/** Every widget has one reason to hide, so its key switches it on and off instead of opening a list. */
+const HIDES: Record<string, string> = {
+  "when not in a git repo": "Hide outside a repository",
+  "when value is zero": "Hide when zero",
+  "when under 1 minute": "Hide in the first minute",
+  "when there is no speed data (—)": "Hide without data",
+  "when usage data is unavailable": "Hide without data",
+  "when merge target is hidden": "Hide with its neighbor",
+};
 
 interface Option {
   name: string;
@@ -32,7 +42,7 @@ const OPTIONS: Record<string, Option> = {
   "toggle-fish-style": { name: "Short", metadata: "fishStyle" },
   "edit-max-width": { name: "Longest width", field: "maxWidth" },
   "edit-symbol-override": { name: "Symbol", field: "character" },
-  "edit-hide-states": { name: "Hide", metadata: "hide" },
+  [HIDE]: { name: "Hide", metadata: "hide" },
   "toggle-link": { name: "Link to your editor", metadata: "linkToIDE" },
   "toggle-progress": { name: "Kind of bar", metadata: "display" },
   "toggle-slider": { name: "Kind of bar", metadata: "display" },
@@ -69,7 +79,7 @@ export interface Key {
 }
 
 export interface Field {
-  kind: "text" | "number" | "select" | "checks";
+  kind: "text" | "number" | "select";
   /** When a key opens several fields. */
   name?: string;
   value: string;
@@ -77,6 +87,8 @@ export interface Field {
   usual?: boolean;
   clear?: () => WidgetItem;
   hint: string;
+  /** What is wrong with a value that the widget does not take. */
+  problem?(value: string): string | undefined;
   options?: { value: string; label: string }[];
   set(value: string): WidgetItem;
 }
@@ -94,7 +106,9 @@ export function keysOf(item: WidgetItem): Key[] {
   return keys.map(({ key, action }) => {
     const option = OPTIONS[action];
     // The same switch turns the bar around once there is one.
-    const name = action === "toggle-invert" && key === "v" ? "Fill the other way" : option?.name ?? "";
+    const name = action === "toggle-invert" && key === "v" ? "Fill the other way"
+      : action === HIDE ? HIDES[widget!.getHideableStates!()[0]!.label]!
+      : option?.name ?? "";
     return { key, action, name, on: option !== undefined && isOn(item, option) };
   });
 }
@@ -105,6 +119,10 @@ export function press(item: WidgetItem, action: string): WidgetItem {
     return rawValue ? rest : { ...item, rawValue: true };
   }
   if (action === "cycle-number-style") return cycleNumberStyle(item);
+  if (action === HIDE) {
+    const states = getWidget(item.type)!.getHideableStates!();
+    return dropEmpty(setEnabledHideStates(item, states, getEnabledHideStates(item, states).length > 0 ? [] : [states[0]!.key]));
+  }
   return getWidget(item.type)?.handleEditorAction?.(action, item) ?? item;
 }
 
@@ -113,6 +131,9 @@ function withField(item: WidgetItem, field: "maxWidth" | "refreshMs" | "characte
   const { [field]: _, ...rest } = item;
   return value === undefined || value === "" ? rest : { ...rest, [field]: value };
 }
+
+/** From a second to a day. */
+const REFRESH_MS: [number, number] = [1000, 86_400_000];
 
 const positive = (value: string): number | undefined => {
   const number = Number.parseInt(value, 10);
@@ -166,7 +187,10 @@ export function fieldsFor(item: WidgetItem, action: string): Field[] {
 
 function fieldFor(item: WidgetItem, action: string): Field | undefined {
   const text = (value: string | undefined, hint: string, set: Field["set"]): Field => ({ kind: "text", value: value ?? "", hint, set });
-  const number = (value: number | string | undefined, hint: string, set: Field["set"]): Field => ({ kind: "number", value: String(value ?? ""), hint, set });
+  const number = (value: number | string | undefined, hint: string, set: Field["set"], [least, most] = [1, Infinity]): Field => ({
+    kind: "number", value: String(value ?? ""), hint, set,
+    problem: (typed) => (typed === "" ? undefined : Number(typed) < least ? `At least ${least}` : Number(typed) > most ? `At most ${most}` : undefined),
+  });
   switch (action) {
     case "edit-label": {
       const usual = getWidget(item.type)?.getLabelPrefix?.(item) ?? "";
@@ -179,11 +203,11 @@ function fieldFor(item: WidgetItem, action: string): Field | undefined {
     case "edit-text": return text(item.customText, "Any text.", (value) => withField(item, "customText", value));
     case "edit-command": return text(item.commandPath, "This page runs no commands. Your terminal does.", (value) => withField(item, "commandPath", value));
     case "edit-max-width": return number(item.maxWidth, "Characters. Empty for no limit.", (value) => withField(item, "maxWidth", positive(value)));
-    case "edit-refresh": return number(item.refreshMs, "Milliseconds, at least 1000. Empty: when the session changes, or once a minute.", (value) => withField(item, "refreshMs", positive(value)));
+    case "edit-refresh": return number(item.refreshMs, "Milliseconds, at least 1000. Empty: when the session changes, or once a minute.", (value) => withField(item, "refreshMs", positive(value)), REFRESH_MS);
     case "edit-window": return number(getWidgetSpeedWindowSeconds(item) || "", "The last seconds that count, up to 3600. Empty for the whole session. This page always shows the session.", (value) => {
       const seconds = positive(value);
       return seconds ? withWidgetSpeedWindowSeconds(item, seconds) : removeMetadataKeys(item, ["windowSeconds"]);
-    });
+    }, [1, 3600]);
     case "edit-segments": return number(item.metadata?.segments, "How many folders to show. Empty for all.", (value) => {
       const count = positive(value);
       if (!count) return dropEmpty(removeMetadataKeys(item, ["segments"]));
@@ -194,14 +218,6 @@ function fieldFor(item: WidgetItem, action: string): Field | undefined {
     case "edit-locale": {
       const options = named(getLocaleOptions(getUsageLocale(item)));
       return { kind: "select", value: getUsageLocale(item) ?? options[0]!.value, hint: "", options, set: (value) => setUsageLocale(item, value) };
-    }
-    case "edit-hide-states": {
-      const states = getWidget(item.type)?.getHideableStates?.() ?? [];
-      return {
-        kind: "checks", value: getEnabledHideStates(item, states).join(","), hint: "",
-        options: states.map(({ key, label }) => ({ value: key, label })),
-        set: (value) => dropEmpty(setEnabledHideStates(item, states, value.split(","))),
-      };
     }
     default: return undefined;
   }

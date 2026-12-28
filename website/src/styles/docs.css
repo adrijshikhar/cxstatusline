@@ -62,7 +62,8 @@ site-search > button[data-open-modal] > kbd::after { content: "/"; }
 
 /* Sidebar, and what is on the page */
 .sidebar-content { display: block; height: auto; padding: 1.75rem 0 calc(var(--bar-height) + 1.5rem) 1.5rem; }
-.sidebar-pane { scroll-padding-block: 1rem calc(var(--bar-height) + 1.5rem); scrollbar-width: none; }
+/* Fades out above the bar when there is more. */
+.sidebar-pane { scroll-padding-block: 1rem calc(var(--bar-height) + 1.5rem); scrollbar-width: thin; scrollbar-gutter: auto; mask-image: linear-gradient(#000 calc(100% - var(--bar-height) - 2rem), transparent calc(100% - var(--bar-height))); }
 .right-sidebar-panel .sl-container { width: auto; }
 /* The list follows what it can measure, and Astro gives its islands no box. */
 .sl-markdown-content > astro-island { display: block; }
@@ -85,10 +86,14 @@ starlight-toc a { padding: 0.2rem 0 !important; font-size: var(--text-small); li
 .sl-markdown-content .sl-heading-wrapper :is(h2, h3) { margin-top: 0 !important; }
 .sl-markdown-content .sl-heading-wrapper + p { margin-top: 0.4rem; }
 .sl-markdown-content > :is(ul, ol):not([class]) { padding-inline-start: 1.25rem; }
-.sl-markdown-content code:not(:where(.not-content *, pre *)) { border-radius: var(--radius-key); }
-.expressive-code .copy button { opacity: 0.8; }
-.expressive-code .copy button:hover { opacity: 1; }
-.pagination-links { margin-top: 3.5rem !important; }
+.sl-markdown-content code:not(:where(.not-content *, pre *)) { border-radius: var(--radius-key); font-size: 0.875em; }
+.sl-markdown-content a:not(:where(.not-content *)) { text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+/* The same button as everywhere else. */
+.expressive-code .copy button { width: var(--control-height); height: var(--control-height); border-radius: var(--radius-control); background: var(--raised); opacity: 1; }
+.expressive-code .copy button::before { border-color: var(--edge); }
+.expressive-code .copy button:hover { background: var(--raised-hover); }
+.pagination-links { grid-template-columns: 1fr 1fr !important; max-width: 49.5rem; margin-top: 2rem !important; }
+.pagination-links [rel="next"] { grid-column: 2; }
 .pagination-links a { padding: 0.7rem 0.9rem; border-radius: var(--radius-control); font-size: var(--text-small); line-height: 1.45; box-shadow: none; }
 .pagination-links .link-title { font-size: 1rem; }
 .pagination-links svg { font-size: 1.1rem; }
@@ -123,6 +128,7 @@ starlight-toc a { padding: 0.2rem 0 !important; font-size: var(--text-small); li
   .header-in { padding-inline: 1rem 3.75rem; }
   .header-end { display: none; }
   site-search > button[data-open-modal] { justify-content: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; background: none; color: var(--sl-color-white); }
+  .sidebar-pane { mask-image: none; }
   .sidebar-content { padding: 1.25rem 1rem calc(var(--bar-height) + 1.5rem); }
   .content-panel { padding-inline: 1rem; }
   .content-panel:first-of-type { padding-top: 1.75rem; }
