@@ -225,7 +225,7 @@ html { scrollbar-color: var(--edge) transparent; }
 .kr-field:has(+ .kr-field) > small { display: none; }
 .kr-field small { color: var(--sl-color-gray-3); font-size: var(--text-small); }
 .kr-field .kr-problem { color: #ffb4a8; }
-.kr-field input[aria-invalid="true"] { border-color: #ffb4a8; outline-color: #ffb4a8; }
+.kr-field input[aria-invalid="true"] { border-color: #ffb4a8; }
 
 /* "Your footer": what to do with it, then its rows */
 .yf-back { display: flex; margin-inline: auto -0.6rem; }
@@ -356,7 +356,7 @@ html { scrollbar-color: var(--edge) transparent; }
 .expressive-code .copy button:focus-visible::before, mobile-starlight-toc summary:focus-visible .toggle, .st-command:has(code:focus-visible) { border-color: var(--sl-color-text-accent) !important; }
 .kr-field input[aria-invalid="true"]:focus-visible { border-color: #ffdad4 !important; }
 .btn.main:focus-visible { background: #d4f1ff !important; }
-.tl-card:focus-visible { background: var(--raised); }
+.tl-card:focus-visible { background: var(--raised-hover); }
 /* A control without one: what it shows under the pointer, a little stronger. */
 :is(.seg button, .st-add, .sound-toggle, .yf-rows, .pagefind-ui__search-clear, [data-close-modal]):focus-visible { background: #2c3e5a; color: var(--sl-color-white); }
 .seg button[aria-pressed="true"]:focus-visible { background: #2a5777; }

@@ -145,3 +145,12 @@ test.describe("with motion", () => {
     }).toPass();
   });
 });
+
+test("a field with a wrong value has one highlight, its border", async ({ page }) => {
+  await open(page, "/docs/widgets/git/");
+  await page.locator('.ex .kr-key[aria-expanded]').first().click();
+  const field = page.locator(".ex .kr-field input").first();
+  await expect(field).toBeFocused();
+  await field.evaluate((input) => input.setAttribute("aria-invalid", "true"));
+  await expect(field).toHaveCSS("outline-color", "rgba(0, 0, 0, 0)");
+});
