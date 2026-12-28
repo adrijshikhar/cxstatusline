@@ -169,13 +169,16 @@ html { scrollbar-color: var(--edge) transparent; }
 .df-row { display: grid; grid-template-columns: 3rem minmax(0, 1fr); }
 .df-row > b { color: var(--sl-color-gray-3); font: 400 var(--text-small)/1.9rem var(--sl-font-mono); }
 /* The separator stands before each part. At the start of a line it lies outside, and is cut off. */
-.df-parts { display: flex; flex-wrap: wrap; overflow: clip; overflow-clip-margin: 0; margin-inline-start: -0.85rem; clip-path: inset(0 0 0 0.85rem); }
+.df-parts { display: flex; flex-wrap: wrap; overflow: clip; overflow-clip-margin: 0; margin-inline: -0.85rem -5px; padding-inline-end: 5px; clip-path: inset(0 0 0 0.5rem); }
 .df-parts button { position: relative; max-width: calc(100% - 0.85rem); min-height: 1.9rem; margin-inline-start: 0.85rem; padding: 0; border: 0; border-radius: var(--radius-key); background: none; cursor: pointer; }
 .df-parts button::before { content: "|"; position: absolute; inset: 0 auto 0 -0.68rem; display: grid; place-items: center; color: #5c6370; font: var(--text-small)/1 var(--sl-font-mono); }
 .df-parts .fr { padding: 0; background: none; text-align: start; }
-.df-parts .fr-block { border-bottom: 1px dotted var(--sl-color-gray-4); }
-.df-parts button:hover .fr-block { border-bottom-color: var(--sl-color-white); }
-.df-parts button[aria-pressed="true"] .fr-block { border-bottom: 1px solid var(--sl-color-text-accent); background: #132434; }
+/* The frame around the part one points at or has chosen, a little wider than its letters. */
+.df-parts button { isolation: isolate; outline: none; }
+.df-parts button::after { content: ""; position: absolute; z-index: -1; inset: 0.15rem -5px; border-radius: var(--radius-key); }
+.df-parts button:hover::after { background: var(--raised); }
+.df-parts button[aria-pressed="true"]::after { background: #11263a; outline: 1px solid #37739b; outline-offset: -1px; }
+.df-parts button:focus-visible::after { outline: 2px solid var(--sl-color-text-accent); outline-offset: -2px; }
 .df-tells { min-height: 7.4rem; padding: 0.8rem 1rem 0.95rem; border-top: 1px solid var(--sl-color-hairline); }
 .df-tells strong { color: var(--sl-color-white); }
 .df-tells p { margin: 0.15rem 0 0.4rem; }
@@ -284,7 +287,7 @@ html:has(.yf-rows[aria-expanded="true"]) { scroll-padding-bottom: 6.75rem; }
   .tl-short { display: block; }
   /* One line for a row, moved sideways as a terminal would be too narrow. */
   .df { padding-inline-end: 0; }
-  .df-parts { flex-wrap: nowrap; overflow: auto hidden; margin-inline-start: 0; clip-path: none; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 calc(100% - 2.5rem), transparent); }
+  .df-parts { flex-wrap: nowrap; overflow: auto hidden; margin-inline-start: -5px; padding-inline-start: 5px; clip-path: none; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 calc(100% - 2.5rem), transparent); }
   .df-parts button { flex: none; max-width: none; }
   .df-parts button:first-child { margin-inline-start: 0; }
   .df-parts button:first-child::before { content: none; }
@@ -309,6 +312,7 @@ html:has(.yf-rows[aria-expanded="true"]) { scroll-padding-bottom: 6.75rem; }
 @media (pointer: coarse) {
   :root { --control-height: 2.75rem; }
   .kr-key, .df-parts button { min-height: 2.75rem; }
+  .df-parts button::after { inset-block: 0.55rem; }
   .df-row > b { line-height: 2.75rem; }
   .yf-actions .btn { height: 2.75rem; }
   .go { display: inline-flex; align-items: center; min-height: 2.75rem; }
