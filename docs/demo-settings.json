@@ -1,11 +1,17 @@
 {
-  "version": 2,
+  "version": 3,
   "flexMode": "full",
   "defaultSeparator": " | ",
-  "lines": [[
-    { "id": "model", "type": "model", "color": "magenta" },
-    { "id": "context", "type": "context-window", "color": "cyan" },
-    { "id": "branch", "type": "git-branch", "color": "magenta" },
-    { "id": "changes", "type": "git-changes", "color": "yellow" }
-  ]]
+  "lines": [
+    [
+      { "id": "model", "type": "model", "color": "hex:61AFEF" },
+      { "id": "context", "type": "context-bar", "color": "hex:98C379" },
+      { "id": "branch", "type": "git-branch", "color": "hex:C678DD" }
+    ],
+    [
+      { "id": "five-hour", "type": "five-hour-usage", "color": "hex:61AFEF" },
+      { "id": "weekly", "type": "weekly-usage", "color": "hex:98C379" },
+      { "id": "weekly-reset", "type": "weekly-reset-timer", "color": "hex:E5C07B" }
+    ]
+  ]
 }

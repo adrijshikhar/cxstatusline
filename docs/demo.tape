@@ -16,25 +16,32 @@ Show
 Type "cxstatusline"
 Enter
 Sleep 2s
-# Lines -> first row -> add a session-duration widget.
+# Lines -> second row -> add the 5-hour reset countdown after the 5-hour limit.
 Enter
-Sleep 500ms
+Sleep 700ms
+Down
+Sleep 400ms
 Enter
 Sleep 1s
 Type "a"
-Sleep 500ms
-Type "session"
+Sleep 700ms
+Type "5h reset"
 Sleep 1s
 Enter
-Sleep 1s
+Sleep 1500ms
 Ctrl+S
 Sleep 1s
-# Saving returns to the main menu. Colors -> first row.
+# Saving returns to the main menu. Colors -> second row -> the new widget.
 Down
+Sleep 300ms
 Enter
+Sleep 700ms
+Down
+Sleep 400ms
+Enter
+Sleep 700ms
+Down
 Sleep 500ms
-Enter
-Sleep 1s
 Right
 Sleep 700ms
 Right
@@ -42,4 +49,4 @@ Sleep 700ms
 Type "b"
 Sleep 1s
 Ctrl+S
-Sleep 2s
+Sleep 3s
