@@ -653,16 +653,20 @@ test("a second Escape closes a field with a list, and its value stays", async ({
   await reset.getByRole("button", { name: "Date and time" }).click();
   const key = reset.getByRole("button", { name: "Time zone" });
   await key.click();
+  const search = page.getByRole("combobox", { name: "Search: Time zone" });
+  await expect(search).toBeFocused();
   await page.keyboard.type("Tokyo");
+  await expect(page.getByRole("option", { name: "Asia/Tokyo" })).toHaveAttribute("data-highlighted", "");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("listbox")).toHaveCount(0);
   // Opened again, the first Escape closes only the list.
   await reset.locator(".kr-field .pk-trigger").click();
   // The keyboard goes into the list a moment after it shows.
-  await expect(page.getByRole("combobox", { name: "Search: Time zone" })).toBeFocused();
+  await expect(search).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("listbox")).toHaveCount(0);
   await expect(reset.locator(".kr-field")).toHaveCount(1);
+  await expect(reset.locator(".kr-field .pk-trigger")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(reset.locator(".kr-field")).toHaveCount(0);
   await expect(key).toBeFocused();

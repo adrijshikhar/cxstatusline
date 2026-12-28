@@ -460,6 +460,7 @@ test("a time zone is found by typing, whose letters are not taken for keys of th
   const keys = page.getByRole("group", { name: "Keys of Weekly Reset Timer" });
   await keys.getByRole("button", { name: "Date and time" }).click();
   await keys.getByRole("button", { name: "Time zone" }).click();
+  await expect(page.getByRole("combobox", { name: "Search: Time zone" })).toBeFocused();
   await page.keyboard.type("Toky");
   await page.getByRole("option", { name: /Tokyo/ }).click();
   await expect(page.getByRole("listbox")).toHaveCount(0);
@@ -473,6 +474,7 @@ test("letters on a closed list are in its search field already, so none is lost"
   const keys = page.getByRole("group", { name: "Keys of Weekly Reset Timer" });
   await keys.getByRole("button", { name: "Date and time" }).click();
   await keys.getByRole("button", { name: "Time zone" }).click();
+  await expect(page.getByRole("combobox", { name: "Search: Time zone" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("listbox")).toHaveCount(0);
   await keys.getByRole("combobox").focus();
@@ -712,6 +714,7 @@ for (const query of ["kolkata", "india"]) {
     const keys = page.getByRole("group", { name: "Keys of Weekly Reset Timer" });
     await keys.getByRole("button", { name: "Date and time" }).click();
     await keys.getByRole("button", { name: "Time zone" }).click();
+    await expect(page.getByRole("combobox", { name: "Search: Time zone" })).toBeFocused();
     await page.keyboard.type(query);
     // Also before the zones of Indiana, whose names have the letters of "india".
     await expect(page.getByRole("option").first()).toHaveText(/Asia\/(Calcutta|Kolkata)/);
@@ -785,6 +788,7 @@ test("a time zone is found by the name it has now", async ({ page }) => {
   const keys = page.getByRole("group", { name: "Keys of Weekly Reset Timer" });
   await keys.getByRole("button", { name: "Date and time" }).click();
   await keys.getByRole("button", { name: "Time zone" }).click();
+  await expect(page.getByRole("combobox", { name: "Search: Time zone" })).toBeFocused();
   await page.keyboard.type("eastern standard");
   // It kept Central time until 2015.
   await expect(page.getByRole("option", { name: "America/Cancun" })).toBeAttached();

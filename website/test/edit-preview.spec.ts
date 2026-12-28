@@ -463,7 +463,11 @@ test("the link back asks also when a widget's text reads like the main menu", as
   await expect(page.locator("#terminal")).not.toHaveAttribute("inert", "");
   // A widget is removed, and the editor stays on the list of widgets.
   await terminalKeys(page, ["Enter", "Enter", "d"]);
-  await expect(page.locator("#terminal")).not.toContainText("Exit Without Saving");
+  // The accessibility live region can still contain the previous menu.
+  const rows = page.locator("#terminal .xterm-rows");
+  await expect(rows).toContainText("Custom Text (Main Menu)");
+  await expect(rows).toContainText("▶ Separator");
+  await expect(rows).not.toContainText("Exit Without Saving");
   await page.getByRole("link", { name: "Back to Your footer" }).click();
   await expect.poll(() => asked.length).toBe(1);
 });
