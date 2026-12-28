@@ -109,8 +109,19 @@ async function renderEditor(): Promise<void> {
   });
 }
 
+/** The documentation changes the same layout, in another tab or before the Back button. Says whether it has. */
+function readStored(): boolean {
+  let settings: Settings | null;
+  try { ({ settings } = loadSavedSettings(window.localStorage)); } catch { return false; /* no storage, nothing to follow */ }
+  if (!settings || JSON.stringify(settings) === JSON.stringify(savedSettings)) return false;
+  savedSettings = settings;
+  hasSavedSettings = true;
+  return true;
+}
+
 function showPreview(focus = true, rerender = true): void {
   view = "preview";
+  readStored();
   chat.hidden = false;
   editButton.hidden = false;
   terminalWindow?.classList.remove("editing");
@@ -282,19 +293,12 @@ async function handleImport(): Promise<void> {
   }
 }
 
-/** The documentation changes the same layout, in another tab or before the Back button brings this page back. */
-function followStorage(restored: boolean): void {
-  // Someone at work in the open editor keeps what they have.
-  if (!mounted || (view === "editor" && !restored)) return;
-  const { settings } = loadSavedSettings(window.localStorage);
-  if (!settings || JSON.stringify(settings) === JSON.stringify(savedSettings)) return;
-  savedSettings = settings;
-  hasSavedSettings = true;
-  if (view === "editor") void renderEditor();
-  else showPreview(false);
+/** An open editor keeps what it has, and the preview after it is up to date again. */
+function followStorage(): void {
+  if (mounted && view === "preview" && readStored()) showPreview(false);
 }
-window.addEventListener("storage", ({ key }) => { if (key === STORAGE_KEY) followStorage(false); });
-window.addEventListener("pageshow", ({ persisted }) => { if (persisted) followStorage(true); });
+window.addEventListener("storage", ({ key }) => { if (key === STORAGE_KEY) followStorage(); });
+window.addEventListener("pageshow", ({ persisted }) => { if (persisted) followStorage(); });
 editButton.addEventListener("click", () => { void renderEditor(); });
 importButton?.addEventListener("click", () => { void handleImport(); });
 downloadButton.addEventListener("click", () => {

@@ -272,14 +272,22 @@ test("the editor starts from what the documentation has changed in another tab o
   await expect(page.locator("#status")).toContainText("Saved in this browser");
   expect(JSON.stringify((await downloaded()).lines[1])).toContain("git-root-dir");
 
+  // An open editor keeps what is not saved yet. What has changed meanwhile is there when it closes.
   await waitForEditor(page);
+  await terminalKeys(page, ["Enter", "d", "Enter", "Escape"]);
+  await expect(page.locator("#terminal")).toContainText("Main Menu (unsaved changes)");
   await page.evaluate((key) => {
     const settings = JSON.parse(localStorage.getItem(key)!);
     settings.lines = [[{ id: "1", type: "version" }], [], []];
     localStorage.setItem(key, JSON.stringify(settings));
     dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
   }, storageKey);
-  await expect(page.locator("#terminal")).toContainText("Main Menu");
+  await page.waitForTimeout(200);
+  await expect(page.locator("#terminal")).toContainText("Main Menu (unsaved changes)");
+  await terminalKeys(page, [...Array<string>(8).fill("ArrowDown"), "Enter"]);
+  await expect(page.locator("#terminal")).toContainText("Discard unsaved changes and exit?");
+  await terminalKeys(page, ["Enter"]);
+  await expect(page.locator("#chat-preview")).toBeVisible();
   expect((await downloaded()).lines).toEqual([[{ id: "1", type: "version" }], [], []]);
 });
 

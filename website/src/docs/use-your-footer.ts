@@ -33,6 +33,7 @@ function follow(): void {
   const next = read();
   if (JSON.stringify(next) === JSON.stringify(before)) return;
   current = next;
+  kept = true;
   lastRow = changedRow(before, next) ?? lastRow;
   fromOutside++;
   past = [];

@@ -41,7 +41,8 @@ describe("the documentation is complete", () => {
   });
 
   test("a shared link has a picture, and a wrong address a page that says so", () => {
-    for (const [path, html] of pages) expect(html, path).toContain('<meta property="og:image" content="https://cxstatusline.adrijshikhar.dev/og-image.png"');
+    const image = new URL("/og-image.png", process.env.SITE_URL || "https://cxstatusline.adrijshikhar.dev").href;
+    for (const [path, html] of pages) expect(html, path).toContain(`<meta property="og:image" content="${image}"`);
     const missing = textOf(readFileSync(join(dist, "404.html"), "utf8"));
     expect(missing).toContain("Page not found");
   });
