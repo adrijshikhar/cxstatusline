@@ -10,6 +10,7 @@ import {
   DEFAULT_SETTINGS,
   type Settings,
 } from "../../types/Settings";
+import { useTextDraft } from "../../widgets/shared/text-cursor";
 import { shouldInsertInput } from "../../utils/input-guards";
 
 import {
@@ -91,6 +92,7 @@ export const TerminalWidthMenu: React.FC<TerminalWidthMenuProps> = ({
   const [compactThreshold, setCompactThreshold] = useState(settings.compactThreshold);
   const [editingThreshold, setEditingThreshold] = useState(false);
   const [thresholdInput, setThresholdInput] = useState(String(settings.compactThreshold));
+  useTextDraft(editingThreshold && thresholdInput !== String(compactThreshold));
   const [validationError, setValidationError] = useState<string | null>(null);
 
   useInput((input, key) => {
