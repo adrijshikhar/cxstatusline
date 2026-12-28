@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { runImport, undoImport, type ImportDeps } from "../../src/commands/import";
 import { main } from "../../src/main";
@@ -72,16 +72,23 @@ describe("cxstatusline import", () => {
     t.write("mine");
     await runImport(LAYOUT, false, t.deps);
     const now = readFileSync(t.settingsFile, "utf8");
-    // A folder in the way makes the second of the two writes fail.
-    const inTheWay = join(dirname(t.settingsFile), "gone", "settings.json");
+    // The settings are a link into a folder that takes no new file, so only their write fails.
+    const locked = join(t.root, "locked"), real = join(locked, "settings.json");
+    mkdirSync(locked);
+    writeFileSync(real, now);
     rmSync(t.settingsFile);
-    symlinkSync(inTheWay, t.settingsFile);
-    writeFileSync(dirname(inTheWay), "a file, not a folder");
-    await expect(runImport('{"lines":[["version"]]}', true, t.deps)).rejects.toThrow();
-    await expect(undoImport(t.deps)).rejects.toThrow();
-    expect(readFileSync(`${t.settingsFile}.previous`, "utf8")).toBe("mine");
-    expect(existsSync(`${t.settingsFile}.previous.new`)).toBe(false);
-    expect(now).toContain("git-branch");
+    symlinkSync(real, t.settingsFile);
+    chmodSync(locked, 0o555);
+    try {
+      for (const attempt of [() => runImport('{"lines":[["version"]]}', true, t.deps), () => undoImport(t.deps)]) {
+        await expect(attempt()).rejects.toThrow();
+        expect(readFileSync(real, "utf8")).toBe(now);
+        expect(readFileSync(`${t.settingsFile}.previous`, "utf8")).toBe("mine");
+        expect(readdirSync(dirname(t.settingsFile)).filter((name) => name.endsWith(".new"))).toEqual([]);
+      }
+    } finally {
+      chmodSync(locked, 0o755);
+    }
   });
 
   test("without settings before, going back gives the default layout", async () => {

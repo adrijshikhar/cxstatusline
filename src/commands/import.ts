@@ -2,7 +2,9 @@
  * `cxstatusline import`: takes over a layout, from the documentation's "Your footer" page or a file.
  * It shows the footer and asks first, and keeps the settings from before for `--undo`.
  */
+import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
+import { writeFileAtomic } from "../atomic";
 import { escapeControlCharacters } from "../utils/control-characters";
 import { parseSettings, saveSettings, writeSettingsText } from "../utils/config";
 import { exportShort, previewImport, type ImportPreview } from "../utils/presets";
@@ -26,7 +28,7 @@ const previousOf = (file: string): string => `${file}.previous`;
 function textOf(source: string, stdin: () => string): string {
   if (source === "-") {
     const text = stdin();
-    if (text.length > LARGEST_BYTES) throw new Error("The input is larger than 1 MB.");
+    if (Buffer.byteLength(text, "utf8") > LARGEST_BYTES) throw new Error("The input is larger than 1 MB.");
     return text;
   }
   if (source.trimStart().startsWith("{")) return source;
@@ -57,8 +59,9 @@ const usual = (): string => JSON.stringify(DEFAULT_SETTINGS, null, 2);
  * of an older one last, so that a full disk in between loses neither.
  */
 async function exchange(file: string, now: string, next: () => Promise<void>, permissions: number): Promise<void> {
-  const waiting = `${previousOf(file)}.new`;
-  await writeSettingsText(waiting, now, permissions);
+  // A name of its own per run; the atomic write replaces a link in its place instead of following it.
+  const waiting = `${previousOf(file)}.${process.pid}.${randomBytes(4).toString("hex")}.new`;
+  writeFileAtomic(waiting, now, { mode: permissions });
   try {
     await next();
   } catch (error) {
