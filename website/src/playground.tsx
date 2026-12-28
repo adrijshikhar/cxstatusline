@@ -13,6 +13,13 @@ const featuresTitle = document.querySelector<HTMLElement>("#features-title")!;
 const downloadButton = document.querySelector<HTMLButtonElement>("#download")!;
 const importButton = document.querySelector<HTMLButtonElement>("#import");
 const editButton = document.querySelector<HTMLButtonElement>("#edit")!;
+const backLink = document.querySelector<HTMLAnchorElement>("#back")!;
+/** Somebody who came for the editor: it is open at once, and there is a way back. */
+const cameToEdit = new URLSearchParams(window.location.search).has("edit");
+/** Until the editor they came for has been brought into view. */
+let arriving = cameToEdit;
+/** Keys have gone to the editor since it was opened or saved. */
+let touched = false;
 const status = document.querySelector<HTMLElement>("#status")!;
 const skeleton = document.querySelector<HTMLElement>("#playground-skeleton")!;
 const terminalElement = document.querySelector<HTMLElement>("#terminal")!;
@@ -91,6 +98,7 @@ function focusCurrentView(): void {
 
 async function renderEditor(): Promise<void> {
   view = "editor";
+  touched = false;
   chat.hidden = true;
   editButton.hidden = true;
   terminalWindow?.classList.add("editing");
@@ -104,6 +112,11 @@ async function renderEditor(): Promise<void> {
   mountView(editorView(), () => {
     terminalElement.inert = false;
     focusCurrentView();
+    if (arriving) {
+      arriving = false;
+      // The address names the part of the page below the editor's top, which the browser has gone to.
+      setTimeout(() => terminalWindow?.scrollIntoView({ block: "nearest" }));
+    }
     // Dispatch resize so fit addon immediately aligns with the compact container
     window.dispatchEvent(new Event("resize"));
   });
@@ -143,6 +156,7 @@ function showPreview(focus = true, rerender = true): void {
 async function writeSettings(_path: string, settings: Settings): Promise<void> {
   savedSettings = persistSettings(window.localStorage, settings);
   hasSavedSettings = true;
+  touched = false;
   downloadButton.disabled = false;
   if (view === "editor") setEditorStatus();
 }
@@ -197,6 +211,7 @@ function mountView(element: React.ReactElement, onReady: () => void): void {
   // Fit xterm before Ink's first render so both start with the same column count.
   window.dispatchEvent(new Event("resize"));
   attachTerminalFocusHandler();
+  mounted.term.onData(() => { touched = true; });
 }
 
 function attachTerminalFocusHandler(): void {
@@ -235,6 +250,11 @@ async function startBoot(): Promise<void> {
       showPreview(false, false);
       if (loaded.error) setStatus(loaded.error);
       skeleton.hidden = true;
+      // Once: this runs when the page has loaded, not when the window is resized.
+      if (cameToEdit) setTimeout(() => {
+        backLink.hidden = false;
+        void renderEditor();
+      });
     });
   } catch (error) {
     skeleton.hidden = true;
@@ -292,6 +312,21 @@ async function handleImport(): Promise<void> {
     setStatus(`Import failed: ${message}`, "status-editing");
   }
 }
+
+/**
+ * The editor does not say from outside whether it has unsaved changes. Its main menu says so on the screen; on its
+ * other screens any key counts. shortcut: asks once too often there, until the editor tells.
+ */
+function hasUnsaved(): boolean {
+  if (view !== "editor" || !mounted) return false;
+  const buffer = mounted.term.buffer.active;
+  const screen = Array.from({ length: mounted.term.rows }, (_, row) => buffer.getLine(buffer.viewportY + row)?.translateToString() ?? "").join("\n");
+  return screen.includes("Main Menu") ? screen.includes("(unsaved changes)") : touched;
+}
+backLink.addEventListener("click", (event) => {
+  // The editor's own words.
+  if (hasUnsaved() && !window.confirm("Discard unsaved changes and exit?")) event.preventDefault();
+});
 
 /** An open editor keeps what it has, and the preview after it is up to date again. */
 function followStorage(): void {

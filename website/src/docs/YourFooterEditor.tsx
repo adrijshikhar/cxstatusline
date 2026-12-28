@@ -54,14 +54,21 @@ export function YourFooterEditor({ children }: { children?: ReactNode }): ReactN
       // In a field it takes back what was typed there.
       if (target.closest("input") || !(isOnPage(event, board.current!) || surface.current!.contains(target))) return;
       event.preventDefault();
-      takeBack();
+      takeBack(true);
     };
     addEventListener("keydown", onKeyDown);
     return () => removeEventListener("keydown", onKeyDown);
   }, []);
 
-  function takeBack(): void {
-    if (undo()) say("Undone");
+  /** What comes back is chosen. With `focus`, the keyboard goes there too, unless it is busy with something else. */
+  function takeBack(focus: boolean): void {
+    const active = document.activeElement!;
+    const step = undo();
+    if (!step) return;
+    say("Undone");
+    if (step.widget === undefined) return;
+    setChosen(step.widget);
+    if (focus && active.matches("body, main, .st-piece")) focusRow.current = true;
   }
   /** The next widget gets the focus, or the way to a new one. */
   function take(id: string): void {
@@ -106,7 +113,7 @@ export function YourFooterEditor({ children }: { children?: ReactNode }): ReactN
           </ToggleGroup>
           <div className="yf-back">
             <PickOne label="Theme" value={theme} choices={[{ value: "", label: "None" }, ...themes.map((name) => ({ value: name, label: themeName(name) }))]} onChoose={(name) => changeFooter((now) => withTheme(now, name))} />
-            <Button look="quiet" icon={Undo2} idle={!canUndo} title="Ctrl+Z or ⌘Z" onClick={takeBack}>Undo</Button>
+            <Button look="quiet" icon={Undo2} idle={!canUndo} title="Ctrl+Z or ⌘Z" onClick={() => takeBack(false)}>Undo</Button>
             <CopyCommand settings={settings} said={copied.command} onCopy={copyCommand} look="main" />
           </div>
           {taken && taken.command === commandOf(settings) && <Copied ok={taken.ok} />}

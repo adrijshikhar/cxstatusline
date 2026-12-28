@@ -637,7 +637,7 @@ test.describe("with a finger", () => {
     await open(page);
     await expect(page.locator(".st-move")).toHaveCount(1);
     await expect(page.locator(".st-rows + .st-move + .st-about + .st-how")).toHaveCount(1);
-    await expect(page.locator(".st-about")).toHaveText(/^… stands for what a terminal of \d+ columns cuts off\.$/, { useInnerText: true });
+    await expect(page.locator(".st-about")).toHaveText(/^… stands for what does not fit in \d+ columns\. Your terminal is probably wider\.$/, { useInnerText: true });
     const [rows, move] = [(await page.locator(".st-rows").boundingBox())!, (await page.locator(".st-move").boundingBox())!];
     expect(Math.abs(move.y - rows.y - rows.height)).toBeLessThanOrEqual(1);
   });
@@ -650,4 +650,111 @@ test.describe("with a finger", () => {
     await page.getByRole("button", { name: "Move down" }).click();
     await expect.poll(async () => (await names(page, 2))[1]).toBe("Model");
   });
+
+  for (const [row, name] of [[1, "Model"], [3, "Memory Usage"]] as const) {
+    test(`after a tap on a widget of row ${row} all of its keys can be seen`, async ({ page }) => {
+      await open(page);
+      // Another one first: Model is chosen from the start.
+      await piece(page, "Context Bar").tap();
+      await piece(page, name).tap();
+      const keys = page.locator(".st .kr");
+      await expect(keys).toHaveAccessibleName(`Keys of ${name}`);
+      await expect.poll(async () => { const box = (await keys.boundingBox())!; return box.y + box.height; }).toBeLessThanOrEqual(844);
+      expect((await piece(page, name).boundingBox())!.y).toBeGreaterThanOrEqual(80);
+    });
+  }
+
+  test("Reset leaves the field open, with the focus", async ({ page }) => {
+    await open(page);
+    await piece(page, "Model").tap();
+    const keys = page.getByRole("group", { name: "Keys of Model" });
+    await keys.getByRole("button", { name: /Label$/ }).first().tap();
+    const field = keys.getByLabel("Label", { exact: true });
+    await field.fill("AI: ");
+    await keys.getByRole("button", { name: "Reset" }).tap();
+    await expect(field).toHaveValue("Model: ");
+    await expect(field).toBeFocused();
+  });
+
+  test("every text field has letters large enough that the phone does not zoom in", async ({ page }) => {
+    await page.goto("/docs/widgets/git/");
+    const branch = page.locator(".ex", { has: page.getByRole("group", { name: "Keys of Git Branch", exact: true }) });
+    await branch.scrollIntoViewIfNeeded();
+    await expect(page.locator("astro-island[ssr]", { has: branch })).toHaveCount(0);
+    await branch.getByRole("button", { name: "Longest width" }).tap();
+    await expect(branch.getByLabel("Longest width", { exact: true })).toHaveCSS("font-size", "16px");
+    await open(page);
+    await piece(page, "Weekly Reset Timer").tap();
+    const keys = page.getByRole("group", { name: "Keys of Weekly Reset Timer" });
+    await keys.getByRole("button", { name: "Date and time" }).tap();
+    await keys.getByRole("button", { name: "Time zone" }).tap();
+    await expect(page.getByRole("combobox", { name: "Search: Time zone" })).toHaveCSS("font-size", "16px");
+  });
+});
+
+test("a click with a mouse on a wide window does not scroll the page", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 500 });
+  await open(page);
+  await piece(page, "Memory Usage").click();
+  await expect(page.locator(".st .kr")).toHaveAccessibleName("Keys of Memory Usage");
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+});
+
+for (const query of ["kolkata", "india"]) {
+  test(`a time zone is found by "${query}", although the browser calls it otherwise`, async ({ page }) => {
+    await open(page);
+    await piece(page, "Weekly Reset Timer").click();
+    const keys = page.getByRole("group", { name: "Keys of Weekly Reset Timer" });
+    await keys.getByRole("button", { name: "Date and time" }).click();
+    await keys.getByRole("button", { name: "Time zone" }).click();
+    await page.keyboard.type(query);
+    // Also before the zones of Indiana, whose names have the letters of "india".
+    await expect(page.getByRole("option").first()).toHaveText(/Asia\/(Calcutta|Kolkata)/);
+    await expect(page.getByRole("option").first()).toHaveAttribute("data-highlighted", "");
+  });
+}
+
+test("Undo chooses the widget it brings back, and the keyboard goes to it", async ({ page }) => {
+  await open(page);
+  await piece(page, "Context Bar").click();
+  await page.keyboard.press("Delete");
+  await expect(piece(page, "Git Branch")).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(piece(page, "Context Bar")).toHaveAttribute("aria-pressed", "true");
+  await expect(piece(page, "Context Bar")).toBeFocused();
+
+  // From nowhere too.
+  await page.keyboard.press("Delete");
+  await piece(page, "Git Branch").evaluate((button: HTMLElement) => button.blur());
+  await page.keyboard.press("Control+z");
+  await expect(piece(page, "Context Bar")).toBeFocused();
+
+  // A move is taken back, and the moved one is chosen, not its neighbor.
+  await piece(page, "Model").click();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await piece(page, "Context Bar").click();
+  await page.keyboard.press("Control+z");
+  await expect(piece(page, "Model")).toHaveAttribute("aria-pressed", "true");
+  await expect(piece(page, "Model")).toBeFocused();
+
+  // The button keeps the focus it is clicked with.
+  await piece(page, "Context Bar").click();
+  await page.keyboard.press("Delete");
+  const button = top(page).getByRole("button", { name: "Undo" });
+  await button.click();
+  await expect(piece(page, "Context Bar")).toHaveAttribute("aria-pressed", "true");
+  await expect(button).toBeFocused();
+});
+
+test("the full editor is one link away, but not where the landing page has none", async ({ page }) => {
+  await open(page);
+  const full = page.getByRole("link", { name: "Open in the full editor" });
+  await expect(full).toHaveAttribute("href", "/?edit#playground");
+  await page.setViewportSize({ width: 768, height: 900 });
+  await expect(full).toBeHidden();
+  await page.setViewportSize({ width: 769, height: 900 });
+  await expect(full).toBeVisible();
 });

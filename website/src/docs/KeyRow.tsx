@@ -49,6 +49,7 @@ function FieldInput({ name, field, focus, onChange, onRefuse, onClear, onClose }
   const hint = useId();
   const input = useId();
   const box = useRef<HTMLDivElement>(null);
+  const typing = useRef<HTMLInputElement>(null);
   /** What was typed and is not allowed. The widget has its old value meanwhile. */
   const [refused, setRefused] = useState<string>();
   const problem = refused === undefined ? undefined : field.problem?.(refused);
@@ -72,7 +73,14 @@ function FieldInput({ name, field, focus, onChange, onRefuse, onClear, onClose }
   }
   if (field.kind === "select") {
     return (
-      <div className="kr-field" ref={box} onKeyDown={(event) => event.stopPropagation()}>
+      <div className="kr-field" ref={box} onKeyDown={(event) => event.stopPropagation()} onKeyDownCapture={(event) => {
+        // With its list closed, Escape closes the field. While it is open the keyboard is in the list, outside of this box.
+        const target = event.target as Element;
+        if (event.key !== "Escape" || !event.currentTarget.contains(target) || target.getAttribute("aria-expanded") !== "false") return;
+        event.preventDefault();
+        event.stopPropagation();
+        onClose(true);
+      }}>
         <span>{name}</span>
         <PickFrom label={name} value={field.value} groups={[{ label: "", items: field.options! }]} defaultOpen onChoose={onChange} />
       </div>
@@ -81,8 +89,13 @@ function FieldInput({ name, field, focus, onChange, onRefuse, onClear, onClose }
   return (
     <div className="kr-field" ref={box} onKeyDown={close}>
       <label htmlFor={input}>{name}</label>
-      <input id={input} autoFocus={focus} type="text" inputMode={field.kind === "number" ? "numeric" : undefined} value={refused ?? field.value} aria-invalid={problem !== undefined} aria-describedby={hint} onChange={(event) => type(field.kind === "number" ? event.target.value.replace(/\D/g, "") : event.target.value)} />
-      {field.clear && <Button look="quiet" icon={RotateCcw} disabled={field.usual} onClick={onClear}>Reset</Button>}
+      <input id={input} ref={typing} autoFocus={focus} type="text" inputMode={field.kind === "number" ? "numeric" : undefined} value={refused ?? field.value} aria-invalid={problem !== undefined} aria-describedby={hint} onChange={(event) => type(field.kind === "number" ? event.target.value.replace(/\D/g, "") : event.target.value)} />
+      {field.clear && <Button look="quiet" icon={RotateCcw} disabled={field.usual} onClick={() => {
+        // The button is about to be disabled, which would drop the focus, and with it close the field.
+        typing.current!.focus();
+        setRefused(undefined);
+        onClear();
+      }}>Reset</Button>}
       <small id={hint} className={problem && "kr-problem"} aria-live="polite">{problem ?? field.hint}</small>
     </div>
   );

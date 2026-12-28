@@ -392,3 +392,57 @@ test("failed clipboard fallback preserves keyboard focus and allows retry", asyn
   await expect(copy).toBeFocused();
   await expect(status).toBeEmpty();
 });
+
+test("with edit in the address the editor is open, once, and a link leads back", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/?edit#playground");
+  await expect(page.locator("#terminal")).toContainText("Main Menu", { timeout: 15_000 });
+  await expect(page.locator("#terminal .xterm-helper-textarea")).toBeFocused();
+  await expect(page.locator("#terminal .xterm")).toBeInViewport({ ratio: 1 });
+  const back = page.getByRole("link", { name: "Back to Your footer" });
+  await expect(back).toHaveAttribute("href", "/docs/your-footer/");
+  // Closed again, a resize does not open it.
+  await terminalKeys(page, [...Array<string>(8).fill("ArrowDown"), "Enter"]);
+  await expect(page.locator("#terminal")).toContainText("Exit without saving?");
+  await terminalKeys(page, ["Enter"]);
+  await expect(page.locator("#chat-preview")).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(300);
+  await expect(page.locator("#chat-preview")).toBeVisible();
+  // With nothing open there is nothing to ask.
+  await back.click();
+  await expect(page).toHaveURL(/\/docs\/your-footer\/$/);
+});
+
+test("the link back asks before it gives up what is not saved", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const asked: string[] = [];
+  let answer = false;
+  page.on("dialog", (dialog) => { asked.push(dialog.message()); void (answer ? dialog.accept() : dialog.dismiss()); });
+  await page.goto("/?edit#playground");
+  await expect(page.locator("#terminal")).toContainText("Main Menu", { timeout: 15_000 });
+  await expect(page.locator("#terminal")).not.toHaveAttribute("inert", "");
+  await terminalKeys(page, ["Enter", "d", "Enter", "Escape"]);
+  await expect(page.locator("#terminal")).toContainText("Main Menu (unsaved changes)");
+  const back = page.getByRole("link", { name: "Back to Your footer" });
+  await back.click();
+  await expect.poll(() => asked.length).toBe(1);
+  await expect(page).toHaveURL(/\?edit/);
+  answer = true;
+  await back.click();
+  await expect(page).toHaveURL(/\/docs\/your-footer\/$/);
+});
+
+test("without edit the landing page is as it was, and an untouched editor is left without a question", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await expect(page.locator("#playground-skeleton")).toBeHidden();
+  await expect(page.locator("#chat-preview")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Back to Your footer" })).toHaveCount(0);
+  page.on("dialog", () => { throw new Error("asked"); });
+  await page.goto("/?edit#playground");
+  await expect(page.locator("#terminal")).toContainText("Main Menu", { timeout: 15_000 });
+  await page.getByRole("link", { name: "Back to Your footer" }).click();
+  await expect(page).toHaveURL(/\/docs\/your-footer\/$/);
+});

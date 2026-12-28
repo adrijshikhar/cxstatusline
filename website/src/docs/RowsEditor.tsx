@@ -1,24 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
-import { FLEX_MARKER } from "../../../src/native/sgr";
 import type { RenderContext } from "../../../src/types/RenderContext";
 import type { Settings } from "../../../src/types/Settings";
 import type { WidgetItem } from "../../../src/types/Widget";
-import { renderStatusLines } from "../../../src/utils/renderer";
 import { getWidget } from "../../../src/utils/widgets";
-import { cutAt, fit, partsOf, spotsOf, textOf, type Part } from "./codex-rows";
-import { FooterRows, MARGIN, needsWidth, PartOfRow, UNKNOWN_WIDTH, useColumns, visibleRows } from "./Rows";
+import { drawingsOf, FooterRows, MARGIN, PartOfRow, useColumns } from "./Rows";
+import { HEADER_PX } from "./Picker";
 import { changeFooter, goBackTo, mark } from "./use-your-footer";
 import type { Lifting, Place } from "./use-lift";
 import { find, move, ROWS, widgetsOf } from "./your-footer";
 
 const ARROWS: Record<string, readonly [row: number, column: number]> = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] };
 const MOVES: readonly (readonly [Direction, typeof ArrowLeft])[] = [["left", ArrowLeft], ["right", ArrowRight], ["up", ArrowUp], ["down", ArrowDown]];
-/** With less than this left of it, a widget is easier to choose below its row. */
-const ENOUGH_COLUMNS = 6;
-/** "…" and a space, before the first widget that was cut off. */
-const MORE_COLUMNS = 3;
-
 export const nameOf = (item: WidgetItem): string => getWidget(item.type)?.getDisplayName() ?? item.type;
 
 export type Direction = "left" | "right" | "up" | "down";
@@ -42,38 +35,7 @@ export function moveWidget(id: string, { row, index }: Place, say: (text: string
     if (!at) return now;
     say(`${nameOf(at.item)}: row ${at.row + 1}, place ${at.index + 1} of ${widgetsOf(next.lines[at.row]!).length}`);
     return next;
-  });
-}
-
-interface Drawing { readonly parts: readonly Part[]; readonly shown: readonly Part[]; readonly cut: number }
-interface Seen { readonly item: WidgetItem; readonly left: number; readonly width: number }
-interface Hidden { readonly item: WidgetItem; readonly parts: readonly Part[] }
-
-/** The rows as Codex draws them, which widget is where in them, and which are cut off. */
-function useDrawings(settings: Settings, context: RenderContext, columns: number | undefined) {
-  const width = columns ?? UNKNOWN_WIDTH;
-  const terminalWidth = needsWidth(settings) ? width + MARGIN : null;
-  const draw = (some: Settings): Part[][] => renderStatusLines(some, { ...context, terminalWidth, flexMarker: FLEX_MARKER }).map(partsOf);
-  const visible = visibleRows(settings, context);
-  const drawn = draw(settings);
-  return Array.from({ length: ROWS }, (_, row): { drawing: Drawing | undefined; seen: Seen[]; hidden: Hidden[] } => {
-    const items = widgetsOf(settings.lines[row] ?? []);
-    const parts = visible.includes(row) ? drawn[visible.indexOf(row)] : undefined;
-    const alone = items.map((item) => {
-      const only = { ...settings, lines: [[item]] };
-      return visibleRows(only, context).length > 0 ? draw(only)[0]! : [];
-    });
-    if (!parts) return { drawing: undefined, seen: [], hidden: items.map((item, i) => ({ item, parts: alone[i]! })) };
-    const shown = fit(parts, width);
-    const cut = cutAt(parts, shown);
-    const spots = spotsOf(parts, alone.map(textOf), width);
-    const isSeen = items.map((_, i) => spots[i] !== undefined && (spots[i].to <= cut || spots[i].from < cut - ENOUGH_COLUMNS));
-    return {
-      drawing: { parts, shown, cut },
-      seen: items.flatMap((item, i) => (isSeen[i] ? [{ item, left: spots[i]!.from, width: Math.min(spots[i]!.to, cut) - spots[i]!.from }] : [])),
-      hidden: items.flatMap((item, i) => (isSeen[i] ? [] : [{ item, parts: fit(alone[i]!, width - MORE_COLUMNS) }])),
-    };
-  });
+  }, id);
 }
 
 /** The footer itself. A widget is chosen by a click, and dragged, or moved as in the editor: Enter, arrows, Enter. */
@@ -87,7 +49,7 @@ export function RowsEditor({ settings, context, selected, onSelect, onRemove, fo
   const hasFocus = useRef(false);
   const [moving, setMoving] = useState(false);
   const columns = useColumns(line, ruler);
-  const lanes = useDrawings(settings, context, columns);
+  const lanes = drawingsOf(settings, context, columns);
   const rows = Array.from({ length: ROWS }, (_, row) => widgetsOf(settings.lines[row] ?? []));
   const { lift, handlers } = lifting;
   const chosen = selected !== undefined && find(settings, selected) ? selected : undefined;
@@ -111,6 +73,17 @@ export function RowsEditor({ settings, context, selected, onSelect, onRemove, fo
     if (!to) return;
     moveWidget(id, to, say);
     select(id);
+  }
+
+  /** On a phone the keys of the tapped widget are below the screen. The page goes there, as long as the widget stays. */
+  function showKeys(tapped: HTMLElement): void {
+    if (!matchMedia("(hover: none) and (pointer: coarse), (max-width: 50rem)").matches) return;
+    requestAnimationFrame(() => {
+      const keys = board.current!.parentElement!.querySelector(".kr");
+      if (!keys) return;
+      const missing = Math.min(keys.getBoundingClientRect().bottom - innerHeight, tapped.getBoundingClientRect().top - HEADER_PX);
+      if (missing > 0) scrollBy({ top: Math.ceil(missing), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    });
   }
 
   function onKeyDown(event: KeyboardEvent, id: string): void {
@@ -151,7 +124,13 @@ export function RowsEditor({ settings, context, selected, onSelect, onRemove, fo
     return (
       <button key={item.id} type="button" className={`st-piece${on && moving ? " moving" : ""}${lift?.key === item.id ? " lifted" : ""}`} style={style}
         data-index={rows[find(settings, item.id)!.row]!.indexOf(item)} aria-pressed={on} aria-label={nameOf(item)} title={nameOf(item)} tabIndex={on || (selected === undefined && item === rows.flat()[0]) ? 0 : -1}
-        onClick={(event) => { if (lifting.endsDrag(event)) return; setMoving(false); select(item.id); }} onKeyDown={(event) => onKeyDown(event, item.id)}
+        onClick={(event) => {
+          if (lifting.endsDrag(event)) return;
+          setMoving(false);
+          select(item.id);
+          // A click that comes from a key counts no presses.
+          if (event.detail > 0) showKeys(event.currentTarget);
+        }} onKeyDown={(event) => onKeyDown(event, item.id)}
         {...handlers(item.id, look, (to) => moveTo(item.id, to))}>{children}</button>
     );
   }
@@ -197,7 +176,7 @@ export function RowsEditor({ settings, context, selected, onSelect, onRemove, fo
           })}
         </div>
       )}
-      {isCut && columns !== undefined && <p className="st-about">… stands for what a terminal of {columns + MARGIN} columns cuts off.<span className="with-keyboard"> You can still change it here.</span></p>}
+      {isCut && columns !== undefined && <p className="st-about"><span className="with-keyboard">… stands for what a terminal of {columns + MARGIN} columns cuts off. You can still change it here.</span><span className="with-finger">… stands for what does not fit in {columns + MARGIN} columns. Your terminal is probably wider.</span></p>}
       <p className="st-how">
         {rows.flat().length === 0 ? "Your footer is empty. Add a widget below." : moving ? "Arrow keys move it, also to another row. Enter to finish, Escape to put it back." : <><span className="with-keyboard">Click a widget to change it. Drag it to move it, or press Enter and use the arrow keys. Delete removes it.</span><span className="with-finger">Tap a widget to change it. Hold and drag it to move it.</span></>}
       </p>

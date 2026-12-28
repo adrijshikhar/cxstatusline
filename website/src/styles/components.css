@@ -171,7 +171,6 @@ html { scrollbar-color: var(--edge) transparent; }
   .st-line, .st-lane > b, .st-more { line-height: 2.25rem; }
   .st-line .fr-shape { height: 2.25rem; }
   .st-add { min-height: 2.75rem; }
-  .st .kr-field input[type="text"], .st-search input { font-size: 1rem; }
   .st-rest .st-piece .fr-row { opacity: 1; }
 }
 
@@ -247,6 +246,10 @@ html { scrollbar-color: var(--edge) transparent; }
 .yf-none { flex: 1; align-self: center; margin: 0; color: var(--sl-color-gray-3); font-size: var(--text-small); }
 .yf-rows b { color: var(--sl-color-gray-3); font: 400 var(--text-small)/1.6 var(--sl-font-mono); }
 .yf-rows .fr { padding: 0; }
+/* A row, and after it what was just added or changed and does not fit into it. */
+.yf-cell { position: relative; display: flex; gap: 1ch; min-width: 0; overflow: hidden; font: var(--text-small)/1.6 var(--sl-font-mono); }
+.yf-cell > .fr { flex: 1; min-width: 0; }
+.yf-tail { flex: none; color: var(--sl-color-text); }
 .yf-rows:not([aria-expanded="true"]) > span:not([data-last]) { display: none; }
 @media (hover: hover) { .yf-bar:hover .yf-rows > span { display: grid !important; } }
 .yf-actions { display: flex; flex: none; align-items: center; gap: 0.5rem; height: calc(var(--bar-height) - 1px); }
@@ -433,4 +436,9 @@ html:has(.yf-rows[aria-expanded="true"]) { scroll-padding-bottom: 6.75rem; }
   .df-row > b { line-height: 2.75rem; }
   .yf-actions .btn { height: 2.75rem; }
   .go { display: inline-flex; align-items: center; min-height: 2.75rem; }
+}
+
+/* Below 16px a phone zooms in on a field. After the rules that give the fields their fonts. */
+@media (hover: none) and (pointer: coarse) {
+  .kr .kr-field input[type="text"], .st .st-search input, .pk-popup .pk-search input { font-size: 1rem; }
 }

@@ -83,7 +83,7 @@ export function TakeToCodex({ settings, said: copied, onCopy, onCopySettings }: 
         <span>Or as a file:</span>
         <Button look="quiet" icon={said.download ? Check : Download} disabled={empty} onClick={download}>{said.download ?? "Download settings"}</Button>
         <Button look="quiet" icon={said.copy === "Copied" ? Check : Copy} disabled={empty} onClick={() => void copy(fileOf(settings)).then((ok) => { say("copy", ok ? "Copied" : "Not copied, please download"); if (ok) onCopySettings(); })}>{said.copy ?? "Copy settings"}</Button>
-        <span className="yf-full"><Go href="/#playground">Open in the full editor</Go></span>
+        <span className="yf-full"><Go href="/?edit#playground">Open in the full editor</Go></span>
         <span className="sr-only" role="status">{said.download ?? said.copy}</span>
       </div>
     </div>

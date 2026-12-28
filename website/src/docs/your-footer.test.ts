@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { DEFAULT_SETTINGS, SettingsSchema, type Settings } from "../../../src/types/Settings";
-import { find, fresh, move, place, remove, replace, withTheme, changedRow, widgetsOf } from "./your-footer";
+import { find, fresh, move, place, remove, replace, withTheme, changedRow, changedWidget, widgetsOf } from "./your-footer";
 
 const settings = (...rows: string[][]): Settings => SettingsSchema.parse({
   lines: rows.map((row, r) => row.map((type, i) => ({ id: `${r}${i}${type}`, type }))),
@@ -91,5 +91,22 @@ describe("the one footer of the docs", () => {
     expect(withTheme(settings(["model"]), "nord").powerline).toMatchObject({ enabled: true, theme: "nord" });
     const off = withTheme(withTheme(settings(["model"]), "nord"), "");
     expect(off).toEqual({ ...settings(["model"]), powerline: { ...settings(["model"]).powerline, theme: "nord" } });
+  });
+});
+
+describe("the widget that changed last", () => {
+  const start = settings(["model", "separator", "git-branch", "separator", "version"], ["context-bar"]);
+
+  test("a new one, one with other options, and a moved one", () => {
+    expect(changedWidget(start, place(start, { id: "n", type: "version" }, 1))).toEqual({ widget: "n" });
+    expect(changedWidget(start, replace(start, { id: "02git-branch", type: "git-branch", rawValue: true }))).toEqual({ widget: "02git-branch" });
+    expect(changedWidget(start, move(start, "00model", 1, 0))).toEqual({ widget: "00model" });
+    expect(changedWidget(start, move(start, "00model", 0, 3))).toEqual({ widget: "00model" });
+    expect(changedWidget(start, move(start, "04version", 0, 0))).toEqual({ widget: "04version" });
+  });
+
+  test("none after a removal, and no news when only the theme changes", () => {
+    expect(changedWidget(start, remove(start, "00model"))).toEqual({ widget: undefined });
+    expect(changedWidget(start, withTheme(start, "nord"))).toBeUndefined();
   });
 });

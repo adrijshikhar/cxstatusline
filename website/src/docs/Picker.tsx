@@ -9,6 +9,8 @@ export interface Choice {
   label: string;
   /** Shown next to the name. */
   sample?: ReactNode;
+  /** It is also found by these, which are not shown. Asked for when the list is opened. */
+  words?(): string;
 }
 export interface ChoiceGroup { label: string; items: readonly Choice[] }
 
@@ -57,8 +59,22 @@ export function PickFrom({ label, value, groups, defaultOpen, nothing = "Nothing
     if (missing > 0) scrollBy({ top: missing, behavior: "instant" });
   }, [open]);
   const chosen = groups.flatMap(({ items }) => items).find((choice) => choice.value === value) ?? null;
+  const [query, setQuery] = useState("");
+  const typed = query.trim().toLowerCase();
+  // Only a list with words of its own is searched here. Whole words come first, those of the name before the others:
+  // "india" means India before it means Indiana. Then parts of words, again the name first.
+  const byWords = groups.some(({ items }) => items.some((choice) => choice.words));
+  /** Lower comes first. Five is not found. */
+  const rank = (choice: Choice): number => {
+    const [name, more] = [choice.label, choice.words?.() ?? ""].map((text) => ` ${text.toLowerCase().replace(/[/_]+/g, " ")} `) as [string, string];
+    const found = [name.includes(` ${typed} `), more.includes(` ${typed} `), name.includes(typed) || choice.label.toLowerCase().includes(typed), more.includes(typed)].indexOf(true);
+    return found < 0 ? 5 : found;
+  };
+  // Once when it opens, so that typing does not wait for them.
+  useEffect(() => { if (open) for (const { items } of groups) for (const choice of items) choice.words?.(); }, [open]);
+  const listed = byWords && typed ? groups.map((group) => ({ ...group, items: [...group.items].sort((a, b) => rank(a) - rank(b)) })) : groups;
   return (
-    <Combobox.Root items={groups} autoHighlight value={chosen} open={open} onOpenChange={setOpen} onValueChange={(next) => next && onChoose(next.value)} isItemEqualToValue={(a: Choice, b: Choice) => a.value === b.value}>
+    <Combobox.Root items={listed} {...(byWords && { onInputValueChange: setQuery, filter: (choice: Choice) => rank(choice) < 5 })} autoHighlight value={chosen} open={open} onOpenChange={setOpen} onValueChange={(next) => next && onChoose(next.value)} isItemEqualToValue={(a: Choice, b: Choice) => a.value === b.value}>
       <Combobox.Trigger ref={trigger} className="pk-trigger" aria-label={chosen ? `${label}: ${chosen.label}` : label}
         onKeyDown={(event) => {
           // On its own, a letter would choose the first match at once. Here it starts the search: the field has the

@@ -5,7 +5,8 @@ import type { Settings } from "../../../src/types/Settings";
 import type { WidgetItem } from "../../../src/types/Widget";
 import { getVisibleWidth } from "../../../src/utils/ansi";
 import { renderStatusLines } from "../../../src/utils/renderer";
-import { fit, partsOf, type Part } from "./codex-rows";
+import { cutAt, fit, partsOf, spotsOf, textOf, type Part } from "./codex-rows";
+import { ROWS, widgetsOf } from "./your-footer";
 
 /** What the names mean in the docs' terminal. In Codex the reader's own terminal decides. */
 const COLORS: Record<string, string> = {
@@ -100,6 +101,42 @@ export function FooterRows({ settings, context, whole, only, about }: { settings
       {isCut && columns !== undefined && about?.(columns + MARGIN)}
     </>
   );
+}
+
+interface Drawing { readonly parts: readonly Part[]; readonly shown: readonly Part[]; readonly cut: number }
+interface Seen { readonly item: WidgetItem; readonly left: number; readonly width: number }
+interface Hidden { readonly item: WidgetItem; readonly parts: readonly Part[] }
+
+/** With less than this left of it, a widget is easier to choose below its row. */
+const ENOUGH_COLUMNS = 6;
+/** "…" and a space, before the first widget that was cut off. */
+const MORE_COLUMNS = 3;
+
+/** The rows as Codex draws them, which widget is where in them, and which are cut off. */
+export function drawingsOf(settings: Settings, context: RenderContext, columns: number | undefined) {
+  const width = columns ?? UNKNOWN_WIDTH;
+  const terminalWidth = needsWidth(settings) ? width + MARGIN : null;
+  const draw = (some: Settings): Part[][] => renderStatusLines(some, { ...context, terminalWidth, flexMarker: FLEX_MARKER }).map(partsOf);
+  const visible = visibleRows(settings, context);
+  const drawn = draw(settings);
+  return Array.from({ length: ROWS }, (_, row): { drawing: Drawing | undefined; seen: Seen[]; hidden: Hidden[] } => {
+    const items = widgetsOf(settings.lines[row] ?? []);
+    const parts = visible.includes(row) ? drawn[visible.indexOf(row)] : undefined;
+    const alone = items.map((item) => {
+      const only = { ...settings, lines: [[item]] };
+      return visibleRows(only, context).length > 0 ? draw(only)[0]! : [];
+    });
+    if (!parts) return { drawing: undefined, seen: [], hidden: items.map((item, i) => ({ item, parts: alone[i]! })) };
+    const shown = fit(parts, width);
+    const cut = cutAt(parts, shown);
+    const spots = spotsOf(parts, alone.map(textOf), width);
+    const isSeen = items.map((_, i) => spots[i] !== undefined && (spots[i].to <= cut || spots[i].from < cut - ENOUGH_COLUMNS));
+    return {
+      drawing: { parts, shown, cut },
+      seen: items.flatMap((item, i) => (isSeen[i] ? [{ item, left: spots[i]!.from, width: Math.min(spots[i]!.to, cut) - spots[i]!.from }] : [])),
+      hidden: items.flatMap((item, i) => (isSeen[i] ? [] : [{ item, parts: fit(alone[i]!, width - MORE_COLUMNS) }])),
+    };
+  });
 }
 
 export const FooterNote = ({ children }: { children: ReactNode }): ReactNode => <div className="fr"><span className="fr-note">{children}</span></div>;

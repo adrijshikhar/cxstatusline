@@ -79,6 +79,30 @@ export function changedRow(before: Settings, now: Settings): number | undefined 
   return different.find((row) => widgetsOf(now.lines[row]!).some((item) => isNew(item, row))) ?? different[0];
 }
 
+/**
+ * The widget that is new, has other options, or has moved. `widget` is undefined when some only went, and there is no
+ * answer when the widgets are as they were.
+ */
+export function changedWidget(before: Settings, now: Settings): { widget: string | undefined } | undefined {
+  const rows = ({ lines }: Settings): WidgetItem[][] => Array.from({ length: Math.max(ROWS, lines.length) }, (_, row) => widgetsOf(lines[row] ?? []));
+  const [then, next] = [rows(before), rows(now)];
+  if (JSON.stringify(then) === JSON.stringify(next)) return undefined;
+  const old = new Map(then.flatMap((items, row) => items.map((item) => [item.id, { row, item }] as const)));
+  const all = next.flatMap((items, row) => items.map((item) => ({ row, item })));
+  const changed = all.find(({ item }) => JSON.stringify(old.get(item.id)?.item) !== JSON.stringify(item))
+    ?? all.find(({ row, item }) => old.get(item.id)!.row !== row);
+  if (changed) return { widget: changed.item.id };
+  // Moved inside its row: the one without which the two orders are the same, and of two the one that went further.
+  for (const [row, items] of next.entries()) {
+    const is = items.map(({ id }) => id);
+    const was = then[row]!.map(({ id }) => id).filter((id) => is.includes(id));
+    const way = (id: string): number => Math.abs(is.indexOf(id) - was.indexOf(id));
+    const moved = is.filter((id) => way(id) > 0 && is.filter((other) => other !== id).join() === was.filter((other) => other !== id).join());
+    if (moved.length > 0) return { widget: moved.sort((a, b) => way(b) - way(a))[0] };
+  }
+  return { widget: undefined };
+}
+
 export function withTheme(settings: Settings, theme: string): Settings {
   if (!theme && !settings.powerline.enabled) return settings;
   if (!theme) {

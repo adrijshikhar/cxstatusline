@@ -1,4 +1,5 @@
 ---
+import { createElement } from "react";
 import { Download, Upload } from "lucide-react";
 import { Skeleton } from "./ui/skeleton";
 import { TerminalButton } from "./ui/terminal-button";
@@ -35,6 +36,7 @@ import { TerminalButton } from "./ui/terminal-button";
       </div>
       <div class="actions">
         <TerminalButton id="boot" hidden>Retry</TerminalButton>
+        <TerminalButton id="back" hidden render={createElement("a", { href: "/docs/your-footer/" })}>Back to Your footer</TerminalButton>
         <div class="config-group" role="group" aria-label="Configuration actions">
           <span class="config-bracket" aria-hidden="true">[</span>
           <button type="button" id="import" class="config-btn" title="Import JSON settings">

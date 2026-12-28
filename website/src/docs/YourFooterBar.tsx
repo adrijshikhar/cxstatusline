@@ -1,16 +1,40 @@
 import { Undo2 } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { Settings } from "../../../src/types/Settings";
 import { Button, Go } from "./Button";
-import { FooterRows, isEmpty, visibleRows } from "./Rows";
+import { drawingsOf, FooterRows, isEmpty, PartOfRow, useColumns, visibleRows } from "./Rows";
 import { sample } from "./sample";
-import { undo, useCanUndo, useChangedRow, useYourFooter } from "./use-your-footer";
+import { undo, useCanUndo, useChangedRow, useChangedWidget, useYourFooter } from "./use-your-footer";
+
+/** One row. When the widget that changed last is cut off there, it stands at its end, and the row gives up the room. */
+function BarRow({ settings, row, drawn, widget }: { settings: Settings; row: number; drawn: number; widget: string | undefined }): ReactNode {
+  const cell = useRef<HTMLSpanElement>(null);
+  const ruler = useRef<HTMLSpanElement>(null);
+  const columns = useColumns(cell, ruler);
+  const cut = widget !== undefined && columns ? drawingsOf(settings, sample(), columns)[row]!.hidden.find(({ item, parts }) => item.id === widget && parts.length > 0) : undefined;
+  return (
+    <span className="yf-cell" ref={cell}>
+      <span className="fr-ruler" ref={ruler} />
+      <FooterRows settings={settings} context={sample()} only={drawn} />
+      {cut && <span className="fr-row yf-tail">{cut.parts.map((part, i) => <PartOfRow key={i} part={part} />)}</span>}
+    </span>
+  );
+}
 
 /** The reader's footer at the bottom of every page: the row that changed last, and all of them when pointed at. */
 export function YourFooterBar(): ReactNode {
   const settings = useYourFooter();
   const canUndo = useCanUndo();
   const changed = useChangedRow();
+  const widget = useChangedWidget();
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    // What closes something else with Escape says so.
+    const close = (event: KeyboardEvent): void => { if (event.key === "Escape" && !event.defaultPrevented) setOpen(false); };
+    addEventListener("keydown", close);
+    return () => removeEventListener("keydown", close);
+  }, [open]);
   const bar = useRef<HTMLElement>(null);
   // With every widget hidden, the footer still has one row, which says "codex".
   const visible = visibleRows(settings, sample());
@@ -26,7 +50,7 @@ export function YourFooterBar(): ReactNode {
               {rows.map((row, drawn) => (
                 <span key={row} data-last={row === last || undefined}>
                   <b>Row {row + 1}</b>
-                  <FooterRows settings={settings} context={sample()} only={drawn} />
+                  <BarRow settings={settings} row={row} drawn={drawn} widget={widget} />
                 </span>
               ))}
             </button>
