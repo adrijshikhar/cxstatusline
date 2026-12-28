@@ -1,7 +1,7 @@
 import { mountInkInXterm } from "ink-web";
 import { animate } from "animejs";
 import type React from "react";
-import { TextDraftContext } from "../../src/widgets/shared/text-cursor";
+import { textDraftContext } from "../../src/widgets/shared/text-cursor";
 import { App, cloneSettings } from "../../src/tui/App";
 import { SettingsSchema, type Settings } from "../../src/types/Settings";
 import { migrateSettings } from "../../src/utils/migrations";
@@ -186,6 +186,7 @@ function pickImportFile(): Promise<string | null> {
 }
 
 function editorView() {
+  const TextDraftContext = textDraftContext();
   return (
     <TextDraftContext.Provider value={(changed) => { draft = changed; }}>
       <App settingsPath="browser-memory/settings.json" initialSettings={cloneSettings(savedSettings)} writeSettings={writeSettings} onDirtyChange={(changed) => { dirty = changed; }} onExit={showPreview} pickImportFile={pickImportFile} />

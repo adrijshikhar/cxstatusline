@@ -94,17 +94,23 @@ export function renderTextWithCursor({ text, cursor }: TextCursorState, visible 
     return cursor === text.length ? `${rendered}${visible ? '\x1b[7m \x1b[27m' : ' '}` : rendered;
 }
 
-export const TextDraftContext = createContext<((changed: boolean) => void) | undefined>(undefined);
+// The standalone footer provider imports widgets without React.
+type DraftListener = ((changed: boolean) => void) | undefined;
+let drafts: React.Context<DraftListener> | undefined;
+export const textDraftContext = () => drafts ??= createContext<DraftListener>(undefined);
 
-export function useTextCursor(initialText: string) {
-    const [state, setState] = useState<TextCursorState>({ text: initialText, cursor: initialText.length });
-    const reportDraft = useContext(TextDraftContext);
-    const changed = state.text !== initialText;
+export function useTextDraft(changed: boolean) {
+    const reportDraft = useContext(textDraftContext());
     useEffect(() => {
         if (!changed || !reportDraft) return;
         reportDraft(true);
         return () => reportDraft(false);
     }, [changed, reportDraft]);
+}
+
+export function useTextCursor(initialText: string) {
+    const [state, setState] = useState<TextCursorState>({ text: initialText, cursor: initialText.length });
+    useTextDraft(state.text !== initialText);
     const latestState = useRef(state);
     const cursorVisible = useCursorBlink();
 

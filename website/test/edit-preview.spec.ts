@@ -457,7 +457,7 @@ test("without edit the landing page is as it was, and an untouched editor is lef
 
 test("the link back asks also when a widget's text reads like the main menu", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.addInitScript((key) => localStorage.setItem(key, JSON.stringify({ version: 3, lines: [[{ id: "1", type: "model" }, { id: "2", type: "separator" }, { id: "3", type: "custom-text", customText: "Main Menu" }]] })), storageKey);
+  await page.addInitScript((key) => localStorage.setItem(key, JSON.stringify({ version: 3, lines: [[{ id: "1", type: "model" }, { id: "2", type: "separator" }, { id: "3", type: "custom-text", customText: "Main Menu" }, { id: "4", type: "custom-symbol" }]] })), storageKey);
   const asked: string[] = [];
   page.on("dialog", (dialog) => { asked.push(dialog.message()); void dialog.dismiss(); });
   await page.goto("/?edit#playground");
@@ -469,15 +469,19 @@ test("the link back asks also when a widget's text reads like the main menu", as
   const back = page.getByRole("link", { name: "Back to Your footer" });
   await back.click();
   await expect.poll(() => asked.length).toBe(1);
-  // Cancel the draft, then remove a widget and stay on the list.
-  await terminalKeys(page, ["Escape", "d"]);
+  // The symbol editor holds its own draft until Enter.
+  await terminalKeys(page, ["Escape", "ArrowDown", "ArrowDown", "ArrowDown", "e", "a"]);
+  await expect(page.locator("#terminal .xterm-rows")).toContainText("Enter custom symbol: a");
+  await back.click();
+  await expect.poll(() => asked.length).toBe(2);
+  await terminalKeys(page, ["Escape", "ArrowUp", "ArrowUp", "ArrowUp", "d"]);
   // The accessibility live region can still contain the previous menu.
   const rows = page.locator("#terminal .xterm-rows");
   await expect(rows).toContainText("Custom Text (Main Menu)");
   await expect(rows).toContainText("▶ Separator");
   await expect(rows).not.toContainText("Exit Without Saving");
   await page.getByRole("link", { name: "Back to Your footer" }).click();
-  await expect.poll(() => asked.length).toBe(2);
+  await expect.poll(() => asked.length).toBe(3);
 });
 
 test("an editor that opens by itself still says that the saved settings could not be read", async ({ page }) => {

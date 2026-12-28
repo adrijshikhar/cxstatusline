@@ -11,6 +11,7 @@ import type {
 } from '../../types/Widget';
 import { shouldInsertInput } from '../../utils/input-guards';
 import { BlinkingCursor } from './BlinkingCursor';
+import { useTextDraft } from './text-cursor';
 
 export interface NumericEditorOptions {
     field: 'maxWidth' | 'refreshMs';
@@ -34,6 +35,7 @@ const NumericEditor: React.FC<WidgetEditorProps & { options: NumericEditorOption
     const { field, prompt, hint } = options;
     const initialValue = widget[field]?.toString() ?? '';
     const [value, setValue] = useState(initialValue);
+    useTextDraft(value !== initialValue);
 
     useInput((input, key) => {
         if (key.return) {
