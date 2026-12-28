@@ -33,7 +33,8 @@ import { SoundToggle } from "./SoundToggle";
       const query = target.value.trim();
       // The results follow the typing a moment later.
       for (let waited = 0; waited < 10_000 && query !== "" && query === target.value.trim() && document.activeElement === target; waited += 50) {
-        if (settled(box, query)) return results(box)[0]?.click();
+        const first = settled(box, query) ? results(box)[0] : undefined;
+        if (first) return first.click();
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
     }

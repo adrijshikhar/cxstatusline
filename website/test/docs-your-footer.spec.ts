@@ -182,24 +182,17 @@ test("the list of widgets is searched by typing, and works by keyboard alone", a
   await expect(pieces(page, 1).last()).toHaveText("Git Branch");
 });
 
-test("keys pressed before the search field has the focus are not lost", async ({ page }) => {
-  await page.addInitScript(() => {
-    const focus = HTMLElement.prototype.focus;
-    HTMLElement.prototype.focus = function (options) {
-      if (this.getAttribute("aria-label")?.startsWith("Search:")) addEventListener("focus-now", () => focus.call(this, options), { once: true });
-      else focus.call(this, options);
-    };
-  });
+test("the first letter on the closed list is in the search field already, so none is lost", async ({ page }) => {
   await open(page);
+  const before = await pieces(page, 1).count();
   await page.locator(".yf-tools").getByRole("combobox", { name: "Add a widget" }).focus();
-  await page.keyboard.type("branchzzz");
-  for (let i = 0; i < 3; i++) await page.keyboard.press("Backspace");
-  const search = page.getByRole("combobox", { name: "Search: Add a widget" });
-  await expect(search).not.toBeFocused();
-  await page.evaluate(() => dispatchEvent(new Event("focus-now")));
-  await expect(search).toBeFocused();
-  await expect(search).toHaveValue("branch");
-  await expect(page.getByRole("option")).toHaveText([/^Git Branch/]);
+  const focused = page.evaluate(() => new Promise((done) => addEventListener("keydown", () => done(document.activeElement?.getAttribute("aria-label")), { once: true })));
+  await page.keyboard.type("branch");
+  expect(await focused).toBe("Search: Add a widget");
+  await expect(page.getByRole("combobox", { name: "Search: Add a widget" })).toHaveValue("branch");
+  await expect(page.getByRole("option", { name: /^Git Branch/ })).toHaveAttribute("data-highlighted", "");
+  await page.keyboard.press("Enter");
+  await expect(pieces(page, 1)).toHaveCount(before + 1);
 });
 
 test("a time zone is chosen from a list, whose letters are not taken for keys of the widget", async ({ page }) => {

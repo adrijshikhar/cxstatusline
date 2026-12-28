@@ -519,6 +519,12 @@ test("the search finds a widget", async ({ page }) => {
 
 test("Enter right after typing opens the result for these words", async ({ page }) => {
   test.skip(process.env.PLAYWRIGHT_MODE === "dev", "the search index is made by the build");
+  // The number of results is there before the results are.
+  await page.route("**/pagefind/fragment/**", async (route) => {
+    await expect(page.locator(".pagefind-ui__message")).toHaveText(/for weekday$/);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await route.continue();
+  });
   await open(page, "/docs/");
   await page.keyboard.press("/");
   await expect(page.getByRole("dialog").getByPlaceholder("Search")).toBeFocused();
