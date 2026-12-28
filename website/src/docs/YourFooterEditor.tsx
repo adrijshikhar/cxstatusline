@@ -29,6 +29,7 @@ export function YourFooterEditor({ children }: { children?: ReactNode }): ReactN
   const settings = useYourFooter();
   const canUndo = useCanUndo();
   const all = settings.lines.flatMap(widgetsOf);
+  const [movingId, setMovingId] = useState<string>();
   const [chosen, setChosen] = useState<string>();
   const selected = chosen !== undefined && find(settings, chosen) ? chosen : all[0]?.id;
   const at = selected !== undefined ? find(settings, selected) : undefined;
@@ -65,6 +66,7 @@ export function YourFooterEditor({ children }: { children?: ReactNode }): ReactN
     const active = document.activeElement!;
     const step = undo();
     if (!step) return;
+    setMovingId(undefined);
     say("Undone");
     if (step.widget === undefined) return;
     setChosen(step.widget);
@@ -118,7 +120,7 @@ export function YourFooterEditor({ children }: { children?: ReactNode }): ReactN
           </div>
           {taken && taken.command === commandOf(settings) && <Copied ok={taken.ok} />}
         </div>
-        <RowsEditor settings={settings} context={sample()} selected={selected} onSelect={setChosen} onRemove={take} focusNext={focusRow} lifting={lifting} say={say} board={board} />
+        <RowsEditor movingId={movingId} setMovingId={setMovingId} settings={settings} context={sample()} selected={selected} onSelect={setChosen} onRemove={take} focusNext={focusRow} lifting={lifting} say={say} board={board} />
         <p className="sr-only" aria-live="polite">{copied.command ?? said}</p>
         {at && (
           <KeyRow key={at.item.id} item={at.item} onChange={(next) => changeFooter((now) => replace(now, next))}

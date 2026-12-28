@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
 import type { RenderContext } from "../../../src/types/RenderContext";
 import type { Settings } from "../../../src/types/Settings";
@@ -39,8 +39,9 @@ export function moveWidget(id: string, { row, index }: Place, say: (text: string
 }
 
 /** The footer itself. A widget is chosen by a click, and dragged, or moved as in the editor: Enter, arrows, Enter. */
-export function RowsEditor({ settings, context, selected, onSelect, onRemove, focusNext, lifting, say, board }: {
+export function RowsEditor({ settings, context, selected, movingId, setMovingId, onSelect, onRemove, focusNext, lifting, say, board }: {
   settings: Settings; context: RenderContext; selected: string | undefined; onSelect(id: string | undefined): void; onRemove(id: string): void;
+  movingId: string | undefined; setMovingId(id: string | undefined): void;
   focusNext: RefObject<boolean>; lifting: Lifting; say(text: string): void; board: RefObject<HTMLDivElement | null>;
 }): ReactNode {
   const line = useRef<HTMLDivElement>(null);
@@ -48,7 +49,6 @@ export function RowsEditor({ settings, context, selected, onSelect, onRemove, fo
   const beforeMove = useRef<ReturnType<typeof mark>>(undefined);
   const hasFocus = useRef(false);
   /** A move is of one widget. It ends when another one is chosen, also by Undo. */
-  const [movingId, setMovingId] = useState<string>();
   const moving = movingId !== undefined && movingId === selected;
   // Over for good: choosing the widget again does not take it up.
   useEffect(() => { if (movingId !== selected) setMovingId(undefined); }, [selected]);

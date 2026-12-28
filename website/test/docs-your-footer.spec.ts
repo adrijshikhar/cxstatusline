@@ -747,6 +747,16 @@ test("Undo chooses the widget it brings back, and the keyboard goes to it", asyn
   await expect(piece(page, "Model")).toHaveAttribute("aria-pressed", "true");
   await expect(piece(page, "Model")).toBeFocused();
 
+  // Undo ends a move even if it keeps the same widget selected.
+  await page.keyboard.press("r");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Control+z");
+  await expect(page.locator(".st-how")).not.toContainText("Arrow keys move it");
+  await page.keyboard.press("Control+z");
+  await page.keyboard.press("Escape");
+  await expect(line(page, 1)).toHaveText(/^Model: GPT/);
+
   // The button keeps the focus it is clicked with.
   await piece(page, "Context Bar").click();
   await page.keyboard.press("Delete");

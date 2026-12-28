@@ -399,6 +399,7 @@ test("with edit in the address the editor is open, once, and a link leads back",
   await expect(page.locator("#terminal")).toContainText("Main Menu", { timeout: 15_000 });
   await expect(page.locator("#terminal .xterm-helper-textarea")).toBeFocused();
   await expect(page.locator("#terminal .xterm")).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("#terminal .xterm-rows")).toContainText("Main Menu");
   const back = page.getByRole("link", { name: "Back to Your footer" });
   await expect(back).toHaveAttribute("href", "/docs/your-footer/");
   // Closed again, a resize does not open it.
@@ -419,7 +420,7 @@ test("the link back asks before it gives up what is not saved", async ({ page })
   await page.setViewportSize({ width: 1440, height: 900 });
   const asked: string[] = [];
   let answer = false;
-  page.on("dialog", (dialog) => { asked.push(dialog.message()); void (answer ? dialog.accept() : dialog.dismiss()); });
+  page.on("dialog", (dialog) => { asked.push(dialog.type() === "confirm" ? dialog.message() : dialog.type()); void (answer ? dialog.accept() : dialog.dismiss()); });
   await page.goto("/?edit#playground");
   await expect(page.locator("#terminal")).toContainText("Main Menu", { timeout: 15_000 });
   await expect(page.locator("#terminal")).not.toHaveAttribute("inert", "");
@@ -434,6 +435,7 @@ test("the link back asks before it gives up what is not saved", async ({ page })
   const back = page.getByRole("link", { name: "Back to Your footer" });
   await back.click();
   await expect.poll(() => asked.length).toBe(2);
+  expect(asked[1]).toBe("beforeunload");
   await expect(page).toHaveURL(/\?edit/);
   answer = true;
   await back.click();
@@ -461,15 +463,21 @@ test("the link back asks also when a widget's text reads like the main menu", as
   await page.goto("/?edit#playground");
   await expect(page.locator("#terminal")).toContainText("Exit Without Saving", { timeout: 15_000 });
   await expect(page.locator("#terminal")).not.toHaveAttribute("inert", "");
-  // A widget is removed, and the editor stays on the list of widgets.
-  await terminalKeys(page, ["Enter", "Enter", "d"]);
+  // A label that has not been submitted yet must survive a cancelled navigation.
+  await terminalKeys(page, ["Enter", "Enter", "e", "x"]);
+  await expect(page.locator("#terminal .xterm-rows")).toContainText("Model: x");
+  const back = page.getByRole("link", { name: "Back to Your footer" });
+  await back.click();
+  await expect.poll(() => asked.length).toBe(1);
+  // Cancel the draft, then remove a widget and stay on the list.
+  await terminalKeys(page, ["Escape", "d"]);
   // The accessibility live region can still contain the previous menu.
   const rows = page.locator("#terminal .xterm-rows");
   await expect(rows).toContainText("Custom Text (Main Menu)");
   await expect(rows).toContainText("▶ Separator");
   await expect(rows).not.toContainText("Exit Without Saving");
   await page.getByRole("link", { name: "Back to Your footer" }).click();
-  await expect.poll(() => asked.length).toBe(1);
+  await expect.poll(() => asked.length).toBe(2);
 });
 
 test("an editor that opens by itself still says that the saved settings could not be read", async ({ page }) => {

@@ -1,5 +1,8 @@
 import type { Key } from 'ink';
 import {
+    createContext,
+    useContext,
+    useEffect,
     useRef,
     useState
 } from 'react';
@@ -91,8 +94,17 @@ export function renderTextWithCursor({ text, cursor }: TextCursorState, visible 
     return cursor === text.length ? `${rendered}${visible ? '\x1b[7m \x1b[27m' : ' '}` : rendered;
 }
 
+export const TextDraftContext = createContext<((changed: boolean) => void) | undefined>(undefined);
+
 export function useTextCursor(initialText: string) {
     const [state, setState] = useState<TextCursorState>({ text: initialText, cursor: initialText.length });
+    const reportDraft = useContext(TextDraftContext);
+    const changed = state.text !== initialText;
+    useEffect(() => {
+        if (!changed || !reportDraft) return;
+        reportDraft(true);
+        return () => reportDraft(false);
+    }, [changed, reportDraft]);
     const latestState = useRef(state);
     const cursorVisible = useCursorBlink();
 

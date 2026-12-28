@@ -97,6 +97,7 @@
   font-size: 1rem;
   line-height: 1.3;
 }
+.terminal-window.editing #playground { flex: 1; }
 .terminal-window.editing .terminal-shell {
   flex: 1 1 auto;
   min-height: 0;

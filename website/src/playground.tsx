@@ -1,6 +1,7 @@
 import { mountInkInXterm } from "ink-web";
 import { animate } from "animejs";
 import type React from "react";
+import { TextDraftContext } from "../../src/widgets/shared/text-cursor";
 import { App, cloneSettings } from "../../src/tui/App";
 import { SettingsSchema, type Settings } from "../../src/types/Settings";
 import { migrateSettings } from "../../src/utils/migrations";
@@ -19,6 +20,7 @@ const cameToEdit = new URLSearchParams(window.location.search).has("edit");
 /** Until the editor they came for has been brought into view. */
 let arriving = cameToEdit;
 let dirty = false;
+let draft = false;
 const status = document.querySelector<HTMLElement>("#status")!;
 const skeleton = document.querySelector<HTMLElement>("#playground-skeleton")!;
 const terminalElement = document.querySelector<HTMLElement>("#terminal")!;
@@ -184,7 +186,11 @@ function pickImportFile(): Promise<string | null> {
 }
 
 function editorView() {
-  return <App settingsPath="browser-memory/settings.json" initialSettings={cloneSettings(savedSettings)} writeSettings={writeSettings} onDirtyChange={(changed) => { dirty = changed; }} onExit={showPreview} pickImportFile={pickImportFile} />;
+  return (
+    <TextDraftContext.Provider value={(changed) => { draft = changed; }}>
+      <App settingsPath="browser-memory/settings.json" initialSettings={cloneSettings(savedSettings)} writeSettings={writeSettings} onDirtyChange={(changed) => { dirty = changed; }} onExit={showPreview} pickImportFile={pickImportFile} />
+    </TextDraftContext.Provider>
+  );
 }
 
 function mountView(element: React.ReactElement, onReady: () => void): void {
@@ -206,6 +212,13 @@ function mountView(element: React.ReactElement, onReady: () => void): void {
     },
     onReady,
   });
+  // ink-web assumes 17px rows. Use the rendered cell height before Ink draws the menu.
+  if (view === "editor") {
+    const { term } = mounted;
+    const screen = terminalElement.querySelector<HTMLElement>(".xterm-screen")!;
+    const height = terminalElement.getBoundingClientRect().bottom - screen.getBoundingClientRect().top;
+    if (screen.clientHeight > height && height > 0) term.resize(term.cols, Math.max(1, Math.floor(height * term.rows / screen.clientHeight)));
+  }
   // Fit xterm before Ink's first render so both start with the same column count.
   window.dispatchEvent(new Event("resize"));
   attachTerminalFocusHandler();
@@ -296,7 +309,7 @@ async function handleImport(): Promise<void> {
     const migration = migrateSettings(raw);
     if (migration.unknownVersion) throw new Error("Unsupported settings version");
     const validated = SettingsSchema.parse(migration.settings);
-    if (view === "editor" && dirty && !window.confirm("Discard unsaved changes and import this layout?")) return;
+    if (view === "editor" && (dirty || draft) && !window.confirm("Discard unsaved changes and import this layout?")) return;
     savedSettings = persistSettings(window.localStorage, validated);
     hasSavedSettings = true;
     downloadButton.disabled = false;
@@ -314,7 +327,7 @@ async function handleImport(): Promise<void> {
 
 // The browser handles the return link, Back and reload with the same prompt.
 window.addEventListener("beforeunload", (event) => {
-  if (view === "editor" && dirty) event.preventDefault();
+  if (view === "editor" && (dirty || draft)) event.preventDefault();
 });
 
 function followStorage(): void {
