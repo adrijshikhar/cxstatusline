@@ -68,7 +68,7 @@
 /* Its text, not its invisible edge, lines up with what is above and below. */
 .ex-foot > .btn.quiet, .kr-name > .btn.quiet { margin-inline-end: -0.6rem; }
 /* One of three */
-.seg { display: inline-flex; overflow: hidden; border: 1px solid var(--edge); border-radius: var(--radius-control); background: var(--raised); }
+.seg { display: inline-flex; flex: none; overflow: hidden; border: 1px solid var(--edge); border-radius: var(--radius-control); background: var(--raised); }
 .seg button { height: calc(var(--control-height) - 2px); padding: 0 0.75rem; border: 0; background: none; color: var(--sl-color-text); font: var(--text-control)/1 var(--sl-font); white-space: nowrap; cursor: pointer; }
 .seg button + button { border-inline-start: 1px solid var(--edge); }
 .seg button:hover { background: var(--raised-hover); color: var(--sl-color-white); }
@@ -246,6 +246,7 @@
 .kr-field input:focus-visible, .yf-rows:focus-visible, .seg button:focus-visible { outline-offset: -2px; border-radius: var(--radius-control); }
 .kr-key:focus-visible { outline-offset: 0; }
 html { scroll-padding-bottom: calc(var(--bar-height) + 1.25rem); }
+html:has(.yf-rows[aria-expanded="true"]) { scroll-padding-bottom: 6.75rem; }
 
 .btn, .pk-trigger, .re-piece, .seg button, .sound-toggle, .tl button, .wl a, .go { transition: border-color 0.12s ease-out, background-color 0.12s ease-out, color 0.12s ease-out; }
 @media (prefers-reduced-motion: reduce) { .btn, .pk-trigger, .pk-trigger svg, .pk-popup, .re-piece, .seg button, .sound-toggle, .tl button, .wl a, .go, .kr-key kbd { transition: none; } }
@@ -260,8 +261,11 @@ html { scroll-padding-bottom: calc(var(--bar-height) + 1.25rem); }
   .ex-foot { column-gap: 0.5rem; }
   .ex-rows { flex: 1 1 15rem; justify-content: space-between; }
   .ex-rows > span { line-height: 1.3; }
-  .ex-foot > .btn.quiet { justify-content: center; width: 2.75rem; margin: 0; padding: 0; }
-  .ex-foot > .btn.quiet span { display: none; }
+  /* Room for the names: the bin says enough. */
+  :is(.ex-foot, .kr-name) > .btn.quiet { justify-content: center; width: 2.75rem; margin-inline: auto -0.6rem; padding: 0; }
+  :is(.ex-foot, .kr-name) > .btn.quiet span { display: none; }
+  .kr-name { flex-wrap: nowrap; }
+  .kr-name:has(> .btn) small { display: none; }
 }
 /* The landing page has its editor from this width on. */
 @media (max-width: 768px) { .yf-full { display: none; } }

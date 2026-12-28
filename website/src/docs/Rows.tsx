@@ -62,13 +62,20 @@ const needsWidth = ({ flexMode, lines }: Settings): boolean => flexMode !== "ful
 
 export const isEmpty = ({ lines }: Settings): boolean => lines.every((row) => row.length === 0);
 
-/** The footer as Codex draws it in a terminal as wide as this box, or `whole`. `about` gets the width when something was cut. */
-export function FooterRows({ settings, context, whole, about }: { settings: Settings; context: RenderContext; whole?: boolean; about?: (columns: number) => ReactNode }): ReactNode {
+/** The rows of the layout that show something. */
+export const visibleRows = (settings: Settings, context: RenderContext): number[] => settings.lines.flatMap((row, i) =>
+  (row.length > 0 && renderStatusLines({ ...settings, lines: [row] }, context).join("") !== "codex" ? [i] : []));
+
+/**
+ * The footer as Codex draws it in a terminal as wide as this box, or `whole`. `about` gets the width when something was
+ * cut. `only` is one of the rows that are drawn: its colors can depend on the rows before it.
+ */
+export function FooterRows({ settings, context, whole, only, about }: { settings: Settings; context: RenderContext; whole?: boolean; only?: number; about?: (columns: number) => ReactNode }): ReactNode {
   const box = useRef<HTMLDivElement>(null);
   const ruler = useRef<HTMLSpanElement>(null);
   const columns = useColumns(box, ruler);
   const terminalWidth = needsWidth(settings) ? (columns ?? UNKNOWN_WIDTH) + MARGIN : null;
-  const rows = renderStatusLines(settings, { ...context, terminalWidth, flexMarker: FLEX_MARKER }).map(partsOf);
+  const rows = renderStatusLines(settings, { ...context, terminalWidth, flexMarker: FLEX_MARKER }).map(partsOf).filter((_, i) => only === undefined || i === only);
   const shown = columns === undefined || whole ? rows : rows.map((parts) => fit(parts, columns));
   const isCut = JSON.stringify(shown) !== JSON.stringify(rows);
   return (

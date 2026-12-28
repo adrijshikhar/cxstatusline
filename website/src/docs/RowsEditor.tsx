@@ -157,7 +157,7 @@ export function RowsEditor({ settings, selected, onSelect, onRemove, focusNext }
 
   const dragged = drag && (drag.to || (drag.lifted && lifted.current)) && find(settings, drag.id)?.item;
   return (
-    <div className="re" ref={board}>
+    <div className="re" ref={board} onBlur={({ relatedTarget }) => { if (relatedTarget && !board.current!.contains(relatedTarget)) setMoving(false); }}>
       {rows.map((items, row) => (
         <div className="re-lane" key={row}>
           <span className="re-row">Row {row + 1}</span>

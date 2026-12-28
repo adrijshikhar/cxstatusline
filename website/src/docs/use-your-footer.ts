@@ -9,6 +9,8 @@ const UNDO_STEPS = 100;
 let current: Settings | undefined;
 let past: readonly Settings[] = [];
 let lastRow = 0;
+/** Counts what other tabs have changed. */
+let fromOutside = 0;
 const listeners = new Set<() => void>();
 const tell = (): void => listeners.forEach((listener) => listener());
 
@@ -17,6 +19,7 @@ function read(): Settings {
 }
 
 function write(settings: Settings): void {
+  lastRow = changedRow(current ?? read(), settings) ?? lastRow;
   current = settings;
   // Without storage the footer lasts until the page is left.
   try { current = persistSettings(window.localStorage, settings); } catch { /* private mode, or full */ }
@@ -25,7 +28,10 @@ function write(settings: Settings): void {
 
 function onStorage(event: StorageEvent): void {
   if (event.key !== STORAGE_KEY && event.key !== null) return;
-  current = undefined;
+  const before = current ?? DEFAULT_SETTINGS;
+  current = read();
+  lastRow = changedRow(before, current) ?? lastRow;
+  fromOutside++;
   past = [];
   tell();
 }
@@ -48,17 +54,17 @@ export function changeFooter(change: (settings: Settings) => Settings): void {
   const before = (current ??= read());
   const next = change(before);
   if (next === before) return;
-  lastRow = changedRow(before, next) ?? lastRow;
   past = [...past.slice(1 - UNDO_STEPS), before];
   write(next);
 }
 
 /** Where to come back to when something in several steps is given up. */
-export const mark = (): { settings: Settings; past: readonly Settings[] } => ({ settings: current ??= read(), past });
-export function goBackTo({ settings, past: before }: ReturnType<typeof mark>): void {
+export const mark = (): { settings: Settings; past: readonly Settings[]; fromOutside: number } => ({ settings: current ??= read(), past, fromOutside });
+export function goBackTo(then: ReturnType<typeof mark>): void {
   // Not when another tab has changed the footer since.
-  if (past[before.length] !== settings) return;
-  past = before;
+  if (then.fromOutside !== fromOutside || then.settings === current) return;
+  const { settings } = then;
+  past = then.past;
   write(settings);
 }
 

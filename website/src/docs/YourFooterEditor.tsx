@@ -40,7 +40,7 @@ function Take({ settings }: { settings: Settings }): ReactNode {
   const empty = isEmpty(settings);
   function say(what: typeof said): void {
     setSaid(what);
-    setTimeout(() => setSaid({}), SAID_MS);
+    setTimeout(() => setSaid((now) => (now === what ? {} : now)), SAID_MS);
   }
   function download(): void {
     const url = URL.createObjectURL(new Blob([fileOf(settings)], { type: "application/json" }));

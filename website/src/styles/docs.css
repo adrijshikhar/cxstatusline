@@ -64,6 +64,8 @@ site-search > button[data-open-modal] > kbd::after { content: "/"; }
 .sidebar-content { display: block; height: auto; padding: 1.75rem 0 calc(var(--bar-height) + 1.5rem) 1.5rem; }
 .sidebar-pane { scroll-padding-block: 1rem calc(var(--bar-height) + 1.5rem); scrollbar-width: none; }
 .right-sidebar-panel .sl-container { width: auto; }
+/* The list follows what it can measure, and Astro gives its islands no box. */
+.sl-markdown-content > astro-island { display: block; }
 starlight-toc h2#starlight__on-this-page { margin-bottom: 0.5rem; line-height: 1.65; color: var(--sl-color-white); font-size: var(--text-small); font-weight: 600; }
 starlight-toc a { padding: 0.2rem 0 !important; font-size: var(--text-small); line-height: 1.65; }
 

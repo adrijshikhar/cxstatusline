@@ -89,6 +89,18 @@ test("Escape gives up a move, and leaves nothing to undo", async ({ page }) => {
   await expect(page.locator(".yf-tools").getByRole("button", { name: "Undo" })).toBeDisabled();
 });
 
+test("a move ends when the reader goes on to something else, so Escape takes back nothing more", async ({ page }) => {
+  await open(page);
+  await piece(page, "Weekly Reset Timer").focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await choose(page, /theme/, "Nord");
+  await piece(page, "Weekly Reset Timer").focus();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".ex > .fr .fr-shape").first()).toBeVisible();
+  await expect(pieces(page, 2).nth(1)).toHaveText("Weekly Reset Timer");
+});
+
 test("removing a widget leaves the focus on the next one", async ({ page }) => {
   await open(page);
   const start = await pieces(page, 1).allTextContents();
@@ -171,8 +183,8 @@ test("copy gives the same settings as the file, and says when it cannot", async 
   const copy = page.locator(".yf-take .btn").nth(1);
   await copy.click();
   await expect(copy).toHaveText("Copied");
-  expect(parseSettings(await page.evaluate(() => navigator.clipboard.readText()))).toEqual(await downloaded(page));
-  await expect(page.locator(".yf-take .btn").first()).toHaveText("Downloaded cxstatusline.json");
+  const [file] = await Promise.all([downloaded(page), expect(page.locator(".yf-take .btn").first()).toHaveText("Downloaded cxstatusline.json")]);
+  expect(parseSettings(await page.evaluate(() => navigator.clipboard.readText()))).toEqual(file);
   await expect(copy).toHaveText("Copy settings");
   await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error("no")); });
   await page.getByRole("button", { name: "Copy settings" }).click();

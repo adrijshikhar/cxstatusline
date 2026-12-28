@@ -1,7 +1,7 @@
 import { Undo2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button, Go } from "./Button";
-import { FooterRows, isEmpty } from "./Rows";
+import { FooterRows, isEmpty, visibleRows } from "./Rows";
 import { sample } from "./sample";
 import { undo, useCanUndo, useChangedRow, useYourFooter } from "./use-your-footer";
 
@@ -11,7 +11,9 @@ export function YourFooterBar(): ReactNode {
   const canUndo = useCanUndo();
   const changed = useChangedRow();
   const [open, setOpen] = useState(false);
-  const rows = settings.lines.flatMap((row, i) => (row.length > 0 ? [i] : []));
+  // With every widget hidden, the footer still has one row, which says "codex".
+  const visible = visibleRows(settings, sample());
+  const rows = visible.length > 0 ? visible : [0];
   const last = rows.includes(changed) ? changed : rows[0];
   return (
     <aside className="yf-bar not-content" aria-label="Your footer">
@@ -20,10 +22,10 @@ export function YourFooterBar(): ReactNode {
           ? <p className="yf-none">Your footer is empty. Add a widget from any example.</p>
           : (
             <button type="button" className="yf-rows" aria-expanded={open} aria-label={open ? "Show one row" : "Show all rows"} onClick={() => setOpen(!open)}>
-              {rows.map((row) => (
+              {rows.map((row, drawn) => (
                 <span key={row} data-last={row === last || undefined}>
                   <b>Row {row + 1}</b>
-                  <FooterRows settings={{ ...settings, lines: settings.lines.map((items, i) => (i === row ? items : [])) }} context={sample()} />
+                  <FooterRows settings={settings} context={sample()} only={drawn} />
                 </span>
               ))}
             </button>

@@ -261,6 +261,34 @@ test("the bar shows the row that changed, and all rows when pointed at or opened
   for (const row of [0, 1, 2]) await expect(rows.nth(row)).toBeVisible();
 });
 
+test("the bar goes back to the row an undo restores, and follows other tabs", async ({ page, context }) => {
+  await open(page);
+  const last = bar(page).locator(".yf-rows [data-last] b");
+  await example(page, "Git Branch").getByRole("button", { name: "Row 3" }).click();
+  await expect(last).toHaveText("Row 3");
+  await bar(page).getByRole("button", { name: "Undo" }).click();
+  await expect(last).toHaveText("Row 1");
+  const other = await context.newPage();
+  await open(other);
+  await example(other, "Git Root Dir").getByRole("button", { name: "Row 2" }).click();
+  await expect(last).toHaveText("Row 2");
+});
+
+test("the bar has the colors of the whole footer, also with a theme that goes on from row to row", async ({ page }) => {
+  await page.addInitScript(([key, value]) => localStorage.setItem(key!, value!), [STORAGE_KEY, JSON.stringify({
+    version: 3, lines: [[{ id: "1", type: "model" }], [{ id: "2", type: "custom-text" }], [{ id: "3", type: "version" }]],
+    powerline: { enabled: true, theme: "nord", continueThemeAcrossLines: true },
+  })]);
+  await open(page);
+  const colors = (row: string) => page.locator(row).evaluateAll((rows) => rows.map((each) => getComputedStyle(each.querySelector(".fr-block")!).backgroundColor));
+  const inBar = await colors(".yf-bar .fr-row");
+  await expect(bar(page).locator(".yf-rows b")).toHaveText(["Row 1", "Row 3"]);
+  await page.goto("/docs/your-footer/");
+  await expect(page.locator(".ex > .fr .fr-row")).toHaveCount(2);
+  expect(inBar).toEqual(await colors(".ex > .fr .fr-row"));
+  expect(new Set(inBar).size).toBe(2);
+});
+
 test("an example is four stops of the Tab key, with arrows between the keys", async ({ page }) => {
   await open(page);
   const branch = example(page, "Git Branch");
@@ -296,6 +324,22 @@ test("a slash opens the search, but not while something is typed", async ({ page
   await page.keyboard.press("Escape");
   await page.keyboard.press("/");
   await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+test("the list of headings follows the page, also inside an example", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, "/docs/widgets/usage-limits/");
+  for (const name of ["5h Usage", "Weekly Usage", "Weekly Reset Timer"]) {
+    await example(page, name).evaluate((box) => scrollTo(0, box.getBoundingClientRect().top + scrollY - 100));
+    await expect(page.locator('starlight-toc a[aria-current="true"]')).toHaveText(name);
+  }
+});
+
+test("on a phone no control of an example is cut off", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await open(page);
+  const cut = await page.locator(".ex-foot, .seg, .kr-name").evaluateAll((all) => all.filter((box) => box.scrollWidth > box.clientWidth + 1).map((box) => box.textContent));
+  expect(cut).toEqual([]);
 });
 
 test("the whole card of a widget leads to it", async ({ page }) => {
