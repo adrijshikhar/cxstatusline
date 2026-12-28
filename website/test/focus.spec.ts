@@ -155,6 +155,20 @@ test("a field with a wrong value has one highlight, its border", async ({ page }
   await expect(field).toHaveCSS("outline-color", "rgba(0, 0, 0, 0)");
 });
 
+for (const name of ["Default", "One row"]) {
+  test(`the segment "${name}" shows the focus with its own inner edge, not with another fill`, async ({ page }) => {
+    await open(page, "/docs/your-footer/");
+    const segment = page.locator(".st-top .seg").getByRole("button", { name, exact: true });
+    const look = () => segment.evaluate((button) => [getComputedStyle(button).backgroundColor, getComputedStyle(button).boxShadow]);
+    const [fill, edge] = await look();
+    expect(edge).toBe("none");
+    await page.keyboard.press("Shift");
+    await segment.focus();
+    await expect(segment).toHaveCSS("box-shadow", "rgb(125, 211, 252) 0px 0px 0px 1px inset");
+    expect((await look())[0]).toBe(fill);
+  });
+}
+
 test("a focused link of the sidebar can be read on its tint", async ({ page }) => {
   await open(page, "/docs/");
   const link = page.locator(".side-group a:not([aria-current])").first();

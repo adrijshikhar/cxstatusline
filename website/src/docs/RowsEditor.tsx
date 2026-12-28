@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
 import { FLEX_MARKER } from "../../../src/native/sgr";
 import type { RenderContext } from "../../../src/types/RenderContext";
 import type { Settings } from "../../../src/types/Settings";
@@ -12,6 +13,7 @@ import type { Lifting, Place } from "./use-lift";
 import { find, move, ROWS, widgetsOf } from "./your-footer";
 
 const ARROWS: Record<string, readonly [row: number, column: number]> = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] };
+const MOVES: readonly (readonly [Direction, typeof ArrowLeft])[] = [["left", ArrowLeft], ["right", ArrowRight], ["up", ArrowUp], ["down", ArrowDown]];
 /** With less than this left of it, a widget is easier to choose below its row. */
 const ENOUGH_COLUMNS = 6;
 /** "…" and a space, before the first widget that was cut off. */
@@ -88,6 +90,7 @@ export function RowsEditor({ settings, context, selected, onSelect, onRemove, fo
   const lanes = useDrawings(settings, context, columns);
   const rows = Array.from({ length: ROWS }, (_, row) => widgetsOf(settings.lines[row] ?? []));
   const { lift, handlers } = lifting;
+  const chosen = selected !== undefined && find(settings, selected) ? selected : undefined;
 
   useLayoutEffect(() => {
     // A widget that goes to another row, or below it, is a new element and has lost the focus.
@@ -185,7 +188,16 @@ export function RowsEditor({ settings, context, selected, onSelect, onRemove, fo
           </div>
         ))}
       </div>
-      {isCut && columns !== undefined && <p className="st-about">… stands for what a terminal of {columns + MARGIN} columns cuts off. You can still change it here.</p>}
+      {chosen && (
+        <div className="st-move with-finger" role="group" aria-label="Move">
+          <span>Move</span>
+          {MOVES.map(([direction, Icon]) => {
+            const to = step(settings, chosen, direction);
+            return <button key={direction} type="button" aria-label={`Move ${direction}`} aria-disabled={!to || undefined} onClick={() => { if (!to) return; onSelect(chosen); moveWidget(chosen, to, say); }}><Icon size={18} aria-hidden /></button>;
+          })}
+        </div>
+      )}
+      {isCut && columns !== undefined && <p className="st-about">… stands for what a terminal of {columns + MARGIN} columns cuts off.<span className="with-keyboard"> You can still change it here.</span></p>}
       <p className="st-how">
         {rows.flat().length === 0 ? "Your footer is empty. Add a widget below." : moving ? "Arrow keys move it, also to another row. Enter to finish, Escape to put it back." : <><span className="with-keyboard">Click a widget to change it. Drag it to move it, or press Enter and use the arrow keys. Delete removes it.</span><span className="with-finger">Tap a widget to change it. Hold and drag it to move it.</span></>}
       </p>

@@ -99,8 +99,10 @@ test("what does not fit stands below its row, and can be chosen and moved", asyn
   await expect(line(page, 1)).toHaveText(/^Model: .*…\s*$/);
   const below = page.locator(".st-lane").first().locator(".st-rest .st-piece");
   await expect(below.last()).toHaveAttribute("aria-label", "Current Working Dir");
-  await expect(page.locator(".st-about")).toHaveText(/a terminal of \d+ columns cuts off/);
+  await expect(page.locator(".st-about")).toHaveText(/a terminal of \d+ columns cuts off\. You can still change it here\.$/, { useInnerText: true });
+  await expect(page.locator(".st-rows")).toHaveCSS("border-bottom-width", "0px");
   await below.last().click();
+  await expect(page.locator(".st-move")).toBeHidden();
   await expect(page.getByRole("group", { name: "Keys of Current Working Dir" })).toBeVisible();
   await page.keyboard.press("Enter");
   await page.keyboard.press("Home");
@@ -157,6 +159,94 @@ test("a move ends when the reader goes on to something else, so Escape takes bac
   await expect(line(page, 1).locator(".fr-shape").first()).toBeVisible();
   expect((await names(page, 2))[1]).toBe("Weekly Reset Timer");
 });
+
+test("an added widget says for a moment to which row it went", async ({ page }) => {
+  await open(page);
+  const badge = (name: string) => add(page, name).locator("small");
+  const height = async (name: string) => (await add(page, name).boundingBox())!.height;
+  const look = (name: string) => badge(name).evaluate((small) => getComputedStyle(small).backgroundColor);
+  await expect(badge("Model")).toHaveText("Row 1");
+  const [usual, tall] = [await look("Model"), await height("Model")];
+  // Model is in the first row already, and the new one goes to the second.
+  await piece(page, "Weekly Usage").click();
+  await add(page, "Model").click();
+  await expect(badge("Model")).toHaveText("Added to row 2");
+  await expect(badge("Model")).toHaveAttribute("aria-hidden", "true");
+  expect(await look("Model")).not.toBe(usual);
+  expect(await height("Model")).toBe(tall);
+  await expect(badge("Model")).toHaveText("Row 1");
+  expect(await look("Model")).toBe(usual);
+
+  await add(page, "Version").focus();
+  await page.keyboard.press("Enter");
+  await expect(badge("Version")).toHaveText("Added to row 2");
+
+  const from = (await add(page, "Tokens Total").boundingBox())!;
+  await drag(page, { x: from.x + 30, y: from.y + from.height / 2 }, await middle(page, "Session Name"));
+  await expect(badge("Tokens Total")).toHaveText("Added to row 3");
+});
+
+test("the arrow leads from the search field into the list, and Enter adds the only widget left", async ({ page }) => {
+  await open(page);
+  const search = page.getByRole("searchbox", { name: "Search the widgets" });
+  await add(page, "Version").focus();
+  await search.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(add(page, "Version")).toBeFocused();
+  await search.fill("git");
+  await page.keyboard.press("Enter");
+  await expectRow(page, 1, ROW_1);
+  await search.fill("root dir");
+  await expect(page.locator(".st-add")).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  await expect(piece(page, "Git Root Dir")).toHaveCount(1);
+  await expect(search).toHaveValue("root dir");
+  await expect(search).toBeFocused();
+});
+
+test("after the command is copied the page says what to do with it, until the footer changes", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await open(page);
+  const note = top(page).locator(".st-copied");
+  await expect(note).toHaveCount(0);
+  await top(page).getByRole("button", { name: "Copy command" }).click();
+  await expect(note).toHaveText("Paste it into your terminal. It needs cxstatusline 0.28 or later. What happens then");
+  await expect(note.getByRole("link", { name: "What happens then" })).toHaveAttribute("href", "#take-it-to-codex");
+  const undo = (await top(page).getByRole("button", { name: "Undo" }).boundingBox())!;
+  expect((await note.boundingBox())!.y).toBeGreaterThanOrEqual(undo.y + undo.height);
+  // The button says "Copied" only for a moment, and the line stays.
+  await expect(top(page).getByRole("button", { name: "Copy command" })).toBeVisible();
+  await expect(note).toBeVisible();
+  await theme(page, "Nord");
+  await expect(note).toHaveCount(0);
+
+  await page.locator(".st-command").getByRole("button", { name: "Copy command" }).click();
+  await expect(note).toContainText("Paste it into your terminal.");
+
+  await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error("no")); });
+  await layout(page, "Git").click();
+  await expect(note).toHaveCount(0);
+  await top(page).getByRole("button", { name: "Copy command" }).click();
+  await expect(note).toHaveText("Your browser did not allow copying. Select the command below and copy it yourself.");
+  await expect(note.getByRole("link", { name: "Select the command below" })).toHaveAttribute("href", "#take-it-to-codex");
+});
+
+for (const [width, height] of [[1440, 900], [1440, 600], [390, 844]] as const) {
+  test(`the list of time zones opens below its button, at ${width} by ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    await piece(page, "Weekly Reset Timer").click();
+    const keys = page.getByRole("group", { name: "Keys of Weekly Reset Timer" });
+    await keys.getByRole("button", { name: "Date and time" }).click();
+    await keys.getByRole("button", { name: "Time zone" }).click();
+    await expect(page.getByRole("listbox")).toBeVisible();
+    const trigger = keys.locator(".kr-field .pk-trigger");
+    await expect.poll(async () => {
+      const [list, button] = [(await page.locator(".pk-popup").boundingBox())!, (await trigger.boundingBox())!];
+      return { below: list.y >= button.y + button.height, inSight: list.y + list.height <= height, usable: list.height >= 250 };
+    }).toEqual({ below: true, inSight: true, usable: true });
+  });
+}
 
 test("letting go far from the rows moves nothing", async ({ page }) => {
   await open(page);
@@ -515,6 +605,15 @@ test.describe("with a finger", () => {
     await swipe(page, await middle(page, "Model"), { x: third.x - 40, y: third.y }, 400);
     await expect.poll(async () => (await names(page, 3))[0]).toBe("Model");
     expect(await page.evaluate(() => scrollY)).toBe(0);
+  });
+
+  test("the buttons that move a widget stand right under the rows, before the hints", async ({ page }) => {
+    await open(page);
+    await expect(page.locator(".st-move")).toHaveCount(1);
+    await expect(page.locator(".st-rows + .st-move + .st-about + .st-how")).toHaveCount(1);
+    await expect(page.locator(".st-about")).toHaveText(/^… stands for what a terminal of \d+ columns cuts off\.$/, { useInnerText: true });
+    const [rows, move] = [(await page.locator(".st-rows").boundingBox())!, (await page.locator(".st-move").boundingBox())!];
+    expect(Math.abs(move.y - rows.y - rows.height)).toBeLessThanOrEqual(1);
   });
 
   test("buttons move a widget too, and are off where there is no way", async ({ page }) => {

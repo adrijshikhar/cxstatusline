@@ -45,6 +45,16 @@ export function CopyCommand({ settings, said, onCopy, look }: { settings: Settin
   return <Button {...(look && { look })} icon={said === "Copied" ? Check : Copy} disabled={isEmpty(settings)} onClick={onCopy}>{said ?? "Copy command"}</Button>;
 }
 
+/** What to do with the command that was just copied, or that could not be. */
+export function Copied({ ok }: { ok: boolean }): ReactNode {
+  return (
+    <p className="st-copied">
+      {ok ? <>Paste it into your terminal. It needs cxstatusline {SINCE} or later. <a href="#take-it-to-codex">What happens then</a></>
+        : <>Your browser did not allow copying. <a href="#take-it-to-codex">Select the command below</a> and copy it yourself.</>}
+    </p>
+  );
+}
+
 /** The one place that gives the footer away: a command, and a file for those who want one. */
 export function TakeToCodex({ settings, said: copied, onCopy }: { settings: Settings; said: string | undefined; onCopy(): void }): ReactNode {
   const [said, say] = useSaid<"download" | "copy">();

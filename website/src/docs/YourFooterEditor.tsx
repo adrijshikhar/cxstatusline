@@ -1,7 +1,7 @@
 import { Toggle } from "@base-ui/react/toggle";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Trash2, Undo2 } from "lucide-react";
+import { Trash2, Undo2 } from "lucide-react";
 import type { WidgetType } from "../../../src/types/Widget";
 import { getPowerlineThemes } from "../../../src/utils/colors";
 import { Button } from "./Button";
@@ -9,16 +9,15 @@ import { KeyRow } from "./KeyRow";
 import { LAYOUTS, nameOfLayout, startFrom } from "./layouts";
 import { describe } from "./pages";
 import { PickOne } from "./Picker";
-import { moveWidget, nameOf, RowsEditor, step, type Direction } from "./RowsEditor";
+import { nameOf, RowsEditor } from "./RowsEditor";
 import { sample } from "./sample";
-import { commandOf, copy, CopyCommand, TakeToCodex, useSaid } from "./TakeToCodex";
+import { commandOf, Copied, copy, CopyCommand, TakeToCodex, useSaid } from "./TakeToCodex";
 import { themeName } from "./theme-name";
 import { useLift, type Place } from "./use-lift";
 import { changeFooter, undo, useCanUndo, useYourFooter } from "./use-your-footer";
 import { WidgetAdder } from "./WidgetAdder";
 import { find, fresh, move, place, remove, replace, widgetsOf, withTheme } from "./your-footer";
 
-const MOVES: readonly (readonly [Direction, typeof ArrowLeft])[] = [["left", ArrowLeft], ["right", ArrowRight], ["up", ArrowUp], ["down", ArrowDown]];
 /** The header stays at the top of the page and covers this much of it. */
 const HEADER_PX = 80;
 
@@ -48,6 +47,8 @@ export function YourFooterEditor({ children }: { children?: ReactNode }): ReactN
   const { lift } = lifting;
   const [said, say] = useState("");
   const [copied, sayCopied] = useSaid<"command">();
+  /** The command that was last copied, or tried to. */
+  const [taken, setTaken] = useState<{ command: string; ok: boolean }>();
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -74,8 +75,8 @@ export function YourFooterEditor({ children }: { children?: ReactNode }): ReactN
     if (next) focusRow.current = true;
     else search.current!.focus();
   }
-  /** After the chosen widget, or where it was let go. */
-  function add(type: WidgetType, to: Place = at ? { row: at.row, index: at.index + 1 } : { row: 0, index: 0 }): void {
+  /** After the chosen widget, or where it was let go. Returns the row. */
+  function add(type: WidgetType, to: Place = at ? { row: at.row, index: at.index + 1 } : { row: 0, index: 0 }): number {
     changeFooter((now) => {
       const item = fresh(now, type);
       const next = move(place(now, item, to.row), item.id, to.row, to.index);
@@ -83,8 +84,15 @@ export function YourFooterEditor({ children }: { children?: ReactNode }): ReactN
       say(`${nameOf(item)} added: row ${to.row + 1}, place ${find(next, item.id)!.index + 1} of ${widgetsOf(next.lines[to.row]!).length}`);
       return next;
     });
+    return to.row;
   }
-  const copyCommand = (): void => void copy(commandOf(settings)).then((ok) => sayCopied("command", ok ? "Copied" : "Not copied"));
+  function copyCommand(): void {
+    const command = commandOf(settings);
+    void copy(command).then((ok) => {
+      sayCopied("command", ok ? "Copied" : "Not copied");
+      setTaken({ command, ok });
+    });
+  }
 
   return (
     <>
@@ -104,22 +112,14 @@ export function YourFooterEditor({ children }: { children?: ReactNode }): ReactN
             <Button look="quiet" icon={Undo2} idle={!canUndo} title="Ctrl+Z or ⌘Z" onClick={takeBack}>Undo</Button>
             <CopyCommand settings={settings} said={copied.command} onCopy={copyCommand} look="main" />
           </div>
+          {taken && taken.command === commandOf(settings) && <Copied ok={taken.ok} />}
         </div>
         <RowsEditor settings={settings} context={sample()} selected={selected} onSelect={setChosen} onRemove={take} focusNext={focusRow} lifting={lifting} say={say} board={board} />
         <p className="sr-only" aria-live="polite">{copied.command ?? said}</p>
         {at && (
           <KeyRow key={at.item.id} item={at.item} onChange={(next) => changeFooter((now) => replace(now, next))}
             elsewhere={(event) => isOnPage(event, board.current!) || Boolean((event.target as Element).closest(".st-piece"))}
-            below={<>
-              <p className="st-is">{describe(at.item.type)}</p>
-              <div className="st-move with-finger" role="group" aria-label="Move">
-                <span>Move</span>
-                {MOVES.map(([direction, Icon]) => {
-                  const to = step(settings, at.item.id, direction);
-                  return <button key={direction} type="button" aria-label={`Move ${direction}`} aria-disabled={!to || undefined} onClick={() => { if (!to) return; setChosen(at.item.id); moveWidget(at.item.id, to, say); }}><Icon size={18} aria-hidden /></button>;
-                })}
-              </div>
-            </>}>
+            below={<p className="st-is">{describe(at.item.type)}</p>}>
             <Button look="quiet" icon={Trash2} aria-label={`Remove ${nameOf(at.item)}`} onClick={() => take(at.item.id)}>Remove</Button>
           </KeyRow>
         )}

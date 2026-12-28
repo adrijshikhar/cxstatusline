@@ -1,7 +1,7 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { Select } from "@base-ui/react/select";
 import { Check, ChevronDown, Search } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
 export interface Choice {
@@ -38,14 +38,24 @@ export function PickOne({ label, value, choices, onChoose }: { label: string; va
   );
 }
 
+/** Below its button, a list needs this much for its search field and a few entries. */
+const ROOM_PX = 280;
+
 /** One of many, found by typing. */
 export function PickFrom({ label, value, groups, defaultOpen, nothing = "Nothing found.", onChoose }: { label: string; value: string; groups: readonly ChoiceGroup[]; defaultOpen?: boolean; nothing?: string; onChoose(value: string): void }): ReactNode {
   const [open, setOpen] = useState(defaultOpen ?? false);
   const field = useRef<HTMLInputElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  // It opens downwards, so that it does not cover what it changes. With too little room, the page moves up.
+  useEffect(() => {
+    if (!open) return;
+    const missing = ROOM_PX - (innerHeight - trigger.current!.getBoundingClientRect().bottom);
+    if (missing > 0) scrollBy({ top: missing, behavior: "instant" });
+  }, [open]);
   const chosen = groups.flatMap(({ items }) => items).find((choice) => choice.value === value) ?? null;
   return (
     <Combobox.Root items={groups} autoHighlight value={chosen} open={open} onOpenChange={setOpen} onValueChange={(next) => next && onChoose(next.value)} isItemEqualToValue={(a: Choice, b: Choice) => a.value === b.value}>
-      <Combobox.Trigger className="pk-trigger" aria-label={chosen ? `${label}: ${chosen.label}` : label}
+      <Combobox.Trigger ref={trigger} className="pk-trigger" aria-label={chosen ? `${label}: ${chosen.label}` : label}
         onKeyDown={(event) => {
           // On its own, a letter would choose the first match at once. Here it starts the search: the field has the
           // focus before the browser writes the letter, so this one and all that follow arrive there.
@@ -57,7 +67,7 @@ export function PickFrom({ label, value, groups, defaultOpen, nothing = "Nothing
         <Combobox.Value placeholder={label} /><Combobox.Icon><ChevronDown size={16} aria-hidden /></Combobox.Icon>
       </Combobox.Trigger>
       <Combobox.Portal>
-        <Combobox.Positioner className="pk-positioner" align="start" sideOffset={6}>
+        <Combobox.Positioner className="pk-positioner" align="start" sideOffset={6} collisionAvoidance={{ side: "none", align: "shift", fallbackAxisSide: "none" }}>
           <Combobox.Popup className="pk-popup pk-wide" aria-label={label}>
             <div className="pk-search"><Search size={15} aria-hidden /><Combobox.Input ref={field} placeholder="Search" aria-label={`Search: ${label}`} /></div>
             <Combobox.Empty className="pk-empty">{nothing}</Combobox.Empty>
