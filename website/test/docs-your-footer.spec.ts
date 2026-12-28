@@ -769,6 +769,10 @@ test("Undo that chooses another widget ends a move", async ({ page }) => {
   await page.keyboard.press("Control+z");
   await expect(piece(page, "Model")).toBeFocused();
   await expect(page.locator(".st-how")).not.toContainText("Arrow keys move it");
+  // Nor does it go on when its widget is chosen again.
+  for (let step = 0; step < 3; step++) await page.keyboard.press("ArrowRight");
+  await expect(piece(page, "Git Branch")).toBeFocused();
+  await expect(page.locator(".st-how")).not.toContainText("Arrow keys move it");
 });
 
 test("a time zone is found by the name it has now", async ({ page }) => {

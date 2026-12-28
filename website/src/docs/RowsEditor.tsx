@@ -50,6 +50,8 @@ export function RowsEditor({ settings, context, selected, onSelect, onRemove, fo
   /** A move is of one widget. It ends when another one is chosen, also by Undo. */
   const [movingId, setMovingId] = useState<string>();
   const moving = movingId !== undefined && movingId === selected;
+  // Over for good: choosing the widget again does not take it up.
+  useEffect(() => { if (movingId !== selected) setMovingId(undefined); }, [selected]);
   const columns = useColumns(line, ruler);
   const lanes = drawingsOf(settings, context, columns);
   const rows = Array.from({ length: ROWS }, (_, row) => widgetsOf(settings.lines[row] ?? []));

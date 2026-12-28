@@ -467,5 +467,5 @@ test("an editor that opens by itself still says that the saved settings could no
   await page.addInitScript((key) => localStorage.setItem(key, "{not json"), storageKey);
   await page.goto("/?edit#playground");
   await expect(page.locator("#terminal")).toContainText("Main Menu", { timeout: 15_000 });
-  await expect(page.locator("#status")).not.toContainText("Edit in progress");
+  await expect(page.locator("#status")).toContainText("Saved browser settings could not be loaded; using the sample.");
 });
