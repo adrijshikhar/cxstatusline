@@ -40,6 +40,12 @@ describe("the documentation is complete", () => {
     for (const [path, html] of pages) expect(textOf(/<div class="sl-markdown-content">.*<\/main>/s.exec(html)![0]).length, path).toBeGreaterThan(500);
   });
 
+  test("a shared link has a picture, and a wrong address a page that says so", () => {
+    for (const [path, html] of pages) expect(html, path).toContain('<meta property="og:image" content="https://cxstatusline.adrijshikhar.dev/og-image.png"');
+    const missing = textOf(readFileSync(join(dist, "404.html"), "utf8"));
+    expect(missing).toContain("Page not found");
+  });
+
   test("every widget has an example with all its keys, where the list of widgets says it is", () => {
     for (const { type } of WIDGET_MANIFEST) {
       if (type === "separator" || type === "flex-separator") continue;

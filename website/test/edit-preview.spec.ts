@@ -256,6 +256,33 @@ test("desktop import button loads custom settings and updates preview", async ({
   expect(JSON.parse(saved!)).toMatchObject({ lines: [[{ type: "git-branch" }]] });
 });
 
+test("the editor starts from what the documentation has changed in another tab or before the Back button", async ({ page, context }) => {
+  await page.goto("/");
+  await expect(page.locator("#playground-skeleton")).toBeHidden();
+  const downloaded = async () => {
+    const [file] = await Promise.all([page.waitForEvent("download"), page.locator("#download").click()]);
+    return JSON.parse(await (await import("node:fs/promises")).readFile((await file.path())!, "utf8"));
+  };
+  const docs = await context.newPage();
+  await docs.goto("/docs/widgets/git/");
+  const root = docs.locator(".ex", { has: docs.getByRole("group", { name: "Keys of Git Root Dir" }) });
+  await root.scrollIntoViewIfNeeded();
+  await expect(docs.locator("astro-island[ssr]", { has: root })).toHaveCount(0);
+  await root.getByRole("button", { name: "Row 2" }).click();
+  await expect(page.locator("#status")).toContainText("Saved in this browser");
+  expect(JSON.stringify((await downloaded()).lines[1])).toContain("git-root-dir");
+
+  await waitForEditor(page);
+  await page.evaluate((key) => {
+    const settings = JSON.parse(localStorage.getItem(key)!);
+    settings.lines = [[{ id: "1", type: "version" }], [], []];
+    localStorage.setItem(key, JSON.stringify(settings));
+    dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+  }, storageKey);
+  await expect(page.locator("#terminal")).toContainText("Main Menu");
+  expect((await downloaded()).lines).toEqual([[{ id: "1", type: "version" }], [], []]);
+});
+
 test("desktop edit mode stays completely contained within laptop viewports without scrolling", async ({ page }) => {
   // Test both a tight 1280x720 laptop screen and standard 1440x900
   for (const viewport of [{ width: 1280, height: 720 }, { width: 1440, height: 900 }]) {

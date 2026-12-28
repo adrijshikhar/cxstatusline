@@ -445,6 +445,25 @@ test("what is refused is nothing to undo", async ({ page }) => {
   await expect(command.locator(".ex-rows")).toContainText("Add to your footer");
 });
 
+test("a page that the Back button brings back takes over what has changed since", async ({ page }) => {
+  await open(page);
+  const root = example(page, "Git Root Dir");
+  await root.getByRole("button", { name: "Row 2" }).click();
+  // Browsers keep such a page as it was. The test browser does not, so this says what they do.
+  const later = await page.evaluate((key) => {
+    const settings = JSON.parse(localStorage.getItem(key)!);
+    settings.lines = [settings.lines[2], settings.lines[0], []];
+    localStorage.setItem(key, JSON.stringify(settings));
+    dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    return settings.lines;
+  }, STORAGE_KEY);
+  await expect(bar(page).getByRole("button", { name: "Undo" })).toHaveCount(0);
+  await root.getByRole("button", { name: "Row 3" }).click();
+  const now = (await saved(page)).lines;
+  expect(now.slice(0, 2)).toEqual(later.slice(0, 2));
+  expect(now[2]).toHaveLength(1);
+});
+
 test("in a low window the sidebar shows the page one is on", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 640 });
   await open(page, "/docs/reference/troubleshooting/");

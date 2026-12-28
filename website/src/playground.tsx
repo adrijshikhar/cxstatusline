@@ -6,7 +6,7 @@ import { SettingsSchema, type Settings } from "../../src/types/Settings";
 import { migrateSettings } from "../../src/utils/migrations";
 import defaultLayout from "../../src/default-settings.json";
 import { PreviewFooter } from "./PreviewFooter";
-import { loadSavedSettings, persistSettings } from "./settings-store";
+import { loadSavedSettings, persistSettings, STORAGE_KEY } from "./settings-store";
 
 const desktopPlayground = document.querySelector<HTMLElement>("#desktop-playground")!;
 const featuresTitle = document.querySelector<HTMLElement>("#features-title")!;
@@ -282,6 +282,19 @@ async function handleImport(): Promise<void> {
   }
 }
 
+/** The documentation changes the same layout, in another tab or before the Back button brings this page back. */
+function followStorage(restored: boolean): void {
+  // Someone at work in the open editor keeps what they have.
+  if (!mounted || (view === "editor" && !restored)) return;
+  const { settings } = loadSavedSettings(window.localStorage);
+  if (!settings || JSON.stringify(settings) === JSON.stringify(savedSettings)) return;
+  savedSettings = settings;
+  hasSavedSettings = true;
+  if (view === "editor") void renderEditor();
+  else showPreview(false);
+}
+window.addEventListener("storage", ({ key }) => { if (key === STORAGE_KEY) followStorage(false); });
+window.addEventListener("pageshow", ({ persisted }) => { if (persisted) followStorage(true); });
 editButton.addEventListener("click", () => { void renderEditor(); });
 importButton?.addEventListener("click", () => { void handleImport(); });
 downloadButton.addEventListener("click", () => {

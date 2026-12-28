@@ -9,7 +9,9 @@ const UNDO_STEPS = 100;
 let current: Settings | undefined;
 let past: readonly Settings[] = [];
 let lastRow = 0;
-/** Counts what other tabs have changed. */
+/** Whether the browser keeps the layout. If not, it is only here. */
+let kept = true;
+/** Counts what other pages have changed. */
 let fromOutside = 0;
 const listeners = new Set<() => void>();
 const tell = (): void => listeners.forEach((listener) => listener());
@@ -22,26 +24,40 @@ function write(settings: Settings): void {
   lastRow = changedRow(current ?? read(), settings) ?? lastRow;
   current = settings;
   // Without storage the footer lasts until the page is left.
-  try { current = persistSettings(window.localStorage, settings); } catch { /* private mode, or full */ }
+  try { current = persistSettings(window.localStorage, settings); kept = true; } catch { kept = false; /* private mode, or full */ }
   tell();
 }
 
-function onStorage(event: StorageEvent): void {
-  if (event.key !== STORAGE_KEY && event.key !== null) return;
+function follow(): void {
   const before = current ?? DEFAULT_SETTINGS;
-  current = read();
-  lastRow = changedRow(before, current) ?? lastRow;
+  const next = read();
+  if (JSON.stringify(next) === JSON.stringify(before)) return;
+  current = next;
+  lastRow = changedRow(before, next) ?? lastRow;
   fromOutside++;
   past = [];
   tell();
 }
 
+function onStorage({ key }: StorageEvent): void {
+  if (key === STORAGE_KEY || key === null) follow();
+}
+/** The Back button brings a page back as it was, although a later page may have changed the footer. */
+function onPageShow({ persisted }: PageTransitionEvent): void {
+  if (persisted && kept) follow();
+}
+
 function subscribe(listener: () => void): () => void {
-  if (listeners.size === 0) window.addEventListener("storage", onStorage);
+  if (listeners.size === 0) {
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("pageshow", onPageShow);
+  }
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
-    if (listeners.size === 0) window.removeEventListener("storage", onStorage);
+    if (listeners.size > 0) return;
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener("pageshow", onPageShow);
   };
 }
 
