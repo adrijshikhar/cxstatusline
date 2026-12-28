@@ -1,5 +1,6 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Button, ButtonLink } from "./Button";
 import { FooterNote, FooterRows, isEmpty } from "./Rows";
 import { sample } from "./sample";
 import { SoundToggle } from "./SoundToggle";
@@ -30,8 +31,8 @@ export function YourFooterBar(): ReactNode {
     <aside className="yf-bar not-content" ref={bar} aria-label="Your footer">
       {isEmpty(settings) ? <FooterNote>Your footer is empty. Add a widget from any example.</FooterNote> : <FooterRows settings={settings} context={sample()} keepFree={covered} />}
       <div className="yf-actions" ref={actions}>
-        {canUndo && <button type="button" className="ex-link" onClick={undo}>Undo</button>}
-        <a href="/docs/your-footer/" aria-label="Open your footer"><span>Open your footer</span><ChevronRight size={20} aria-hidden /></a>
+        {canUndo && <Button look="quiet" icon={Undo2} aria-label="Undo" onClick={undo}>Undo</Button>}
+        <ButtonLink look="quiet" icon={ChevronRight} href="/docs/your-footer/" aria-label="Open your footer">Open your footer</ButtonLink>
         <SoundToggle />
       </div>
     </aside>

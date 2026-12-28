@@ -70,7 +70,7 @@ test("the keyboard moves a widget as in the editor, and says where it is", async
   await expect(pieces(page, 2).nth(1)).toBeFocused();
   await page.keyboard.press("Delete");
   await expect(piece(page, "Model")).toHaveCount(0);
-  await page.getByRole("button", { name: "Undo" }).click();
+  await page.locator(".yf-options").getByRole("button", { name: "Undo" }).click();
   await expect(pieces(page, 2).nth(1)).toHaveText("Model");
 });
 
@@ -134,9 +134,9 @@ test("an emptied footer says so, cannot be taken away, and the default comes bac
   await expect(page.getByRole("button", { name: "Copy settings" })).toBeDisabled();
   await choose(page, "Add a widget", "Version");
   await expect(pieces(page, 1)).toHaveText(["Version"]);
-  await page.getByRole("button", { name: "Start again with the default footer" }).click();
+  await page.getByRole("button", { name: "Reset to default" }).click();
   await expect(pieces(page, 1).first()).toHaveText("Model");
-  await expect(page.getByRole("button", { name: "Start again with the default footer" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Reset to default" })).toBeDisabled();
 });
 
 test("copy gives the same settings as the file, and says when it cannot", async ({ page, context }) => {

@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
 import { DEFAULT_SETTINGS } from "../../../src/types/Settings";
 import { getWidget } from "../../../src/utils/widgets";
+import { ButtonLink } from "./Button";
 import { describe, pageOf } from "./pages";
 import { FooterRows } from "./Rows";
 import { sample } from "./sample";
@@ -25,7 +27,7 @@ export function DefaultFooterParts(): ReactNode {
           </div>
         ))}
       </div>
-      <div className="df-tells" aria-live="polite"><strong>{name}</strong><p>{describe(type)}</p><a href={pageOf(type)}>Options of {name}</a></div>
+      <div className="df-tells" aria-live="polite"><strong>{name}</strong><p>{describe(type)}</p><ButtonLink icon={ChevronRight} href={pageOf(type)}>Options of {name}</ButtonLink></div>
     </div>
   );
 }

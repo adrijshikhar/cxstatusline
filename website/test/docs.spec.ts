@@ -51,7 +51,7 @@ test("Escape gives up what was typed, Enter keeps it, and the usual label comes 
   await page.keyboard.press("e");
   await model.getByLabel("Label", { exact: true }).fill("");
   await expect(model.locator(".fr")).toHaveText("GPT-5.6 Terra");
-  await model.getByRole("button", { name: "Usual" }).focus();
+  await model.getByRole("button", { name: "Reset" }).focus();
   await page.keyboard.press("Enter");
   await expect(model.locator(".fr")).toHaveText("Model: GPT-5.6 Terra");
 });
@@ -212,6 +212,26 @@ test("a phone can undo as well", async ({ page }) => {
   await branch.getByRole("button", { name: "Short" }).click();
   await bar(page).getByRole("button", { name: "Undo" }).click();
   await expect(branch.locator(".fr")).toHaveText("⎇ feat/live-docs");
+});
+
+test("going to a page without a right column moves neither the search field nor the title", async ({ page }) => {
+  for (const width of [1160, 1512, 1728, 2100]) {
+    await page.setViewportSize({ width, height: 900 });
+    const starts: number[][] = [];
+    for (const path of ["/docs/", "/docs/your-footer/"]) {
+      await page.goto(path);
+      starts.push(await page.evaluate(() => ["button[data-open-modal]", "h1"].map((part) => Math.round(document.querySelector(part)!.getBoundingClientRect().left))));
+    }
+    expect(starts[1], `${width}`).toEqual(starts[0]);
+  }
+});
+
+test("what changes something is a button, and only text has underlined links", async ({ page }) => {
+  for (const path of ["/docs/", "/docs/widgets/git/", "/docs/your-footer/"]) {
+    await open(page, path);
+    const underlined = await page.locator(".not-content :is(a, button)").evaluateAll((all) => all.filter((element) => getComputedStyle(element).textDecorationLine.includes("underline")).map(({ textContent }) => textContent));
+    expect(underlined, path).toEqual([]);
+  }
 });
 
 test("the field of Hide takes the keyboard", async ({ page }) => {

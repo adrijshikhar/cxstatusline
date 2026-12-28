@@ -1,11 +1,12 @@
 import { Checkbox } from "@base-ui/react/checkbox";
-import { Check } from "lucide-react";
+import { Check, RotateCcw } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { WidgetItem } from "../../../src/types/Widget";
 import { getNumberFormatModifierText } from "../../../src/utils/number-format";
 import { getWidget } from "../../../src/utils/widgets";
 import { getHideModifierText } from "../../../src/widgets/shared/hideable";
 import { getLabelModifierText } from "../../../src/widgets/shared/raw-or-labeled";
+import { Button } from "./Button";
 import { PickFrom } from "./Picker";
 import { playKey } from "./sound";
 import { fieldsFor, keysOf, press, restore, type Field, type Key } from "./widget-keys";
@@ -86,7 +87,7 @@ function FieldInput({ name, field, focus, onChange, onClear, onClose }: { name: 
     <div className="kr-field" ref={box} onKeyDown={close}>
       <label htmlFor={input}>{name}</label>
       <input id={input} autoFocus={focus} type="text" inputMode={field.kind === "number" ? "numeric" : undefined} value={field.value} aria-describedby={hint} onChange={(event) => onChange(field.kind === "number" ? event.target.value.replace(/\D/g, "") : event.target.value)} />
-      {field.clear && !field.usual && <button type="button" className="ex-link" onClick={onClear}>Usual</button>}
+      {field.clear && <Button look="quiet" icon={RotateCcw} disabled={field.usual} onClick={onClear}>Reset</Button>}
       {field.hint && <small id={hint}>{field.hint}</small>}
     </div>
   );
@@ -131,6 +132,7 @@ export function KeyRow({ item, onChange, children }: { item: WidgetItem; onChang
       <div className="kr-name">
         <span>{`▶  ${displayText}${modifiers ? ` ${modifiers}` : ""}`}</span>
         <small className="with-keyboard"><span className="kr-idle">Press a key, or click one</span><span className="kr-live">Keys are live</span></small><small className="with-finger">Tap a key</small>
+        {children}
       </div>
       {keys.length > 0 && (
         <div className="kr-keys">
@@ -149,7 +151,6 @@ export function KeyRow({ item, onChange, children }: { item: WidgetItem; onChang
             root.current?.focus();
           }} />
       ))}
-      {children}
     </div>
   );
 }

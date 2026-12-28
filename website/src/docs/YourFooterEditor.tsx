@@ -1,9 +1,11 @@
 import { useState, type ReactNode } from "react";
+import { ChevronRight, Copy, Download, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import { DEFAULT_SETTINGS, SettingsSchema, type Settings } from "../../../src/types/Settings";
 import type { WidgetType } from "../../../src/types/Widget";
 import { getPowerlineThemes } from "../../../src/utils/colors";
 import { WIDGET_MANIFEST } from "../../../src/utils/widget-manifest";
 import { getWidget } from "../../../src/utils/widgets";
+import { Button, ButtonLink } from "./Button";
 import { KeyRow } from "./KeyRow";
 import { PickFrom, PickOne, type ChoiceGroup } from "./Picker";
 import { FooterNote, FooterRows, isEmpty } from "./Rows";
@@ -53,9 +55,9 @@ function Take({ settings }: { settings: Settings }): ReactNode {
   }
   return (
     <div className="yf-take not-content">
-      <button type="button" className="yf-download" disabled={isEmpty(settings)} onClick={download}>Download settings</button>
-      <button type="button" className="pk-trigger yf-copy" disabled={isEmpty(settings)} onClick={() => void copy()}>Copy settings</button>
-      <a className="ex-link yf-full" href="/#playground">Open in the full editor</a>
+      <Button look="main" icon={Download} disabled={isEmpty(settings)} onClick={download}>Download settings</Button>
+      <Button icon={Copy} disabled={isEmpty(settings)} onClick={() => void copy()}>Copy settings</Button>
+      <span className="yf-full"><ButtonLink look="quiet" icon={ChevronRight} href="/#playground">Open in the full editor</ButtonLink></span>
       <span role="status">{copied}</span>
     </div>
   );
@@ -89,14 +91,16 @@ export function YourFooterEditor({ children }: { children?: ReactNode }): ReactN
         <RowsEditor settings={settings} selected={selected} onSelect={setChosen} />
         {at && (
           <KeyRow key={at.item.id} item={at.item} onChange={(next) => changeFooter((now) => replace(now, next))}>
-            <button type="button" className="ex-link yf-remove" onClick={() => changeFooter((now) => remove(now, at.item.id))}>Remove {getWidget(at.item.type)!.getDisplayName()}</button>
+            <Button look="quiet" icon={Trash2} aria-label={`Remove ${getWidget(at.item.type)!.getDisplayName()}`} onClick={() => changeFooter((now) => remove(now, at.item.id))}>Remove</Button>
           </KeyRow>
         )}
         <div className="ex-foot yf-options">
           <PickOne label="Powerline theme" value={theme} choices={[{ value: "", label: "None" }, ...themes.map((name) => ({ value: name, label: themeName(name) }))]} onChoose={(name) => changeFooter((now) => withTheme(now, name))} />
           <PickFrom label="Add a widget" groups={WIDGETS} onChoose={(type) => add(type as WidgetType)} />
-          {canUndo && <button type="button" className="ex-link" onClick={undo}>Undo</button>}
-          {JSON.stringify(settings) !== JSON.stringify(DEFAULT_SETTINGS) && <button type="button" className="ex-link" onClick={() => changeFooter(() => DEFAULT_SETTINGS)}>Start again with the default footer</button>}
+          <div className="yf-back">
+            <Button look="quiet" icon={Undo2} disabled={!canUndo} onClick={undo}>Undo</Button>
+            <Button look="quiet" icon={RotateCcw} disabled={JSON.stringify(settings) === JSON.stringify(DEFAULT_SETTINGS)} onClick={() => changeFooter(() => DEFAULT_SETTINGS)}>Reset to default</Button>
+          </div>
         </div>
       </div>
       {children}

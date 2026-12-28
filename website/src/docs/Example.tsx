@@ -1,8 +1,10 @@
 import { useState, type ReactNode } from "react";
+import { Trash2 } from "lucide-react";
 import { DEFAULT_SETTINGS, type Settings } from "../../../src/types/Settings";
 import type { WidgetItem, WidgetType } from "../../../src/types/Widget";
 import { renderStatusLines } from "../../../src/utils/renderer";
 import { getWidget } from "../../../src/utils/widgets";
+import { Button } from "./Button";
 import { KeyRow } from "./KeyRow";
 import { FooterNote, FooterRows } from "./Rows";
 import { sample, type Situation } from "./sample";
@@ -49,9 +51,9 @@ export function Example({ type }: { type: WidgetType }): ReactNode {
       {hidden ? <FooterNote>Hidden: this widget shows nothing here.</FooterNote> : <FooterRows settings={only(item)} context={context} />}
       <KeyRow key={item.id} item={item} onChange={(next) => (placed ? changeFooter((settings) => replace(settings, next)) : setOwn(next))} />
       <div className="ex-foot">
-        {situation && <button type="button" className="ex-link" onClick={() => setMissing(!missing)}>{missing ? "Show it with data again" : `Show it ${SITUATIONS[situation]}`}</button>}
+        {situation && <Button onClick={() => setMissing(!missing)}>{missing ? "Show it with data again" : `Show it ${SITUATIONS[situation]}`}</Button>}
         <RowButtons item={item} row={placed && find(yours, placed.id)?.row} />
-        {placed && <button type="button" className="ex-link" onClick={() => { setOwn(placed); changeFooter((settings) => remove(settings, placed.id)); }}>Remove</button>}
+        {placed && <Button look="quiet" icon={Trash2} aria-label="Remove" onClick={() => { setOwn(placed); changeFooter((settings) => remove(settings, placed.id)); }}>Remove</Button>}
       </div>
     </div>
   );
