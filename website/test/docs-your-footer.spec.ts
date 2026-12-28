@@ -277,6 +277,9 @@ test("the list is searched by what a widget does, and is one stop for the Tab ke
   await open(page);
   const search = page.getByRole("searchbox", { name: "Search the widgets" });
   await expect(page.locator(".st-add")).toHaveCount(34);
+  // A bar stays plain text, so that a narrow list can cut inside it.
+  await expect(add(page, "Context Bar").locator(".fr-row")).toContainText("█");
+  await expect(add(page, "Context Bar").locator(".fr-cells")).toHaveCount(0);
   for (const [words, name] of [["pull request", "Git PR/MR"], ["ram", "Memory Usage"], ["elapsed", "Session Clock"], ["cached", "Tokens Cached"]] as const) {
     await search.fill(words);
     await expect(add(page, name), words).toBeVisible();
@@ -422,6 +425,15 @@ test("a flex separator pushes to the right edge, and the width widget knows the 
   expect(edges[0]! - edges[1]!).toBeGreaterThanOrEqual(0);
   expect(edges[0]! - edges[1]!).toBeLessThan(8 * letter);
   await expect(line(page, 2)).toHaveText(/^Term: (8\d|9\d|1[01]\d)$/);
+});
+
+test("a row that cxstatusline cuts itself is explained too", async ({ page }) => {
+  await page.addInitScript(([key, value]) => localStorage.setItem(key!, value!), [STORAGE_KEY, JSON.stringify({
+    version: 3, lines: [[{ id: "1", type: "terminal-width" }, { id: "2", type: "separator" }, { id: "3", type: "custom-text", customText: "long ".repeat(40) }, { id: "4", type: "separator" }, { id: "5", type: "version" }]],
+  })]);
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await open(page);
+  await expect(page.locator(".st-about")).toHaveText(/a terminal of \d+ columns cuts off/);
 });
 
 test("this page has no second footer at the bottom, and other pages have no copy button", async ({ page }) => {

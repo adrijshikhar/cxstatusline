@@ -33,7 +33,7 @@ html { scrollbar-color: var(--edge) transparent; }
 .fr-row { display: flex; overflow: hidden; white-space: pre; }
 .fr-block { flex: none; }
 /* Symbols come from other fonts and other widths. In a terminal each has its cells. */
-.fr-cells { display: inline-block; vertical-align: top; }
+.fr-cells { display: inline-block; vertical-align: top; width: calc(var(--cells) * 1ch / 0.85); font-size: 0.85em; }
 .fr-spacer { flex: 1; }
 .fr-shape { display: inline-block; width: 1ch; height: 1.6em; vertical-align: top; }
 .fr-shape i { display: block; width: calc(100% + 0.5px); height: 100%; background: currentColor; }
@@ -70,6 +70,8 @@ html { scrollbar-color: var(--edge) transparent; }
 .st-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; padding: 0.55rem 1rem; font-size: var(--text-control); }
 .st-top .seg { flex-wrap: wrap; max-width: 100%; }
 .st-label { color: var(--sl-color-gray-3); }
+/* So the five layouts stay on one line. */
+@media (max-width: 30rem) { .st-top .seg button { padding: 0 0.55rem; } }
 .st-top .pk-trigger { min-width: 8.5rem; }
 .st-top .btn.main { min-width: 10rem; justify-content: center; }
 .st-top .yf-back { flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-inline-end: 0; }

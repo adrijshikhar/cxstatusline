@@ -153,7 +153,8 @@ export function RowsEditor({ settings, context, selected, onSelect, onRemove, fo
     );
   }
 
-  const isCut = lanes.some(({ drawing }) => drawing && drawing.cut < Infinity);
+  // With the Terminal Width widget cxstatusline cuts the row itself, so only the widgets left below it tell.
+  const isCut = lanes.some(({ drawing, hidden }) => drawing && (drawing.cut < Infinity || hidden.some(({ parts }) => parts.length > 0)));
   return (
     <>
       <div className="st-rows" ref={board} onFocus={() => { hasFocus.current = true; }} onBlur={() => {
