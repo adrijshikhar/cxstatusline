@@ -178,7 +178,8 @@ for (const width of [320, 390, 768, 1280]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     const box = (await bar(page).boundingBox())!;
     expect(box.x).toBe(0);
-    expect(box.width).toBe(width);
+    // As wide as the page: next to it there may be a scrollbar.
+    expect(box.width).toBe(await page.evaluate(() => document.documentElement.clientWidth));
     expect(await page.evaluate(({ x, y }) => Boolean(document.elementFromPoint(x, y)?.closest(".yf-bar")), { x: 5, y: box.y + box.height / 2 })).toBe(true);
   });
 }
