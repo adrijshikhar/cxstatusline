@@ -47,7 +47,9 @@ export function RowsEditor({ settings, context, selected, onSelect, onRemove, fo
   const ruler = useRef<HTMLSpanElement>(null);
   const beforeMove = useRef<ReturnType<typeof mark>>(undefined);
   const hasFocus = useRef(false);
-  const [moving, setMoving] = useState(false);
+  /** A move is of one widget. It ends when another one is chosen, also by Undo. */
+  const [movingId, setMovingId] = useState<string>();
+  const moving = movingId !== undefined && movingId === selected;
   const columns = useColumns(line, ruler);
   const lanes = drawingsOf(settings, context, columns);
   const rows = Array.from({ length: ROWS }, (_, row) => widgetsOf(settings.lines[row] ?? []));
@@ -92,13 +94,13 @@ export function RowsEditor({ settings, context, selected, onSelect, onRemove, fo
     if (id !== selected) onSelect(id);
     if (event.key === "Enter") {
       beforeMove.current = mark();
-      setMoving(!moving);
+      setMovingId(moving ? undefined : id);
     } else if (event.key === "Escape" && moving) {
       goBackTo(beforeMove.current!);
-      setMoving(false);
+      setMovingId(undefined);
       select(id);
     } else if (event.key === "Delete" || event.key === "Backspace") {
-      setMoving(false);
+      setMovingId(undefined);
       onRemove(id);
     } else if (arrow && moving) moveTo(id, step(settings, id, event.key.slice("Arrow".length).toLowerCase() as Direction));
     else if (arrow?.[1]) {
@@ -126,7 +128,7 @@ export function RowsEditor({ settings, context, selected, onSelect, onRemove, fo
         data-index={rows[find(settings, item.id)!.row]!.indexOf(item)} aria-pressed={on} aria-label={nameOf(item)} title={nameOf(item)} tabIndex={on || (selected === undefined && item === rows.flat()[0]) ? 0 : -1}
         onClick={(event) => {
           if (lifting.endsDrag(event)) return;
-          setMoving(false);
+          setMovingId(undefined);
           select(item.id);
           // A click that comes from a key counts no presses.
           if (event.detail > 0) showKeys(event.currentTarget);
@@ -142,7 +144,7 @@ export function RowsEditor({ settings, context, selected, onSelect, onRemove, fo
       <div className="st-rows" ref={board} onFocus={() => { hasFocus.current = true; }} onBlur={() => {
         hasFocus.current = false;
         // A moment later, because a widget that goes to another row loses the focus and gets it again.
-        if (moving) setTimeout(() => { if (!board.current?.contains(document.activeElement)) setMoving(false); });
+        if (moving) setTimeout(() => { if (!board.current?.contains(document.activeElement)) setMovingId(undefined); });
       }}>
         {lanes.map(({ drawing, seen, hidden }, row) => (
           <div className="st-lane" key={row}>

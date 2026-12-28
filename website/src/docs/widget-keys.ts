@@ -193,7 +193,7 @@ export function wordsOfZone(zone: string): string {
   if (words === undefined) {
     let long = "";
     // "local" is no zone, and an older browser may not know the style.
-    try { long = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "longGeneric" }).formatToParts(0).find(({ type }) => type === "timeZoneName")?.value ?? ""; } catch { /* found by its name only */ }
+    try { long = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "longGeneric" }).formatToParts().find(({ type }) => type === "timeZoneName")?.value ?? ""; } catch { /* found by its name only */ }
     zoneWords.set(zone, (words = `${long} ${NOW_CALLED[zone] ?? ""}`.trim()));
   }
   return words;

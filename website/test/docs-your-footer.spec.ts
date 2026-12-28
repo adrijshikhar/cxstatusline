@@ -758,3 +758,26 @@ test("the full editor is one link away, but not where the landing page has none"
   await page.setViewportSize({ width: 769, height: 900 });
   await expect(full).toBeVisible();
 });
+
+test("Undo that chooses another widget ends a move", async ({ page }) => {
+  await open(page);
+  await piece(page, "Model").click();
+  await page.keyboard.press("Delete");
+  await piece(page, "Git Branch").click();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".st-how")).toContainText("Arrow keys move it");
+  await page.keyboard.press("Control+z");
+  await expect(piece(page, "Model")).toBeFocused();
+  await expect(page.locator(".st-how")).not.toContainText("Arrow keys move it");
+});
+
+test("a time zone is found by the name it has now", async ({ page }) => {
+  await open(page);
+  await piece(page, "Weekly Reset Timer").click();
+  const keys = page.getByRole("group", { name: "Keys of Weekly Reset Timer" });
+  await keys.getByRole("button", { name: "Date and time" }).click();
+  await keys.getByRole("button", { name: "Time zone" }).click();
+  await page.keyboard.type("eastern standard");
+  // It kept Central time until 2015.
+  await expect(page.getByRole("option", { name: "America/Cancun" })).toBeAttached();
+});

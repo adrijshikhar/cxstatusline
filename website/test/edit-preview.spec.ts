@@ -446,3 +446,26 @@ test("without edit the landing page is as it was, and an untouched editor is lef
   await page.getByRole("link", { name: "Back to Your footer" }).click();
   await expect(page).toHaveURL(/\/docs\/your-footer\/$/);
 });
+
+test("the link back asks also when a widget's text reads like the main menu", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript((key) => localStorage.setItem(key, JSON.stringify({ version: 3, lines: [[{ id: "1", type: "model" }, { id: "2", type: "separator" }, { id: "3", type: "custom-text", customText: "Main Menu" }]] })), storageKey);
+  const asked: string[] = [];
+  page.on("dialog", (dialog) => { asked.push(dialog.message()); void dialog.dismiss(); });
+  await page.goto("/?edit#playground");
+  await expect(page.locator("#terminal")).toContainText("Exit Without Saving", { timeout: 15_000 });
+  await expect(page.locator("#terminal")).not.toHaveAttribute("inert", "");
+  // A widget is removed, and the editor stays on the list of widgets.
+  await terminalKeys(page, ["Enter", "Enter", "d"]);
+  await expect(page.locator("#terminal")).not.toContainText("Exit Without Saving");
+  await page.getByRole("link", { name: "Back to Your footer" }).click();
+  await expect.poll(() => asked.length).toBe(1);
+});
+
+test("an editor that opens by itself still says that the saved settings could not be read", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript((key) => localStorage.setItem(key, "{not json"), storageKey);
+  await page.goto("/?edit#playground");
+  await expect(page.locator("#terminal")).toContainText("Main Menu", { timeout: 15_000 });
+  await expect(page.locator("#status")).not.toContainText("Edit in progress");
+});

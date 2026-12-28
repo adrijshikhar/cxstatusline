@@ -254,6 +254,8 @@ async function startBoot(): Promise<void> {
       if (cameToEdit) setTimeout(() => {
         backLink.hidden = false;
         void renderEditor();
+        // The editor's status must not take the place of this: saving would replace what could not be read.
+        if (loaded.error) setStatus(loaded.error);
       });
     });
   } catch (error) {
@@ -320,8 +322,10 @@ async function handleImport(): Promise<void> {
 function hasUnsaved(): boolean {
   if (view !== "editor" || !mounted) return false;
   const buffer = mounted.term.buffer.active;
-  const screen = Array.from({ length: mounted.term.rows }, (_, row) => buffer.getLine(buffer.viewportY + row)?.translateToString() ?? "").join("\n");
-  return screen.includes("Main Menu") ? screen.includes("(unsaved changes)") : touched;
+  const screen = Array.from({ length: mounted.term.rows }, (_, row) => buffer.getLine(buffer.viewportY + row)?.translateToString(true) ?? "");
+  // Two lines, because a widget's text above the menu may read like one of them.
+  const title = screen.findLast((line) => /^\s*Main Menu( \(unsaved changes\))?$/.test(line));
+  return title !== undefined && screen.some((line) => /^\W*Exit Without Saving$/.test(line)) ? title.includes("(unsaved changes)") : touched;
 }
 backLink.addEventListener("click", (event) => {
   // The editor's own words.
