@@ -184,6 +184,16 @@ for (const width of [320, 390, 768, 1280]) {
   });
 }
 
+test("no page keeps an empty strip for a scrollbar", async ({ page }) => {
+  // So tall that nothing has to scroll.
+  await page.setViewportSize({ width: 1440, height: 6000 });
+  for (const path of ["/docs/install/", "/docs/widgets/git/"]) {
+    await page.goto(path);
+    const [header, all] = await page.evaluate(() => [document.querySelector("header")!.getBoundingClientRect().right, document.documentElement.clientWidth]);
+    expect(header).toBe(all!);
+  }
+});
+
 test("the keyboard never ends up behind the bar", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page);

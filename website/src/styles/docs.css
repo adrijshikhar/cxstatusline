@@ -44,8 +44,10 @@
   --frame: 82rem;
   --beside: max(0rem, (100% - var(--frame)) / 2);
 }
-/* A page that scrolls and one that does not start at the same place. */
-html { scrollbar-gutter: stable; }
+/* A page that scrolls and one that does not start at the same place, and lines go to the edge on both. */
+html { overflow-y: scroll; }
+/* The page keeps still under the search, and keeps its width. */
+html:has(body[data-search-modal-open]) { overflow-y: hidden; scrollbar-gutter: stable; }
 
 /* Header */
 header.header { padding: 0; }
