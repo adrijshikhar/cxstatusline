@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { DEFAULT_SETTINGS, SettingsSchema, type Settings } from "../../../src/types/Settings";
-import { find, fresh, move, place, remove, replace, withTheme, widgetsOf } from "./your-footer";
+import { find, fresh, move, place, remove, replace, withTheme, changedRow, widgetsOf } from "./your-footer";
 
 const settings = (...rows: string[][]): Settings => SettingsSchema.parse({
   lines: rows.map((row, r) => row.map((type, i) => ({ id: `${r}${i}${type}`, type }))),
@@ -41,6 +41,14 @@ describe("the one footer of the docs", () => {
     const start = settings(["model", "flex-separator", "git-branch", "separator", "version"]);
     expect(types(remove(start, "04version"))).toEqual([["model", "flex-separator", "git-branch"]]);
     expect(types(place(start, { id: "n", type: "session-name" }, 0))[0]).toEqual(["model", "flex-separator", "git-branch", "separator", "version", "separator", "session-name"]);
+  });
+
+  test("the changed row is where a widget came to, not where it left", () => {
+    const start = settings(["model"], ["version"], []);
+    expect(changedRow(start, move(start, "00model", 1, 0))).toBe(1);
+    expect(changedRow(start, replace(start, { ...start.lines[1]![0]!, rawValue: true }))).toBe(1);
+    expect(changedRow(settings(["model", "version"], ["git-branch"]), remove(settings(["model", "version"], ["git-branch"]), "00model"))).toBe(0);
+    expect(changedRow(start, start)).toBeUndefined();
   });
 
   test("a row without widgets is empty, whatever stood between them", () => {

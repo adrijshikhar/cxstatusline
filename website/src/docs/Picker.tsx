@@ -38,7 +38,7 @@ export function PickOne({ label, value, choices, onChoose }: { label: string; va
 }
 
 /** One of many, found by typing. Without a `value` it is a list to add from. */
-export function PickFrom({ label, value, groups, defaultOpen, onChoose }: { label: string; value?: string; groups: readonly ChoiceGroup[]; defaultOpen?: boolean; onChoose(value: string): void }): ReactNode {
+export function PickFrom({ label, value, groups, defaultOpen, nothing = "Nothing found.", onChoose }: { label: string; value?: string; groups: readonly ChoiceGroup[]; defaultOpen?: boolean; nothing?: string; onChoose(value: string): void }): ReactNode {
   const [open, setOpen] = useState(defaultOpen ?? false);
   const [typed, setTyped] = useState("");
   const chosen = groups.flatMap(({ items }) => items).find((choice) => choice.value === value) ?? null;
@@ -59,7 +59,7 @@ export function PickFrom({ label, value, groups, defaultOpen, onChoose }: { labe
         <Combobox.Positioner className="pk-positioner" align="start" sideOffset={6}>
           <Combobox.Popup className="pk-popup pk-wide" aria-label={label}>
             <div className="pk-search"><Search size={15} aria-hidden /><Combobox.Input placeholder="Search" aria-label={`Search: ${label}`} /></div>
-            <Combobox.Empty className="pk-empty">Nothing found</Combobox.Empty>
+            <Combobox.Empty className="pk-empty">{nothing}</Combobox.Empty>
             <Combobox.List className="pk-list">
               {(group: ChoiceGroup) => (
                 <Combobox.Group key={group.label} items={[...group.items]}>

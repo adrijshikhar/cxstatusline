@@ -63,7 +63,7 @@ test("examples that were wrong once: terminal width, home folder, session ID of 
   await folder.getByRole("button", { name: "Home as ~" }).click();
   await expect(folder.locator(".fr")).toHaveText("cwd: ~/code/shop");
   await open(page, "/docs/widgets/session/");
-  await expect(example(page, "Codex Session ID").locator(".ex-foot")).toContainText("In your footer, row");
+  await expect(example(page, "Codex Session ID").locator(".ex-foot")).toContainText("In your footer");
 });
 
 test("a held key stays down until it is let go", async ({ page }) => {
@@ -84,7 +84,7 @@ test("hiding shows what happens outside a repository", async ({ page }) => {
   await branch.getByRole("button", { name: "Show it outside a repository" }).click();
   await expect(branch.locator(".fr")).toContainText("no git");
   await branch.getByRole("button", { name: /Hide$/ }).click();
-  await branch.getByRole("checkbox", { name: "when not in a git repo" }).click();
+  await branch.getByRole("checkbox", { name: "Hide when not in a Git repository" }).click();
   await expect(branch.locator(".fr")).toHaveText("Hidden: this widget shows nothing here.");
 });
 
@@ -151,10 +151,14 @@ test("the keys sound, and stay muted once the reader mutes them", async ({ page 
   expect(loaded).toBe(0);
 });
 
-test("a phone has the mute button in the bar", async ({ page }) => {
+test("a phone has the mute button in the menu, and only the header and the bar stay in sight", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await open(page);
-  const toggle = bar(page).getByRole("button", { name: "Sound of the keys" });
+  await page.evaluate(() => scrollTo(0, 600));
+  await expect(page.locator("mobile-starlight-toc nav")).not.toBeInViewport();
+  await expect(bar(page)).toBeInViewport();
+  await page.getByRole("button", { name: "Menu" }).click();
+  const toggle = page.locator(".side-end").getByRole("button", { name: "Sound of the keys" });
   await expect(toggle).toBeVisible();
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
@@ -194,12 +198,13 @@ test("the keyboard never ends up behind the bar", async ({ page }) => {
   }
 });
 
-test("what stands at the right edge of the last row is not covered by the links", async ({ page }) => {
+test("what stands at the right edge of a row is not covered by the links", async ({ page }) => {
   await page.addInitScript(([key, value]) => localStorage.setItem(key!, value!), [STORAGE_KEY, JSON.stringify({
     version: 3, lines: [[{ id: "1", type: "model" }, { id: "2", type: "flex-separator" }, { id: "3", type: "version" }]],
   })]);
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page);
+  await expect(bar(page).locator(".fr-row").first()).toContainText("v0.180.0");
   const [end, links] = await bar(page).evaluate((element) => [element.querySelector(".fr-row")!.lastElementChild!.getBoundingClientRect().right, element.querySelector(".yf-actions")!.getBoundingClientRect().left]);
   expect(end!).toBeLessThanOrEqual(links!);
   expect(links! - end!).toBeLessThan(60);
@@ -231,6 +236,84 @@ test("what changes something is a button, and only text has underlined links", a
     await open(page, path);
     const underlined = await page.locator(".not-content :is(a, button)").evaluateAll((all) => all.filter((element) => getComputedStyle(element).textDecorationLine.includes("underline")).map(({ textContent }) => textContent));
     expect(underlined, path).toEqual([]);
+  }
+});
+
+test("the bar shows the row that changed, and all rows when pointed at or opened", async ({ page }) => {
+  await open(page);
+  const rows = bar(page).locator(".yf-rows > span");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toBeVisible();
+  await expect(rows.nth(1)).toBeHidden();
+  expect((await bar(page).boundingBox())!.height).toBeLessThan(50);
+
+  await example(page, "Git Branch").getByRole("button", { name: "Row 3" }).click();
+  await expect(rows.nth(2)).toBeVisible();
+  await expect(rows.nth(2)).toContainText("feat/live-docs");
+  await expect(rows.nth(0)).toBeHidden();
+
+  await bar(page).hover();
+  for (const row of [0, 1, 2]) await expect(rows.nth(row)).toBeVisible();
+  await page.mouse.move(600, 300);
+  await expect(rows.nth(0)).toBeHidden();
+  await bar(page).getByRole("button", { name: "Show all rows" }).focus();
+  await page.keyboard.press("Enter");
+  for (const row of [0, 1, 2]) await expect(rows.nth(row)).toBeVisible();
+});
+
+test("an example is four stops of the Tab key, with arrows between the keys", async ({ page }) => {
+  await open(page);
+  const branch = example(page, "Git Branch");
+  await branch.locator(".kr-key").first().focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(branch.locator(".kr-key").nth(1)).toBeFocused();
+  const stops: string[] = [];
+  while (await branch.evaluate((box) => box.contains(document.activeElement))) {
+    stops.push(await page.evaluate(() => document.activeElement!.textContent!));
+    await page.keyboard.press("Tab");
+  }
+  expect(stops).toEqual(["wLongest width", "Show it outside a repository", "Row 1", "Remove"]);
+});
+
+test("Enter closes a field, and its key has the focus", async ({ page }) => {
+  await open(page);
+  const branch = example(page, "Git Branch");
+  await branch.locator(".kr-name").click();
+  for (const last of ["Enter", "Escape"]) {
+    await page.keyboard.press("w");
+    await expect(branch.getByLabel("Longest width", { exact: true })).toBeFocused();
+    await page.keyboard.press(last);
+    await expect(branch.locator(".kr-field")).toHaveCount(0);
+    await expect(branch.locator(".kr-key", { hasText: "Longest width" })).toBeFocused();
+  }
+});
+
+test("a slash opens the search, but not while something is typed", async ({ page }) => {
+  await open(page);
+  await example(page, "Git PR/MR").getByRole("button", { name: /Label$/ }).first().click();
+  await page.keyboard.type("/");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("/");
+  await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+test("the whole card of a widget leads to it", async ({ page }) => {
+  await open(page, "/docs/widgets/");
+  await page.locator(".wl li", { hasText: "Git Root Dir" }).locator(".fr").click();
+  await expect(page).toHaveURL(/\/docs\/widgets\/git\/#git-root-dir$/);
+});
+
+test("the links of the sidebar are never behind the bar", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await open(page);
+  const links = page.locator(".side-group a");
+  await links.first().focus();
+  const top = (await bar(page).boundingBox())!.y;
+  for (let i = 0; i < await links.count(); i++) {
+    const box = await page.evaluate(() => document.activeElement!.getBoundingClientRect().bottom);
+    expect(box).toBeLessThanOrEqual(top);
+    await page.keyboard.press("Tab");
   }
 });
 
@@ -278,7 +361,7 @@ test("the search finds a widget", async ({ page }) => {
 test("no page is wider than a phone", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/docs/");
-  const paths = await page.locator('.sidebar-content a[href^="/docs/"]').evaluateAll((links) => links.map((link) => link.getAttribute("href")!));
+  const paths = await page.locator('.side-group a[href^="/docs/"]').evaluateAll((links) => links.map((link) => link.getAttribute("href")!));
   expect(paths.length).toBe(23);
   for (const path of paths) {
     await page.goto(path);

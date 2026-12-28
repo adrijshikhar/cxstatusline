@@ -36,7 +36,7 @@ const OPTIONS: Record<string, Option> = {
   "toggle-link": { name: "Link to your editor", metadata: "linkToIDE" },
   "toggle-progress": { name: "Kind of bar", metadata: "display" },
   "toggle-slider": { name: "Kind of bar", metadata: "display" },
-  "cycle-number-style": { name: "Precision", field: "numberFormat" },
+  "cycle-number-style": { name: "Number style", field: "numberFormat" },
   "toggle-inverse": { name: "Used or remaining", metadata: "inverse" },
   "toggle-invert": { name: "Used or remaining", metadata: "invert" },
   "toggle-cache-scope": { name: "Turn or session", metadata: "cacheScopeSession" },

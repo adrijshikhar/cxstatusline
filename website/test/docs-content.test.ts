@@ -53,6 +53,23 @@ describe("the documentation is complete", () => {
     }
   });
 
+  test("every example has a text before it that says what the widget shows", () => {
+    for (const [path, html] of pages) {
+      if (!path.startsWith("/docs/widgets/") || path === "/docs/widgets/") continue;
+      const shown = new HTMLRewriter().on("script, style", { element: (element) => { element.remove(); } }).transform(html);
+      const examples = shown.split(/<astro-island[^>]*Example[^>]*>/).slice(0, -1);
+      expect(examples.length, path).toBeGreaterThan(0);
+      for (const before of examples) expect(before.trimEnd().slice(-60), path).toEndWith("</p>");
+    }
+  });
+
+  test("a page has a list of its headings only when there is something to choose from", () => {
+    for (const [path, html] of pages) {
+      const headings = html.match(/<h2 id="(?!starlight__|side-)[^"]+"/g)?.length ?? 0;
+      expect(html.includes("data-has-toc"), `${path} with ${headings} headings`).toBe(headings > 1);
+    }
+  });
+
   test("every entry of the main menu, every theme and every width is explained", () => {
     const menu = textOf(/<div class="sl-markdown-content">.*<\/main>/s.exec(page("/docs/editor/"))![0]);
     for (const item of buildMainMenuItems()) if (typeof item !== "string" && item.label) expect(menu).toContain(item.label);

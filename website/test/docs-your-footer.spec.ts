@@ -14,7 +14,7 @@ async function open(page: Page, path = "/docs/your-footer/"): Promise<void> {
   await expect(page.locator("astro-island[ssr]")).toHaveCount(0);
 }
 async function choose(page: Page, list: string | RegExp, name: string): Promise<void> {
-  await page.locator(".yf-options").getByRole("combobox", { name: list }).click();
+  await page.locator(".yf-tools").getByRole("combobox", { name: list }).click();
   await page.getByRole("option", { name, exact: true }).click();
   await expect(page.getByRole("listbox")).toHaveCount(0);
 }
@@ -70,8 +70,32 @@ test("the keyboard moves a widget as in the editor, and says where it is", async
   await expect(pieces(page, 2).nth(1)).toBeFocused();
   await page.keyboard.press("Delete");
   await expect(piece(page, "Model")).toHaveCount(0);
-  await page.locator(".yf-options").getByRole("button", { name: "Undo" }).click();
+  await page.locator(".yf-tools").getByRole("button", { name: "Undo" }).click();
   await expect(pieces(page, 2).nth(1)).toHaveText("Model");
+});
+
+test("Escape gives up a move, and leaves nothing to undo", async ({ page }) => {
+  await open(page);
+  const start = await page.locator(".re").textContent();
+  await piece(page, "Weekly Reset Timer").focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowRight");
+  await expect(pieces(page, 2).nth(2)).toHaveText("◆ Weekly Reset Timer");
+  await page.keyboard.press("Escape");
+  await expect(pieces(page, 1).nth(1)).toHaveText("Weekly Reset Timer");
+  await expect(pieces(page, 1).nth(1)).toBeFocused();
+  expect((await page.locator(".re").textContent())!.replace(/Weekly Reset Timer: row.*$/, "")).toBe(start);
+  await expect(page.locator(".yf-tools").getByRole("button", { name: "Undo" })).toBeDisabled();
+});
+
+test("removing a widget leaves the focus on the next one", async ({ page }) => {
+  await open(page);
+  const start = await pieces(page, 1).allTextContents();
+  await piece(page, start[1]!).click();
+  await page.getByRole("button", { name: `Remove ${start[1]}` }).click();
+  await expect(pieces(page, 1)).toHaveText([start[0]!, ...start.slice(2)]);
+  await expect(pieces(page, 1).nth(1)).toBeFocused();
 });
 
 test("options, theme and new widgets end up in the file, and cxstatusline accepts it", async ({ page }) => {
@@ -91,7 +115,7 @@ test("options, theme and new widgets end up in the file, and cxstatusline accept
 test("the list of widgets is searched by typing, and works by keyboard alone", async ({ page }) => {
   await open(page);
   const before = await pieces(page, 1).count();
-  await page.locator(".yf-options").getByRole("combobox", { name: "Add a widget" }).focus();
+  await page.locator(".yf-tools").getByRole("combobox", { name: "Add a widget" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("option")).toHaveCount(34);
   await page.keyboard.press("Escape");
@@ -102,7 +126,7 @@ test("the list of widgets is searched by typing, and works by keyboard alone", a
   await expect(pieces(page, 1)).toHaveCount(before);
   await expect(page.getByRole("option")).toHaveText([/^Git Branch/]);
   await page.keyboard.type("zzz");
-  await expect(page.getByText("Nothing found")).toBeVisible();
+  await expect(page.getByText("Nothing found. Try “git” or “tokens”.")).toBeVisible();
   for (let i = 0; i < 3; i++) await page.keyboard.press("Backspace");
   // The first match is chosen already, so Enter is enough once it is there.
   await expect(page.getByRole("option", { name: /^Git Branch/ })).toHaveAttribute("data-highlighted", "");
@@ -130,6 +154,8 @@ test("an emptied footer says so, cannot be taken away, and the default comes bac
   await piece(page, "Model").click();
   while (await page.locator(".re .re-piece").count()) await page.keyboard.press("Delete");
   await expect(page.locator(".ex > .fr")).toHaveText("Your footer is empty. Add a widget below.");
+  await expect(page.getByRole("combobox", { name: "Add a widget" })).toBeFocused();
+  await expect(page.locator(".yf-take")).toContainText("Add a widget first.");
   await expect(page.getByRole("button", { name: "Download settings" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Copy settings" })).toBeDisabled();
   await choose(page, "Add a widget", "Version");
@@ -142,12 +168,15 @@ test("an emptied footer says so, cannot be taken away, and the default comes bac
 test("copy gives the same settings as the file, and says when it cannot", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await open(page);
-  await page.getByRole("button", { name: "Copy settings" }).click();
-  await expect(page.locator(".yf-take [role=status]")).toHaveText("Copied");
+  const copy = page.locator(".yf-take .btn").nth(1);
+  await copy.click();
+  await expect(copy).toHaveText("Copied");
   expect(parseSettings(await page.evaluate(() => navigator.clipboard.readText()))).toEqual(await downloaded(page));
+  await expect(page.locator(".yf-take .btn").first()).toHaveText("Downloaded cxstatusline.json");
+  await expect(copy).toHaveText("Copy settings");
   await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error("no")); });
   await page.getByRole("button", { name: "Copy settings" }).click();
-  await expect(page.locator(".yf-take [role=status]")).toContainText("please download the file");
+  await expect(page.locator(".yf-take [role=status]")).toContainText("please download");
 });
 
 test("letters keep their size, and a row without room ends in an ellipsis, as in a terminal", async ({ page }) => {
@@ -170,6 +199,8 @@ test("letters keep their size, and a row without room ends in an ellipsis, as in
 
   await choose(page, /theme/, "None");
   await page.setViewportSize({ width: 1900, height: 800 });
+  await piece(page, "Context Bar").click();
+  await page.keyboard.press("Delete");
   await expect(strip).not.toContainText("…");
   await expect(page.locator(".fr-about")).toHaveCount(0);
   expect(await size()).toBe(before);

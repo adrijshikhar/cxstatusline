@@ -42,22 +42,18 @@ function PartOfRow({ part }: { part: Part }): ReactNode {
 }
 
 /** How many characters fit into a row, or undefined until the page has been measured. */
-function useColumns(row: RefObject<HTMLElement | null>, ruler: RefObject<HTMLElement | null>, keepFree: number): { all: number; last: number } | undefined {
-  const [columns, setColumns] = useState<{ all: number; last: number }>();
+function useColumns(row: RefObject<HTMLElement | null>, ruler: RefObject<HTMLElement | null>): number | undefined {
+  const [columns, setColumns] = useState<number>();
   useLayoutEffect(() => {
     const measure = (): void => {
       const character = ruler.current!.getBoundingClientRect().width / RULER;
-      if (character === 0) return;
-      const fitting = (width: number): number => Math.max(0, Math.floor(width / character + 0.01));
-      const { width } = row.current!.getBoundingClientRect();
-      const next = { all: fitting(width), last: fitting(width - keepFree) };
-      setColumns((now) => (now?.all === next.all && now.last === next.last ? now : next));
+      if (character > 0) setColumns(Math.floor(row.current!.getBoundingClientRect().width / character + 0.01));
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(row.current!);
     return () => observer.disconnect();
-  }, [keepFree]);
+  }, []);
   return columns;
 }
 
@@ -66,31 +62,24 @@ const needsWidth = ({ flexMode, lines }: Settings): boolean => flexMode !== "ful
 
 export const isEmpty = ({ lines }: Settings): boolean => lines.every((row) => row.length === 0);
 
-/**
- * The footer as Codex draws it in a terminal as wide as this box, or `whole`. `about` gets the width when something was
- * cut. `keepFree` is the room in pixels at the end of the last row that something else covers.
- */
-export function FooterRows({ settings, context, whole, keepFree = 0, about }: { settings: Settings; context: RenderContext; whole?: boolean; keepFree?: number; about?: (columns: number) => ReactNode }): ReactNode {
+/** The footer as Codex draws it in a terminal as wide as this box, or `whole`. `about` gets the width when something was cut. */
+export function FooterRows({ settings, context, whole, about }: { settings: Settings; context: RenderContext; whole?: boolean; about?: (columns: number) => ReactNode }): ReactNode {
   const box = useRef<HTMLDivElement>(null);
   const ruler = useRef<HTMLSpanElement>(null);
-  const columns = useColumns(box, ruler, keepFree);
-  const drawn = (width: number): Part[][] =>
-    renderStatusLines(settings, { ...context, terminalWidth: needsWidth(settings) ? width + MARGIN : null, flexMarker: FLEX_MARKER }).map(partsOf);
-  const all = drawn(columns?.all ?? UNKNOWN_WIDTH);
-  // A row whose free space cxstatusline shares out itself has to know that it gets less room.
-  const spread = needsWidth(settings) && settings.lines.flat().some(({ type }) => type === "flex-separator");
-  const rows = columns && columns.last < columns.all && spread ? [...all.slice(0, -1), ...drawn(columns.last).slice(-1)] : all;
-  const shown = columns === undefined || whole ? rows : rows.map((parts, i) => fit(parts, i === rows.length - 1 ? columns.last : columns.all));
+  const columns = useColumns(box, ruler);
+  const terminalWidth = needsWidth(settings) ? (columns ?? UNKNOWN_WIDTH) + MARGIN : null;
+  const rows = renderStatusLines(settings, { ...context, terminalWidth, flexMarker: FLEX_MARKER }).map(partsOf);
+  const shown = columns === undefined || whole ? rows : rows.map((parts) => fit(parts, columns));
   const isCut = JSON.stringify(shown) !== JSON.stringify(rows);
   return (
     <>
       <div className="fr">
         <div className="fr-rows" ref={box}>
           <span className="fr-ruler" ref={ruler} />
-          {shown.map((parts, i) => <span className="fr-row" key={i} style={i === shown.length - 1 && keepFree > 0 ? { marginInlineEnd: keepFree } : undefined}>{parts.map((part, j) => <PartOfRow key={j} part={part} />)}</span>)}
+          {shown.map((parts, i) => <span className="fr-row" key={i}>{parts.map((part, j) => <PartOfRow key={j} part={part} />)}</span>)}
         </div>
       </div>
-      {isCut && columns !== undefined && about?.(columns.all + MARGIN)}
+      {isCut && columns !== undefined && about?.(columns + MARGIN)}
     </>
   );
 }

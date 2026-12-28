@@ -8,7 +8,7 @@ import { changeFooter, useYourFooter } from "./use-your-footer";
 import { withTheme } from "./your-footer";
 
 const SAMPLE = SettingsSchema.parse({
-  lines: [["model", "context-percentage", "git-branch", "git-changes"].flatMap((type, i) => [...(i > 0 ? [{ id: `s${i}`, type: "separator" }] : []), { id: String(i), type }])],
+  lines: [["model", "context-percentage", "git-branch", "git-changes", "session-clock"].flatMap((type, i) => [...(i > 0 ? [{ id: `s${i}`, type: "separator" }] : []), { id: String(i), type }])],
 });
 
 /** Every theme with the same widgets. Choosing one puts it on the reader's footer; choosing it again takes it off. */

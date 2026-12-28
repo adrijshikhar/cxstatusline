@@ -1,4 +1,5 @@
 import { Checkbox } from "@base-ui/react/checkbox";
+import { Toolbar } from "@base-ui/react/toolbar";
 import { Check, RotateCcw } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { WidgetItem } from "../../../src/types/Widget";
@@ -57,19 +58,21 @@ function FieldInput({ name, field, focus, onChange, onClear, onClose }: { name: 
   const close = (event: KeyboardEvent): void => {
     event.stopPropagation();
     // Enter on a button presses that button.
-    if (event.key === "Escape" || (event.key === "Enter" && !(event.target instanceof HTMLButtonElement))) onClose(event.key === "Enter");
+    if (event.key !== "Escape" && (event.key !== "Enter" || event.target instanceof HTMLButtonElement)) return;
+    // The key that opened the field gets the focus, and must not get this Enter as well.
+    event.preventDefault();
+    onClose(event.key === "Enter");
   };
   if (field.kind === "checks") {
     const on = field.value.split(",").filter(Boolean);
     return (
-      <fieldset className="kr-field" ref={box} onKeyDown={close}>
-        <legend>{name}</legend>
+      <fieldset className="kr-field" ref={box} aria-label={name} onKeyDown={close}>
         {field.options!.map(({ value, label }) => (
           <label key={value}>
             <Checkbox.Root className="kr-check" checked={on.includes(value)} onCheckedChange={() => onChange((on.includes(value) ? on.filter((other) => other !== value) : [...on, value]).join(","))}>
               <Checkbox.Indicator><Check size={13} strokeWidth={3} aria-hidden /></Checkbox.Indicator>
             </Checkbox.Root>
-            {label}
+            {`${name} ${label.replace("a git repo", "a Git repository")}`}
           </label>
         ))}
       </fieldset>
@@ -135,20 +138,20 @@ export function KeyRow({ item, onChange, children }: { item: WidgetItem; onChang
         {children}
       </div>
       {keys.length > 0 && (
-        <div className="kr-keys">
+        <Toolbar.Root className="kr-keys" aria-label={`Keys of ${widget.getDisplayName()}`}>
           {keys.map((key) => (
-            <button key={key.key} type="button" className={down === key.key ? "kr-key down" : "kr-key"} aria-pressed={fieldsFor(item, key.action).length > 0 ? undefined : key.on} aria-expanded={fieldsFor(item, key.action).length > 0 ? asking === key.action : undefined} data-on={key.on || undefined} onClick={() => { use(key); release(); }}>
+            <Toolbar.Button key={key.key} data-key={key.key} className={down === key.key ? "kr-key down" : "kr-key"} aria-pressed={fieldsFor(item, key.action).length > 0 ? undefined : key.on} aria-expanded={fieldsFor(item, key.action).length > 0 ? asking === key.action : undefined} data-on={key.on || undefined} onClick={() => { use(key); release(); }}>
               <kbd>{key.key}</kbd>{key.name}
-            </button>
+            </Toolbar.Button>
           ))}
-        </div>
+        </Toolbar.Root>
       )}
       {asked && fields.map((field, i) => (
         <FieldInput key={`${asked.action}${i}`} name={field.name ?? asked.name} field={field} focus={i === 0} onChange={(value) => onChange(field.set(value))} onClear={() => onChange(field.clear!())}
           onClose={(keep) => {
             if (!keep) onChange(restore(item, asked.action, before.current));
             setAsking(null);
-            root.current?.focus();
+            root.current!.querySelector<HTMLElement>(`[data-key="${CSS.escape(asked.key)}"]`)!.focus();
           }} />
       ))}
     </div>

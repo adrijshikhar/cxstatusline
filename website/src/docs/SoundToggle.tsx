@@ -8,7 +8,7 @@ export function SoundToggle(): ReactNode {
   return (
     <button type="button" className="sound-toggle" aria-label="Sound of the keys" aria-pressed={on} title={on ? "Mute the keys" : "Turn the sound of the keys on"}
       onClick={() => { setSound(!on); void playKey("press", " "); }}>
-      <Icon size={18} aria-hidden />
+      <Icon size={16} aria-hidden /><span>{on ? "Sound on" : "Sound off"}</span>
     </button>
   );
 }

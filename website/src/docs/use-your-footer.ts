@@ -2,11 +2,13 @@
 import { useSyncExternalStore } from "react";
 import { DEFAULT_SETTINGS, type Settings } from "../../../src/types/Settings";
 import { loadSavedSettings, persistSettings, STORAGE_KEY } from "../settings-store";
+import { changedRow } from "./your-footer";
 
 const UNDO_STEPS = 100;
 
 let current: Settings | undefined;
 let past: readonly Settings[] = [];
+let lastRow = 0;
 const listeners = new Set<() => void>();
 const tell = (): void => listeners.forEach((listener) => listener());
 
@@ -38,14 +40,26 @@ function subscribe(listener: () => void): () => void {
 }
 
 export const useYourFooter = (): Settings => useSyncExternalStore(subscribe, () => (current ??= read()), () => DEFAULT_SETTINGS);
+/** The row that changed last. */
+export const useChangedRow = (): number => useSyncExternalStore(subscribe, () => lastRow, () => 0);
 export const useCanUndo = (): boolean => useSyncExternalStore(subscribe, () => past.length > 0, () => false);
 
 export function changeFooter(change: (settings: Settings) => Settings): void {
   const before = (current ??= read());
   const next = change(before);
   if (next === before) return;
+  lastRow = changedRow(before, next) ?? lastRow;
   past = [...past.slice(1 - UNDO_STEPS), before];
   write(next);
+}
+
+/** Where to come back to when something in several steps is given up. */
+export const mark = (): { settings: Settings; past: readonly Settings[] } => ({ settings: current ??= read(), past });
+export function goBackTo({ settings, past: before }: ReturnType<typeof mark>): void {
+  // Not when another tab has changed the footer since.
+  if (past[before.length] !== settings) return;
+  past = before;
+  write(settings);
 }
 
 export function undo(): void {

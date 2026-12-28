@@ -1,8 +1,8 @@
+import { Toolbar } from "@base-ui/react/toolbar";
 import { useState, type ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
 import { DEFAULT_SETTINGS } from "../../../src/types/Settings";
 import { getWidget } from "../../../src/utils/widgets";
-import { ButtonLink } from "./Button";
+import { Go } from "./Button";
 import { describe, pageOf } from "./pages";
 import { FooterRows } from "./Rows";
 import { sample } from "./sample";
@@ -18,16 +18,19 @@ export function DefaultFooterParts(): ReactNode {
     <div className="ex not-content">
       <div className="df">
         {rows.map((row, r) => (
-          <div className="df-row" key={r} role="group" aria-label={`Row ${r + 1}`}>
-            {row.map((item) => (
-              <button key={item.id} type="button" aria-pressed={item.id === chosen.id} aria-label={getWidget(item.type)!.getDisplayName()} onClick={() => setChosen(item)}>
-                <FooterRows settings={{ ...DEFAULT_SETTINGS, lines: [[item]] }} context={sample()} whole />
-              </button>
-            ))}
+          <div className="df-row" key={r}>
+            <b>Row {r + 1}</b>
+            <Toolbar.Root className="df-parts" aria-label={`Row ${r + 1}`}>
+              {row.map((item) => (
+                <Toolbar.Button key={item.id} aria-pressed={item.id === chosen.id} aria-label={getWidget(item.type)!.getDisplayName()} onClick={() => setChosen(item)}>
+                  <FooterRows settings={{ ...DEFAULT_SETTINGS, lines: [[item]] }} context={sample()} whole />
+                </Toolbar.Button>
+              ))}
+            </Toolbar.Root>
           </div>
         ))}
       </div>
-      <div className="df-tells" aria-live="polite"><strong>{name}</strong><p>{describe(type)}</p><ButtonLink icon={ChevronRight} href={pageOf(type)}>Options of {name}</ButtonLink></div>
+      <div className="df-tells" aria-live="polite"><strong>{name}</strong><p>{describe(type)}</p><Go href={pageOf(type)}>Options of {name}</Go></div>
     </div>
   );
 }

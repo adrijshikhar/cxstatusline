@@ -72,6 +72,13 @@ export function replace(settings: Settings, item: WidgetItem): Settings {
   return { ...settings, lines: settings.lines.map((row) => row.map((old) => (old.id === item.id ? item : old))) };
 }
 
+/** The row where something came or changed, rather than the one it left. */
+export function changedRow(before: Settings, now: Settings): number | undefined {
+  const different = now.lines.flatMap((row, i) => (row.length > 0 && JSON.stringify(row) !== JSON.stringify(before.lines[i] ?? []) ? [i] : []));
+  const isNew = (item: WidgetItem, row: number): boolean => !(before.lines[row] ?? []).some((old) => JSON.stringify(old) === JSON.stringify(item));
+  return different.find((row) => widgetsOf(now.lines[row]!).some((item) => isNew(item, row))) ?? different[0];
+}
+
 export function withTheme(settings: Settings, theme: string): Settings {
   if (!theme && !settings.powerline.enabled) return settings;
   if (!theme) {

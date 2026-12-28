@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import type { Settings } from "../../../src/types/Settings";
 import type { WidgetItem } from "../../../src/types/Widget";
 import { getWidget } from "../../../src/utils/widgets";
 import { playKey } from "./sound";
-import { changeFooter } from "./use-your-footer";
-import { find, move, remove, ROWS, widgetsOf } from "./your-footer";
+import { changeFooter, goBackTo, mark } from "./use-your-footer";
+import { find, move, ROWS, widgetsOf } from "./your-footer";
 
 /** Less than this is a click with an unsteady hand. */
 const DRAG_STARTS_AFTER_PX = 5;
@@ -36,9 +36,9 @@ function placeAt(board: HTMLElement, x: number, y: number): Place {
 }
 
 /** The widgets of every row. They are dragged, or moved as in the editor: Enter, arrows, Enter. */
-export function RowsEditor({ settings, selected, onSelect }: { settings: Settings; selected: string | undefined; onSelect(id: string | undefined): void }): ReactNode {
+export function RowsEditor({ settings, selected, onSelect, onRemove, focusNext }: { settings: Settings; selected: string | undefined; onSelect(id: string | undefined): void; onRemove(id: string): void; focusNext: RefObject<boolean> }): ReactNode {
   const board = useRef<HTMLDivElement>(null);
-  const focusNext = useRef(false);
+  const beforeMove = useRef<ReturnType<typeof mark>>(undefined);
   const lifted = useRef(false);
   const hold = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [moving, setMoving] = useState(false);
@@ -130,15 +130,18 @@ export function RowsEditor({ settings, selected, onSelect }: { settings: Setting
   function onKeyDown(event: KeyboardEvent, id: string): void {
     const at = find(settings, id)!;
     const arrow = ARROWS[event.key];
-    if (event.key === "Enter") setMoving(!moving);
-    else if (event.key === "Escape" && moving) setMoving(false);
+    if (event.key === "Enter") {
+      beforeMove.current = mark();
+      setMoving(!moving);
+    } else if (event.key === "Escape" && moving) {
+      goBackTo(beforeMove.current!);
+      setMoving(false);
+      select(id);
+    }
     else if (event.key === "Delete" || event.key === "Backspace") {
-      const all = rows.flat();
-      const next = all[all.findIndex((item) => item.id === id) + 1] ?? all.at(-2);
-      changeFooter((now) => remove(now, id));
       setSaid(`${nameOf(at.item)} removed`);
       setMoving(false);
-      select(next?.id);
+      onRemove(id);
     } else if (arrow && moving) {
       const row = Math.min(ROWS - 1, Math.max(0, at.row + arrow[0]));
       if (row !== at.row) moveTo(id, { row, index: Math.min(at.index, rows[row]!.length) });
@@ -171,13 +174,13 @@ export function RowsEditor({ settings, selected, onSelect }: { settings: Setting
               ];
             })}
             {drag?.to?.row === row && drag.to.index >= items.length && <i className="re-mark" />}
-            {items.length === 0 && drag?.to?.row !== row && <span className="fr-note">Empty, Codex does not show it</span>}
+            {items.length === 0 && drag?.to?.row !== row && <span className="fr-note">Empty</span>}
           </div>
         </div>
       ))}
-      {settings.lines.some((row) => row.length > 0) && <p className="re-how">
-        {moving ? "Arrow keys move it, also to another row. Enter to finish." : <><span className="with-keyboard">Drag a widget to move it, or press Enter and use the arrow keys, as in the editor. Delete removes it.</span><span className="with-finger">Hold a widget, then drag it, also to another row.</span></>}
-      </p>}
+      <p className="re-how">
+        {rows.every((row) => row.length === 0) ? "Codex does not show empty rows." : moving ? "Arrow keys move it, also to another row. Enter to finish, Escape to put it back." : <><span className="with-keyboard">Drag a widget to move it, or press Enter and use the arrow keys, as in the editor. Delete removes it.</span><span className="with-finger">Hold a widget, then drag it, also to another row.</span></>}
+      </p>
       <p className="sr-only" aria-live="polite">{said}</p>
       {dragged && <span className="re-piece ghost" aria-hidden style={{ left: drag.box.left, top: drag.box.top, width: drag.box.width, translate: `${drag.by.x}px ${drag.by.y}px` }}>{nameOf(dragged)}</span>}
     </div>

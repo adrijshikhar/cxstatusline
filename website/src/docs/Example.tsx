@@ -1,3 +1,5 @@
+import { Toggle } from "@base-ui/react/toggle";
+import { ToggleGroup } from "@base-ui/react/toggle-group";
 import { useState, type ReactNode } from "react";
 import { Trash2 } from "lucide-react";
 import { DEFAULT_SETTINGS, type Settings } from "../../../src/types/Settings";
@@ -23,11 +25,12 @@ const only = (item: WidgetItem): Settings => ({ ...DEFAULT_SETTINGS, lines: [[it
 
 function RowButtons({ item, row }: { item: WidgetItem; row: number | undefined }): ReactNode {
   return (
-    <span className="ex-rows" role="group" aria-label="Row of your footer">
-      <span className={row === undefined ? undefined : "ex-in"}>{row === undefined ? "Add to your footer, row" : "In your footer, row"}</span>
-      {Array.from({ length: ROWS }, (_, r) => (
-        <button key={r} type="button" aria-pressed={row === r} aria-label={`Row ${r + 1}`} onClick={() => row !== r && changeFooter((settings) => place(settings, row === undefined ? { ...item, id: fresh(settings, item.type).id } : item, r))}>{r + 1}</button>
-      ))}
+    <span className={row === undefined ? "ex-rows" : "ex-rows placed"}>
+      <span>{row === undefined ? "Add to your footer" : "In your footer"}</span>
+      <ToggleGroup className="seg" aria-label="Row of your footer" value={row === undefined ? [] : [String(row)]}
+        onValueChange={([next]) => next !== undefined && changeFooter((settings) => place(settings, row === undefined ? { ...item, id: fresh(settings, item.type).id } : item, Number(next)))}>
+        {Array.from({ length: ROWS }, (_, r) => <Toggle key={r} value={String(r)}>Row {r + 1}</Toggle>)}
+      </ToggleGroup>
     </span>
   );
 }
