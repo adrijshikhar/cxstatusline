@@ -8,6 +8,7 @@ import { runRefreshCommand } from "./commands/refresh-command";
 import { VERSION } from "./version-info";
 import { resolvePaths } from "./paths";
 import { realContext, type Context } from "./context";
+import { runImport, undoImport, type ImportDeps } from "./commands/import";
 import { runInstall } from "./commands/install";
 import { openCodex } from "./native/codex-client";
 import { nodePath } from "./native/registration";
@@ -48,6 +49,8 @@ export const USAGE = `usage: cxstatusline [command]
   (no command)                open the interactive configuration TUI (TTY only)
   render                      read payload v1 on stdin, print one to three ANSI lines
   install [-y|--yes]          turn the footer on in your Codex (-y replaces another footer, updates an old Codex)
+  import <layout> [-y|--yes]  take over a layout: its text, a file, or - for stdin; shows it and asks first
+  import --undo               go back to the footer from before the import
   update [--check]            update cxstatusline tool to the latest version
   doctor                      say why the footer does not show
   revert                      remove the footer and put Codex back as it was; keep settings
@@ -78,6 +81,26 @@ async function installCommand(argv: readonly string[], io: MainIo, deps: MainDep
     ask: confirmOnTerminal,
     openCodex,
   });
+}
+
+/** `import <layout> [-y|--yes]` and `import --undo` */
+async function importCommand(argv: readonly string[], io: MainIo): Promise<number> {
+  const isYes = (arg: string): boolean => arg === "-y" || arg === "--yes";
+  const [source, ...more] = argv.slice(1).filter((arg) => !isYes(arg));
+  const yes = argv.some(isYes);
+  if (source === undefined || more.length > 0 || (source === "--undo" ? yes : source !== "-" && source.startsWith("-"))) {
+    io.stderr(USAGE);
+    return 2;
+  }
+  const deps: ImportDeps = {
+    settingsFile: resolvePaths(io.env).settingsFile,
+    isTTY: io.isTTY === true,
+    terminalWidth: getTerminalWidth(),
+    stdin: () => io.stdin(),
+    say: (line) => io.stdout(`${line}\n`),
+    ask: confirmOnTerminal,
+  };
+  return source === "--undo" ? undoImport(deps) : runImport(source, yes, deps);
 }
 
 /** `update` updates cxstatusline itself to the latest version. */
@@ -161,6 +184,7 @@ export async function main(argv: readonly string[], io: MainIo, deps: MainDeps =
   }
   if (cmd === "update") return updateCommand(argv, io, deps);
   if (cmd === "install") return installCommand(argv, io, deps);
+  if (cmd === "import") return importCommand(argv, io);
   if (cmd === "doctor") return doctorCommand(io, deps);
   if (cmd === "revert") {
     const result = await revert(contextFor(io, deps));

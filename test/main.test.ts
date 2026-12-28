@@ -141,7 +141,7 @@ describe("commands that changed in 0.27.0", () => {
   }
   test("help lists the commands there are, and no other", () => {
     const listed = [...USAGE.matchAll(/^  (\S+(?: command\))?)/gm)].map((m) => m[1]);
-    expect(listed).toEqual(["(no command)", "render", "install", "update", "doctor", "revert", "--version"]);
+    expect(listed).toEqual(["(no command)", "render", "install", "import", "import", "update", "doctor", "revert", "--version"]);
     for (const gone of ["provider", "patch", "policy", "upgrade", "hook"]) expect(USAGE).not.toContain(gone);
   });
 });

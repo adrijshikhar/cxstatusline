@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, type Settings } from "../src/types/Settings";
 import { App } from "../src/tui/App";
 import { PowerlineSeparatorEditor } from "../src/tui/components/PowerlineSeparatorEditor";
 import { applyCustomPowerlineTheme } from "../src/tui/components/PowerlineThemeSelector";
-import { PREVIEW_CONTEXT } from "../src/tui/components/StatusLinePreview";
+import { PREVIEW_CONTEXT } from "../src/utils/preview-context";
 import { getVisibleText } from "../src/utils/ansi";
 import { renderStatusLines } from "../src/utils/renderer";
 import { tmpEnv } from "./helpers";

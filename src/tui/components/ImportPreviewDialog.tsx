@@ -1,9 +1,10 @@
 import { Box, Text } from "ink";
 import React from "react";
+import { escapeControlCharacters } from "../../utils/control-characters";
 import type { ImportPreview } from "../../utils/presets";
+import { PREVIEW_CONTEXT } from "../../utils/preview-context";
 import { renderStatusLines } from "../../utils/renderer";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { PREVIEW_CONTEXT } from "./StatusLinePreview";
 
 export interface ImportPreviewDialogProps {
   preview: ImportPreview;
@@ -11,14 +12,6 @@ export interface ImportPreviewDialogProps {
   busy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
-}
-
-/**
- * Control characters as `\uXXXX`: an imported file's text is shown, never sent
- * to the terminal as escape sequences, and hidden characters stay visible.
- */
-export function escapeControlCharacters(text: string): string {
-  return text.replace(/[\x00-\x1f\x7f-\x9f]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
 }
 
 /** Adapted from ccstatusline's import review, without merge or external widgets. */

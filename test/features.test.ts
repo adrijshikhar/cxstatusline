@@ -113,7 +113,7 @@ test("every command is there", () => {
   });
   const usage = run("--help").stderr;
   expect([...usage.matchAll(/^  (\(no command\)|\S+)/gm)].map(([, name]) => name)).toEqual([
-    "(no command)", "render", "install", "update", "doctor", "revert", "--version",
+    "(no command)", "render", "install", "import", "import", "update", "doctor", "revert", "--version",
   ]);
   expect(usage).toContain("[-y|--yes]");
   expect(usage).toContain("[--check]");
