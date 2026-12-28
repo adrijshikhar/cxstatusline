@@ -56,6 +56,17 @@ describe("cxstatusline import", () => {
     expect(readFileSync(t.settingsFile, "utf8")).toBe(imported);
   });
 
+  test("the same footer once more asks nothing, and does not lose the way back", async () => {
+    const t = setup();
+    t.write("mine");
+    await runImport(LAYOUT, false, t.deps);
+    expect(await runImport(LAYOUT, false, t.deps)).toBe(0);
+    expect(t.asked).toHaveLength(1);
+    expect(t.said.at(-1)).toContain("already have this footer");
+    undoImport(t.deps);
+    expect(readFileSync(t.settingsFile, "utf8")).toBe("mine");
+  });
+
   test("without settings before, going back gives the default layout", async () => {
     const t = setup();
     expect(undoImport(t.deps)).toBe(1);

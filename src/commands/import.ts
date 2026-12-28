@@ -5,8 +5,8 @@
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { writeFileAtomic } from "../atomic";
 import { escapeControlCharacters } from "../utils/control-characters";
-import { saveSettings } from "../utils/config";
-import { previewImport, type ImportPreview } from "../utils/presets";
+import { parseSettings, saveSettings } from "../utils/config";
+import { exportShort, previewImport, type ImportPreview } from "../utils/presets";
 import { PREVIEW_CONTEXT } from "../utils/preview-context";
 import { renderStatusLines } from "../utils/renderer";
 import { DEFAULT_SETTINGS } from "../types/Settings";
@@ -65,6 +65,15 @@ export async function runImport(source: string, yes: boolean, deps: ImportDeps):
     for (const command of commands) deps.say(`  ${escapeControlCharacters(command)}`);
   }
 
+  const { settingsFile } = deps;
+  const before = existsSync(settingsFile) ? readFileSync(settingsFile, "utf8") : JSON.stringify(DEFAULT_SETTINGS, null, 2);
+  const current = parseSettings(before);
+  if (existsSync(settingsFile) && !current.error && exportShort(current.settings) === exportShort(settings)) {
+    // Saving it again would take the place of the one to go back to.
+    deps.say("You already have this footer. Nothing was changed.");
+    return 0;
+  }
+
   if (!yes || commands.length > 0) {
     if (!deps.isTTY) {
       deps.say(commands.length > 0 ? "Nothing was changed. A footer that runs commands needs your yes in a terminal." : "Nothing was changed. Run this in a terminal, or add -y.");
@@ -76,8 +85,6 @@ export async function runImport(source: string, yes: boolean, deps: ImportDeps):
     }
   }
 
-  const { settingsFile } = deps;
-  const before = existsSync(settingsFile) ? readFileSync(settingsFile, "utf8") : JSON.stringify(DEFAULT_SETTINGS, null, 2);
   writeFileAtomic(previousOf(settingsFile), before, modeOf(settingsFile));
   await saveSettings(settingsFile, settings);
   deps.say("Done. A running Codex shows it within a second or two. Not turned on yet? Run `cxstatusline install`.");
