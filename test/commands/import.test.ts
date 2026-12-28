@@ -67,7 +67,8 @@ describe("cxstatusline import", () => {
     expect(readFileSync(t.settingsFile, "utf8")).toBe("mine");
   });
 
-  test("a disk that is full loses neither the footer nor the way back", async () => {
+  // Root and Windows write into a read-only folder all the same.
+  test.skipIf(process.platform === "win32" || process.getuid?.() === 0)("a disk that is full loses neither the footer nor the way back", async () => {
     const t = setup();
     t.write("mine");
     await runImport(LAYOUT, false, t.deps);
