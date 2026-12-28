@@ -41,6 +41,7 @@ export interface AppProps {
   /** Browser host supplies a native file picker; null means cancellation. */
   pickImportFile?: () => Promise<string | null>;
   writeSettings?: typeof saveSettings;
+  onDirtyChange?: (dirty: boolean) => void;
   /** Lets browser embeddings return to their host instead of ending Ink. */
   onExit?: () => void;
 }
@@ -59,7 +60,7 @@ function clampSettings(settings: Settings): Settings {
   return { ...cloned, lines: lines.length ? lines : [[]] };
 }
 
-export function App({ initialSettings, settingsPath, readImportFile = readImportFileFromDisk, pickImportFile, writeSettings = saveSettings, onExit }: AppProps): React.JSX.Element {
+export function App({ initialSettings, settingsPath, readImportFile = readImportFileFromDisk, pickImportFile, writeSettings = saveSettings, onDirtyChange, onExit }: AppProps): React.JSX.Element {
   const { exit: nativeExit } = useApp();
   const exit = onExit ?? nativeExit;
   const { stdout } = useStdout();
@@ -124,6 +125,8 @@ export function App({ initialSettings, settingsPath, readImportFile = readImport
     () => Boolean(settings && originalSettings && JSON.stringify(settings) !== JSON.stringify(originalSettings)),
     [settings, originalSettings],
   );
+
+  useEffect(() => { onDirtyChange?.(hasChanges); }, [hasChanges, onDirtyChange]);
 
   const replaceSettings = (next: Settings): void => setSettings(clampSettings(next));
   const beginEdit = (nextScreen: Extract<AppScreen, "lines" | "colors" | "powerline" | "overrides" | "width" | "export" | "import">): void => {

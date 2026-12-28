@@ -425,9 +425,15 @@ test("the link back asks before it gives up what is not saved", async ({ page })
   await expect(page.locator("#terminal")).not.toHaveAttribute("inert", "");
   await terminalKeys(page, ["Enter", "d", "Enter", "Escape"]);
   await expect(page.locator("#terminal")).toContainText("Main Menu (unsaved changes)");
+  const beforeImport = await page.evaluate((key) => localStorage.getItem(key), storageKey);
+  const picker = page.waitForEvent("filechooser");
+  await page.locator("#import").click();
+  await (await picker).setFiles({ name: "layout.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(DEFAULT_SETTINGS)) });
+  await expect.poll(() => asked[0]).toContain("Discard unsaved changes");
+  expect(await page.evaluate((key) => localStorage.getItem(key), storageKey)).toBe(beforeImport);
   const back = page.getByRole("link", { name: "Back to Your footer" });
   await back.click();
-  await expect.poll(() => asked.length).toBe(1);
+  await expect.poll(() => asked.length).toBe(2);
   await expect(page).toHaveURL(/\?edit/);
   answer = true;
   await back.click();

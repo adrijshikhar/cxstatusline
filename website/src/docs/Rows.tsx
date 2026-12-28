@@ -113,7 +113,7 @@ const ENOUGH_COLUMNS = 6;
 const MORE_COLUMNS = 3;
 
 /** The rows as Codex draws them, which widget is where in them, and which are cut off. */
-export function drawingsOf(settings: Settings, context: RenderContext, columns: number | undefined) {
+export function drawingsOf(settings: Settings, context: RenderContext, columns: number | undefined, requireWhole = false) {
   const width = columns ?? UNKNOWN_WIDTH;
   const terminalWidth = needsWidth(settings) ? width + MARGIN : null;
   const draw = (some: Settings): Part[][] => renderStatusLines(some, { ...context, terminalWidth, flexMarker: FLEX_MARKER }).map(partsOf);
@@ -130,7 +130,7 @@ export function drawingsOf(settings: Settings, context: RenderContext, columns: 
     const shown = fit(parts, width);
     const cut = cutAt(parts, shown);
     const spots = spotsOf(parts, alone.map(textOf), width);
-    const isSeen = items.map((_, i) => spots[i] !== undefined && (spots[i].to <= cut || spots[i].from < cut - ENOUGH_COLUMNS));
+    const isSeen = items.map((_, i) => spots[i] !== undefined && (spots[i].to <= cut || (!requireWhole && spots[i].from < cut - ENOUGH_COLUMNS)));
     return {
       drawing: { parts, shown, cut },
       seen: items.flatMap((item, i) => (isSeen[i] ? [{ item, left: spots[i]!.from, width: Math.min(spots[i]!.to, cut) - spots[i]!.from }] : [])),

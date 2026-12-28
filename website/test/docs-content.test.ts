@@ -48,7 +48,8 @@ describe("the documentation is complete", () => {
     const text = /<div class="sl-markdown-content">.*<\/main>/s.exec(missing)![0];
     for (const to of ["/docs/", "/docs/widgets/", "/"]) expect(text).toContain(`href="${to}"`);
     expect(missing).not.toContain("data-pagefind-body");
-    expect(readFileSync(join(dist, "sitemap-0.xml"), "utf8")).not.toContain("404");
+    const sitemap = readFileSync(join(dist, "sitemap-0.xml"), "utf8");
+    expect(sitemap).not.toMatch(/<loc>https?:\/\/[^/]+\/404(?:\.html|\/)?<\/loc>/);
   });
 
   test("every widget has an example with all its keys, where the list of widgets says it is", () => {

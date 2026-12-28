@@ -95,10 +95,16 @@ export function changedWidget(before: Settings, now: Settings): { widget: string
   // Moved inside its row: the one without which the two orders are the same, and of two the one that went further.
   for (const [row, items] of next.entries()) {
     const is = items.map(({ id }) => id);
-    const was = then[row]!.map(({ id }) => id).filter((id) => is.includes(id));
-    const way = (id: string): number => Math.abs(is.indexOf(id) - was.indexOf(id));
-    const moved = is.filter((id) => way(id) > 0 && is.filter((other) => other !== id).join() === was.filter((other) => other !== id).join());
-    if (moved.length > 0) return { widget: moved.sort((a, b) => way(b) - way(a))[0] };
+    const remaining = new Set(is);
+    const was = (then[row] ?? []).map(({ id }) => id).filter((id) => remaining.has(id));
+    const first = is.findIndex((id, i) => id !== was[i]);
+    if (first < 0) continue;
+    const last = is.findLastIndex((id, i) => id !== was[i]);
+    // A single move takes one end of the mismatched range to the other.
+    for (const id of [is[first]!, is[last]!]) {
+      const rest = was.filter((other) => other !== id);
+      if (is.filter((other) => other !== id).every((other, i) => other === rest[i])) return { widget: id };
+    }
   }
   return { widget: undefined };
 }

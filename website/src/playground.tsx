@@ -18,8 +18,7 @@ const backLink = document.querySelector<HTMLAnchorElement>("#back")!;
 const cameToEdit = new URLSearchParams(window.location.search).has("edit");
 /** Until the editor they came for has been brought into view. */
 let arriving = cameToEdit;
-/** Keys have gone to the editor since it was opened or saved. */
-let touched = false;
+let dirty = false;
 const status = document.querySelector<HTMLElement>("#status")!;
 const skeleton = document.querySelector<HTMLElement>("#playground-skeleton")!;
 const terminalElement = document.querySelector<HTMLElement>("#terminal")!;
@@ -98,15 +97,14 @@ function focusCurrentView(): void {
 
 async function renderEditor(): Promise<void> {
   view = "editor";
-  touched = false;
+  dirty = false;
   chat.hidden = true;
   editButton.hidden = true;
   terminalWindow?.classList.add("editing");
   shell.classList.remove("preview");
   setEditorStatus();
   terminalElement.inert = true;
-  if (!mounted) return;
-  await mounted.unmount();
+  await mounted?.unmount();
   terminalElement.replaceChildren();
   if (view !== "editor") return;
   mountView(editorView(), () => {
@@ -156,7 +154,7 @@ function showPreview(focus = true, rerender = true): void {
 async function writeSettings(_path: string, settings: Settings): Promise<void> {
   savedSettings = persistSettings(window.localStorage, settings);
   hasSavedSettings = true;
-  touched = false;
+  dirty = false;
   downloadButton.disabled = false;
   if (view === "editor") setEditorStatus();
 }
@@ -186,7 +184,7 @@ function pickImportFile(): Promise<string | null> {
 }
 
 function editorView() {
-  return <App settingsPath="browser-memory/settings.json" initialSettings={cloneSettings(savedSettings)} writeSettings={writeSettings} onExit={showPreview} pickImportFile={pickImportFile} />;
+  return <App settingsPath="browser-memory/settings.json" initialSettings={cloneSettings(savedSettings)} writeSettings={writeSettings} onDirtyChange={(changed) => { dirty = changed; }} onExit={showPreview} pickImportFile={pickImportFile} />;
 }
 
 function mountView(element: React.ReactElement, onReady: () => void): void {
@@ -211,7 +209,6 @@ function mountView(element: React.ReactElement, onReady: () => void): void {
   // Fit xterm before Ink's first render so both start with the same column count.
   window.dispatchEvent(new Event("resize"));
   attachTerminalFocusHandler();
-  mounted.term.onData(() => { touched = true; });
 }
 
 function attachTerminalFocusHandler(): void {
@@ -245,18 +242,17 @@ async function startBoot(): Promise<void> {
   else setLoadingStatus(loaded.settings ? "Loading saved layout…" : "Loading default settings…");
   try {
     terminalElement.inert = true;
-    const initialView = <PreviewFooter settings={savedSettings} isDefault={!hasSavedSettings} />;
-    mountView(initialView, () => {
+    if (cameToEdit) {
+      backLink.hidden = false;
+      await renderEditor();
+      if (loaded.error) setStatus(loaded.error);
+      skeleton.hidden = true;
+      return;
+    }
+    mountView(<PreviewFooter settings={savedSettings} isDefault={!hasSavedSettings} />, () => {
       showPreview(false, false);
       if (loaded.error) setStatus(loaded.error);
       skeleton.hidden = true;
-      // Once: this runs when the page has loaded, not when the window is resized.
-      if (cameToEdit) setTimeout(() => {
-        backLink.hidden = false;
-        void renderEditor();
-        // The editor's status must not take the place of this: saving would replace what could not be read.
-        if (loaded.error) setStatus(loaded.error);
-      });
     });
   } catch (error) {
     skeleton.hidden = true;
@@ -300,6 +296,7 @@ async function handleImport(): Promise<void> {
     const migration = migrateSettings(raw);
     if (migration.unknownVersion) throw new Error("Unsupported settings version");
     const validated = SettingsSchema.parse(migration.settings);
+    if (view === "editor" && dirty && !window.confirm("Discard unsaved changes and import this layout?")) return;
     savedSettings = persistSettings(window.localStorage, validated);
     hasSavedSettings = true;
     downloadButton.disabled = false;
@@ -315,24 +312,11 @@ async function handleImport(): Promise<void> {
   }
 }
 
-/**
- * The editor does not say from outside whether it has unsaved changes. Its main menu says so on the screen; on its
- * other screens any key counts. shortcut: asks once too often there, until the editor tells.
- */
-function hasUnsaved(): boolean {
-  if (view !== "editor" || !mounted) return false;
-  const buffer = mounted.term.buffer.active;
-  const screen = Array.from({ length: mounted.term.rows }, (_, row) => buffer.getLine(buffer.viewportY + row)?.translateToString(true) ?? "");
-  // Two lines, because a widget's text above the menu may read like one of them.
-  const title = screen.findLast((line) => /^\s*Main Menu( \(unsaved changes\))?$/.test(line));
-  return title !== undefined && screen.some((line) => /^\W*Exit Without Saving$/.test(line)) ? title.includes("(unsaved changes)") : touched;
-}
-backLink.addEventListener("click", (event) => {
-  // The editor's own words.
-  if (hasUnsaved() && !window.confirm("Discard unsaved changes and exit?")) event.preventDefault();
+// The browser handles the return link, Back and reload with the same prompt.
+window.addEventListener("beforeunload", (event) => {
+  if (view === "editor" && dirty) event.preventDefault();
 });
 
-/** An open editor keeps what it has, and the preview after it is up to date again. */
 function followStorage(): void {
   if (mounted && view === "preview" && readStored()) showPreview(false);
 }

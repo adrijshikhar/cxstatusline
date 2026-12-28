@@ -11,7 +11,7 @@ function BarRow({ settings, row, drawn, widget }: { settings: Settings; row: num
   const cell = useRef<HTMLSpanElement>(null);
   const ruler = useRef<HTMLSpanElement>(null);
   const columns = useColumns(cell, ruler);
-  const cut = widget !== undefined && columns ? drawingsOf(settings, sample(), columns)[row]!.hidden.find(({ item, parts }) => item.id === widget && parts.length > 0) : undefined;
+  const cut = widget !== undefined && columns ? drawingsOf(settings, sample(), columns, true)[row]!.hidden.find(({ item, parts }) => item.id === widget && parts.length > 0) : undefined;
   return (
     <span className="yf-cell" ref={cell}>
       <span className="fr-ruler" ref={ruler} />
