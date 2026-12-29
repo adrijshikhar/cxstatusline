@@ -24,7 +24,7 @@
   "scripts": {
     "demo": "bun run build && vhs docs/demo.tape",
     "build": "bun run scripts/build.ts",
-    "test": "bun test --preload ./test/own-tmp.ts ./test ./src",
+    "test": "bun test ./test ./src",
     "test:coverage": "bun test --coverage ./test ./src",
     "test:live": "bun run build && bun test --max-concurrency=3 ./test/live/footer.live.ts",
     "test:live:harness": "bun test ./test/live/harness.live.ts",
