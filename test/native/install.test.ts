@@ -25,6 +25,15 @@ describe("install: Codex", () => {
     });
   });
 
+  test("replacing a fake Codex leaves the other machine's executable intact", () => {
+    const a = machine();
+    const b = machine();
+    const original = readFileSync(b.codex, "utf8");
+    expect(statSync(a.codex).ino).toBe(statSync(b.codex).ino);
+    executable(a.codex, "#!/bin/sh\nexit 1\n");
+    expect(readFileSync(b.codex, "utf8")).toBe(original);
+  });
+
   test("stops when it gives no version", async () => {
     const m = machine();
     executable(m.codex, "#!/bin/sh\nexit 1\n");

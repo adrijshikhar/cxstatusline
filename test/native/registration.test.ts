@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { join, relative } from "node:path";
 import { openCodex, type CodexClient } from "../../src/native/codex-client";
 import { buildRegistration, confirm, nodePath, readSelection, type Registration, registrationEdits, type Selection, unregistrationEdits } from "../../src/native/registration";
 import type { ConfigEdit } from "../../src/native/config-change";
 import { tmpEnv } from "../helpers";
+import { linkFakeCodex } from "./fake-launcher";
 
-const FAKE = resolve(import.meta.dir, "../fixtures/fake-codex.mjs");
 const OURS = { server: "cxstatusline", tool: "statusline" };
 const THEIRS = { server: "other", tool: "footer" };
 const REGISTRATION = buildRegistration({ node: "/abs/node", script: "/abs/cxstatusline.js", env: {} });
@@ -27,8 +27,7 @@ async function fakeCodex(state: object = {}) {
   const file = join(root, "fake-codex.json");
   writeFileSync(file, JSON.stringify(state));
   const bin = join(root, "codex");
-  writeFileSync(bin, `#!/bin/sh\nexec '${process.execPath}' '${FAKE}' "$@"\n`);
-  chmodSync(bin, 0o755);
+  linkFakeCodex(bin);
   const client = await openCodex(bin, { ...env, FAKE_CODEX_STATE: file });
   open.push(client);
   return { client, state: () => JSON.parse(readFileSync(file, "utf8")) };

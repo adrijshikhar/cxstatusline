@@ -13,6 +13,7 @@ import { resolvePaths } from "../../src/paths";
 import { CURRENT_VERSION } from "../../src/types/Settings";
 import { WRAPPER_MARKER_V2 } from "../../src/legacy/patched-setup";
 import { tmpEnv } from "../helpers";
+import { linkFakeCodex } from "./fake-launcher";
 
 setDefaultTimeout(30_000);
 
@@ -48,6 +49,7 @@ function write(file: string, text: string): void {
 }
 
 function program(file: string, body: string): void {
+  rmSync(file, { force: true });
   write(file, `#!/bin/sh\n${body}\n`);
   chmodSync(file, 0o755);
 }
@@ -73,7 +75,7 @@ function machine(options: Machine = {}) {
   const env: Env = { ...base, FAKE_CODEX_STATE: state };
   const paths = resolvePaths(env);
   const codex = join(env.PATH!, "codex");
-  program(codex, `exec '${process.execPath}' '${FAKE_CODEX}' "$@"`);
+  linkFakeCodex(codex);
   const script = join(root, "cxstatusline.ts");
   write(script, PROVIDER);
   const entry = options.server === null ? null : { command: process.execPath, args: [script, "provider"], ...options.server };
