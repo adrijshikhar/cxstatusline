@@ -55,6 +55,13 @@ jobs:
             /^[0-9]+ tests? failed:/ { recap = 1 }
             recap { next }
             /^::group::/ { file = ""; if (/^::group::(test|src)\/[A-Za-z0-9_.\/-]+:$/) file = substr($0, 10); next }
+            # Match only Bun annotation titles, never source excerpts or the private error body.
+            match($0, /^::error file=test\/revert\.test\.ts,line=[0-9]+,col=[0-9]+,title=error: /) {
+              title = substr($0, RSTART + RLENGTH)
+              if (index(title, "--version%3A ETIMEDOUT ") == 1) print "install timeout: codex --version"
+              else if (index(title, "cxstatusline install could not work with the Codex at codex%3A codex app-server did not answer initialize in 10000 ms.") == 1) print "install timeout: app-server initialize"
+              else if (index(title, "The cxstatusline footer provider does not work%3A it did not answer in 10000 ms.") == 1) print "install timeout: footer provider"
+            }
             /^::error file=(test|src)\// { sub(/^::error /, ""); sub(/(,title=|::).*/, ""); if (/^file=(test|src)\/[A-Za-z0-9_.\/-]+(,line=[0-9]+)?(,col=[0-9]+)?$/) print; next }
             /^  \^ this test timed out after [0-9]+ms\.$/ { print; next }
             /^\(fail\) / { print file, ($0 ~ /[\/=[:cntrl:]]/ ? "(fail)" : $0) }
