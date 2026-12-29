@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync } 
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 
+export const stockCache = join(tmpdir(), "cxstatusline-stock-codex");
 const installs = new Map<string, Promise<string>>();
 
 /** A stock Codex of `version` (a number or `latest`), or `CODEX_BIN`. Never the one on `PATH`. */
@@ -39,13 +40,12 @@ async function checkRuns(binary: string, version: string, home: string): Promise
 
 /** Installs beside the final folder and renames, so another process never sees half an install. */
 async function install(wanted: string): Promise<string> {
-  const cache = join(tmpdir(), "cxstatusline-stock-codex");
-  mkdirSync(cache, { recursive: true });
-  const staging = mkdtempSync(join(cache, "staging-"));
+  mkdirSync(stockCache, { recursive: true });
+  const staging = mkdtempSync(join(stockCache, "staging-"));
   try {
     const version = wanted === "latest" ? await npm(["view", "@openai/codex", "version"], staging) : wanted;
     if (!/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(version)) throw new Error(`not a Codex version: ${version}`);
-    const target = join(cache, version);
+    const target = join(stockCache, version);
     const binary = join(target, "node_modules", ".bin", "codex");
     if (existsSync(binary)) return binary;
     await npm(["install", "--prefix", join(staging, "package"), "--ignore-scripts", "--no-audit", "--no-fund", `@openai/codex@${version}`], staging);
