@@ -299,9 +299,10 @@ test("desktop edit mode stays completely contained within laptop viewports witho
     await expect(page.locator("#playground-skeleton")).toBeHidden();
     await expect(page.locator("#edit")).toBeVisible();
 
-    // Click Edit layout
-    await page.locator("#edit").click();
+    // Playwright otherwise scrolls the button into different positions while the intro animates.
+    await page.locator("#edit").click({ scroll: "none" });
     await waitForEditor(page);
+    await expect(page.locator("#terminal .xterm-helper-textarea")).toBeFocused();
 
     // Verify terminal-window has editing class
     await expect(page.locator(".terminal-window")).toHaveClass(/editing/);
