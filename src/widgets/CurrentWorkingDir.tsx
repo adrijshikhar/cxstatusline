@@ -32,7 +32,7 @@ import {
     renderSymbolOverrideEditor
 } from './shared/symbol-override';
 import { formatRawOrLabeledValue } from './shared/raw-or-labeled';
-import { getGraphemes } from './shared/text-cursor';
+import { getGraphemes, useTextDraft } from './shared/text-cursor';
 
 const LINK_KEY = 'linkTo';
 const CYCLE_LINK_ACTION = 'cycle-link';
@@ -335,6 +335,7 @@ export class CurrentWorkingDirWidget implements Widget {
 
 const CurrentWorkingDirEditor: React.FC<WidgetEditorProps> = ({ widget, onComplete, onCancel, action }) => {
     const [segmentsInput, setSegmentsInput] = useState(widget.metadata?.segments ?? '');
+    useTextDraft(segmentsInput !== (widget.metadata?.segments ?? ''));
 
     useInput((input, key) => {
         if (action === 'edit-segments') {

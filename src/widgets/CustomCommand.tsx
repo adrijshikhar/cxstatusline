@@ -16,7 +16,7 @@ import type {
 } from '../types/Widget';
 import { shouldInsertInput } from '../utils/input-guards';
 import { BlinkingCursor } from './shared/BlinkingCursor';
-import { getAdjacentBoundaries } from './shared/text-cursor';
+import { getAdjacentBoundaries, useTextDraft } from './shared/text-cursor';
 
 import {
     spawnCommand,
@@ -123,6 +123,7 @@ export class CustomCommandWidget implements Widget {
 
 const CommandEditor: React.FC<WidgetEditorProps> = ({ widget, onComplete, onCancel }) => {
     const [command, setCommand] = useState(widget.commandPath ?? '');
+    useTextDraft(command !== (widget.commandPath ?? ''));
     const [cursor, setCursor] = useState(command.length);
     const { previous, next } = getAdjacentBoundaries(command, cursor);
     // The grapheme under the cursor ends here, so an emoji is drawn whole

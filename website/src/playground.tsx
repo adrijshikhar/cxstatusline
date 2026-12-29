@@ -1,6 +1,7 @@
 import { mountInkInXterm } from "ink-web";
 import { animate } from "animejs";
 import type React from "react";
+import { textDraftContext } from "../../src/widgets/shared/text-cursor";
 import { App, cloneSettings } from "../../src/tui/App";
 import { SettingsSchema, type Settings } from "../../src/types/Settings";
 import { migrateSettings } from "../../src/utils/migrations";
@@ -13,6 +14,13 @@ const featuresTitle = document.querySelector<HTMLElement>("#features-title")!;
 const downloadButton = document.querySelector<HTMLButtonElement>("#download")!;
 const importButton = document.querySelector<HTMLButtonElement>("#import");
 const editButton = document.querySelector<HTMLButtonElement>("#edit")!;
+const backLink = document.querySelector<HTMLAnchorElement>("#back")!;
+/** Somebody who came for the editor: it is open at once, and there is a way back. */
+const cameToEdit = new URLSearchParams(window.location.search).has("edit");
+/** Until the editor they came for has been brought into view. */
+let arriving = cameToEdit;
+let dirty = false;
+let draft = false;
 const status = document.querySelector<HTMLElement>("#status")!;
 const skeleton = document.querySelector<HTMLElement>("#playground-skeleton")!;
 const terminalElement = document.querySelector<HTMLElement>("#terminal")!;
@@ -91,19 +99,24 @@ function focusCurrentView(): void {
 
 async function renderEditor(): Promise<void> {
   view = "editor";
+  dirty = false;
   chat.hidden = true;
   editButton.hidden = true;
   terminalWindow?.classList.add("editing");
   shell.classList.remove("preview");
   setEditorStatus();
   terminalElement.inert = true;
-  if (!mounted) return;
-  await mounted.unmount();
+  await mounted?.unmount();
   terminalElement.replaceChildren();
   if (view !== "editor") return;
   mountView(editorView(), () => {
     terminalElement.inert = false;
     focusCurrentView();
+    if (arriving) {
+      arriving = false;
+      // The address names the part of the page below the editor's top, which the browser has gone to.
+      setTimeout(() => terminalWindow?.scrollIntoView({ block: "nearest" }));
+    }
     // Dispatch resize so fit addon immediately aligns with the compact container
     window.dispatchEvent(new Event("resize"));
   });
@@ -143,6 +156,7 @@ function showPreview(focus = true, rerender = true): void {
 async function writeSettings(_path: string, settings: Settings): Promise<void> {
   savedSettings = persistSettings(window.localStorage, settings);
   hasSavedSettings = true;
+  dirty = false;
   downloadButton.disabled = false;
   if (view === "editor") setEditorStatus();
 }
@@ -172,7 +186,12 @@ function pickImportFile(): Promise<string | null> {
 }
 
 function editorView() {
-  return <App settingsPath="browser-memory/settings.json" initialSettings={cloneSettings(savedSettings)} writeSettings={writeSettings} onExit={showPreview} pickImportFile={pickImportFile} />;
+  const TextDraftContext = textDraftContext();
+  return (
+    <TextDraftContext.Provider value={(changed) => { draft = changed; }}>
+      <App settingsPath="browser-memory/settings.json" initialSettings={cloneSettings(savedSettings)} writeSettings={writeSettings} onDirtyChange={(changed) => { dirty = changed; }} onExit={showPreview} pickImportFile={pickImportFile} />
+    </TextDraftContext.Provider>
+  );
 }
 
 function mountView(element: React.ReactElement, onReady: () => void): void {
@@ -194,6 +213,13 @@ function mountView(element: React.ReactElement, onReady: () => void): void {
     },
     onReady,
   });
+  // ink-web assumes 17px rows. Use the rendered cell height before Ink draws the menu.
+  if (view === "editor") {
+    const { term } = mounted;
+    const screen = terminalElement.querySelector<HTMLElement>(".xterm-screen")!;
+    const height = terminalElement.getBoundingClientRect().bottom - screen.getBoundingClientRect().top;
+    if (screen.clientHeight > height && height > 0) term.resize(term.cols, Math.max(1, Math.floor(height * term.rows / screen.clientHeight)));
+  }
   // Fit xterm before Ink's first render so both start with the same column count.
   window.dispatchEvent(new Event("resize"));
   attachTerminalFocusHandler();
@@ -230,8 +256,14 @@ async function startBoot(): Promise<void> {
   else setLoadingStatus(loaded.settings ? "Loading saved layout…" : "Loading default settings…");
   try {
     terminalElement.inert = true;
-    const initialView = <PreviewFooter settings={savedSettings} isDefault={!hasSavedSettings} />;
-    mountView(initialView, () => {
+    if (cameToEdit) {
+      backLink.hidden = false;
+      await renderEditor();
+      if (loaded.error) setStatus(loaded.error);
+      skeleton.hidden = true;
+      return;
+    }
+    mountView(<PreviewFooter settings={savedSettings} isDefault={!hasSavedSettings} />, () => {
       showPreview(false, false);
       if (loaded.error) setStatus(loaded.error);
       skeleton.hidden = true;
@@ -278,6 +310,7 @@ async function handleImport(): Promise<void> {
     const migration = migrateSettings(raw);
     if (migration.unknownVersion) throw new Error("Unsupported settings version");
     const validated = SettingsSchema.parse(migration.settings);
+    if (view === "editor" && (dirty || draft) && !window.confirm("Discard unsaved changes and import this layout?")) return;
     savedSettings = persistSettings(window.localStorage, validated);
     hasSavedSettings = true;
     downloadButton.disabled = false;
@@ -293,7 +326,11 @@ async function handleImport(): Promise<void> {
   }
 }
 
-/** An open editor keeps what it has, and the preview after it is up to date again. */
+// The browser handles the return link, Back and reload with the same prompt.
+window.addEventListener("beforeunload", (event) => {
+  if (view === "editor" && (dirty || draft)) event.preventDefault();
+});
+
 function followStorage(): void {
   if (mounted && view === "preview" && readStored()) showPreview(false);
 }

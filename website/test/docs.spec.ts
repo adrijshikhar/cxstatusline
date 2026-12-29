@@ -244,7 +244,7 @@ test("going to a page without a right column moves neither the search field nor 
 test("what changes something is a button, and only text has underlined links", async ({ page }) => {
   for (const path of ["/docs/", "/docs/widgets/git/", "/docs/your-footer/"]) {
     await open(page, path);
-    const underlined = await page.locator(".not-content :is(a, button)").evaluateAll((all) => all.filter((element) => getComputedStyle(element).textDecorationLine.includes("underline")).map(({ textContent }) => textContent));
+    const underlined = await page.locator(".not-content :is(a:not(p a), button)").evaluateAll((all) => all.filter((element) => getComputedStyle(element).textDecorationLine.includes("underline")).map(({ textContent }) => textContent));
     expect(underlined, path).toEqual([]);
   }
 });
@@ -294,8 +294,8 @@ test("the bar has the colors of the whole footer, also with a theme that goes on
   const inBar = await colors(".yf-bar .fr-row");
   await expect(bar(page).locator(".yf-rows b")).toHaveText(["Row 1", "Row 3"]);
   await page.goto("/docs/your-footer/");
-  await expect(page.locator(".ex > .fr .fr-row")).toHaveCount(2);
-  expect(inBar).toEqual(await colors(".ex > .fr .fr-row"));
+  await expect(page.locator(".st-line > .fr-row")).toHaveCount(2);
+  expect(inBar).toEqual(await colors(".st-line > .fr-row"));
   expect(new Set(inBar).size).toBe(2);
 });
 
@@ -374,8 +374,8 @@ test("the links of the sidebar are never behind the bar", async ({ page }) => {
 test("the name line says what the keyboard does", async ({ page }) => {
   await open(page);
   const branch = example(page, "Git Branch");
-  const hint = branch.locator(".kr-name small span:visible, .kr-name > small.kr-typing:visible");
-  await expect(hint).toHaveText("Press a key, or click one");
+  const hint = branch.locator(".kr-name small span:visible");
+  await expect(hint).toHaveText("Click one, then type");
   await branch.locator(".kr-name").click();
   await expect(hint).toHaveText("Keys are live");
   await page.keyboard.press("w");
@@ -572,4 +572,104 @@ test("no page is wider than a phone", async ({ page }) => {
     await page.goto(path);
     expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(360);
   }
+});
+
+for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+  test(`what was added to a cut row stands at the end of the bar, at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    const tail = bar(page).locator("[data-last] .yf-tail");
+    const pr = example(page, "Git PR/MR");
+    const size = () => bar(page).locator("[data-last] .fr-row").first().evaluate((row) => getComputedStyle(row).fontSize);
+    const before = { height: (await bar(page).boundingBox())!.height, size: await size() };
+    await pr.getByRole("button", { name: "Row 1" }).click();
+    const own = (await pr.locator(".fr-row").first().innerText()).trim().slice(0, 6);
+    for (const look of ["plain", "themed"]) {
+      if (look === "themed") {
+        await page.evaluate((key) => {
+          const settings = JSON.parse(localStorage.getItem(key)!);
+          localStorage.setItem(key, JSON.stringify({ ...settings, powerline: { ...settings.powerline, enabled: true, theme: "nord" } }));
+          dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+        }, STORAGE_KEY);
+        await expect(bar(page).locator("[data-last] .fr-block[style*=background]").first()).toBeVisible();
+      }
+      await expect(tail, look).toContainText(own);
+      await expect(bar(page).locator("[data-last] .fr-rows .fr-row")).toContainText("…");
+      // In sight, to the right of the row before it, and in the same line.
+      const [end, row, all] = [(await tail.boundingBox())!, (await bar(page).locator("[data-last] .fr-rows").boundingBox())!, (await bar(page).boundingBox())!];
+      expect(end.x, look).toBeGreaterThanOrEqual(row.x + row.width);
+      expect(end.x + end.width, look).toBeLessThanOrEqual(width);
+      expect(Math.abs(end.y - row.y), look).toBeLessThan(2);
+      expect(all.height, look).toBe(before.height);
+      expect(await size()).toBe(before.size);
+    }
+    // Removed again, nothing is shown in its place.
+    await pr.getByRole("button", { name: "Remove" }).click();
+    await expect(bar(page).locator(".yf-tail")).toHaveCount(0);
+  });
+}
+
+test("a widget that can be seen in the bar stands there once", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+  await example(page, "Git Branch").getByRole("button", { name: "Row 3" }).click();
+  await expect(bar(page).locator("[data-last] .fr-row")).toContainText("feat/live-docs");
+  await expect(bar(page).locator(".yf-tail")).toHaveCount(0);
+});
+
+test("Escape closes the opened rows of the bar", async ({ page }) => {
+  await open(page);
+  const rows = bar(page).locator(".yf-rows");
+  await rows.click();
+  await page.mouse.move(600, 300);
+  await expect(rows).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(rows).toHaveAttribute("aria-expanded", "false");
+});
+
+test("after Reset the field stays open and has the focus", async ({ page }) => {
+  await open(page, "/docs/widgets/model/");
+  const model = example(page, "Model");
+  const field = model.getByLabel("Label", { exact: true });
+  await model.getByRole("button", { name: /Label$/ }).first().click();
+  for (const by of ["mouse", "keyboard"]) {
+    await field.fill("AI: ");
+    const reset = model.getByRole("button", { name: "Reset" });
+    if (by === "mouse") await reset.click();
+    else {
+      await reset.focus();
+      await page.keyboard.press("Enter");
+    }
+    await expect(field, by).toHaveValue("Model: ");
+    await expect(field, by).toBeFocused();
+  }
+});
+
+test("a second Escape closes a field with a list, and its value stays", async ({ page }) => {
+  await page.goto("/docs/widgets/usage-limits/");
+  const reset = example(page, "Weekly Reset Timer");
+  await reset.scrollIntoViewIfNeeded();
+  await expect(page.locator("astro-island[ssr]", { has: reset })).toHaveCount(0);
+  await reset.getByRole("button", { name: "Date and time" }).click();
+  const key = reset.getByRole("button", { name: "Time zone" });
+  await key.click();
+  const search = page.getByRole("combobox", { name: "Search: Time zone" });
+  await expect(search).toBeFocused();
+  await page.keyboard.type("Tokyo");
+  await expect(page.getByRole("option", { name: "Asia/Tokyo" })).toHaveAttribute("data-highlighted", "");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  // Opened again, the first Escape closes only the list.
+  await reset.locator(".kr-field .pk-trigger").click();
+  // The keyboard goes into the list a moment after it shows.
+  await expect(search).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect(reset.locator(".kr-field")).toHaveCount(1);
+  await expect(reset.locator(".kr-field .pk-trigger")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(reset.locator(".kr-field")).toHaveCount(0);
+  await expect(key).toBeFocused();
+  await key.click();
+  await expect(reset.locator(".kr-field .pk-trigger")).toContainText("Asia/Tokyo");
 });

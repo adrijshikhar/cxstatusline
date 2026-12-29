@@ -1,157 +1,112 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
+import type { RenderContext } from "../../../src/types/RenderContext";
 import type { Settings } from "../../../src/types/Settings";
 import type { WidgetItem } from "../../../src/types/Widget";
 import { getWidget } from "../../../src/utils/widgets";
-import { playKey } from "./sound";
+import { drawingsOf, FooterRows, MARGIN, PartOfRow, useColumns } from "./Rows";
+import { HEADER_PX } from "./Picker";
 import { changeFooter, goBackTo, mark } from "./use-your-footer";
+import type { Lifting, Place } from "./use-lift";
 import { find, move, ROWS, widgetsOf } from "./your-footer";
 
-/** Less than this is a click with an unsteady hand. */
-const DRAG_STARTS_AFTER_PX = 5;
-/** A finger that moves earlier than this wants to scroll the page. */
-const HOLD_TO_LIFT_MS = 250;
 const ARROWS: Record<string, readonly [row: number, column: number]> = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] };
-
-interface Place { row: number; index: number }
-interface Drag { id: string; moved: boolean; at: string; lifted: boolean; pointer: number; from: { x: number; y: number }; by: { x: number; y: number }; box: DOMRect; to: Place | null }
-
+const MOVES: readonly (readonly [Direction, typeof ArrowLeft])[] = [["left", ArrowLeft], ["right", ArrowRight], ["up", ArrowUp], ["down", ArrowDown]];
 export const nameOf = (item: WidgetItem): string => getWidget(item.type)?.getDisplayName() ?? item.type;
 
-const placeOf = (settings: Settings, id: string): string => {
+export type Direction = "left" | "right" | "up" | "down";
+/** Where one step takes a widget, or undefined at the edge. */
+export function step(settings: Settings, id: string, direction: Direction): Place | undefined {
   const at = find(settings, id);
-  return at ? `${at.row}.${at.index}` : "";
-};
-
-/** A hand may be this far off. Further away, letting go leaves everything as it was. */
-const REACH_PX = 32;
-
-/** The row under the pointer, before the first piece whose middle is to the right of it. */
-function placeAt(board: HTMLElement, x: number, y: number): Place | null {
-  const edge = board.getBoundingClientRect();
-  if (x < edge.left - REACH_PX || x > edge.right + REACH_PX || y < edge.top - REACH_PX || y > edge.bottom + REACH_PX) return null;
-  const lanes = [...board.querySelectorAll(".re-lane")];
-  const below = lanes.findIndex((lane) => y < lane.getBoundingClientRect().bottom);
-  const row = below < 0 ? lanes.length - 1 : below;
-  const pieces = [...lanes[row]!.querySelectorAll(".re-piece")];
-  const index = pieces.findIndex((piece) => {
-    const box = piece.getBoundingClientRect();
-    return y < box.top || (y <= box.bottom && x < box.left + box.width / 2);
-  });
-  return { row, index: index < 0 ? pieces.length : index };
+  if (!at) return undefined;
+  const size = (row: number): number => widgetsOf(settings.lines[row] ?? []).length;
+  if (direction === "left") return at.index > 0 ? { row: at.row, index: at.index - 1 } : undefined;
+  if (direction === "right") return at.index < size(at.row) - 1 ? { row: at.row, index: at.index + 2 } : undefined;
+  const row = at.row + (direction === "up" ? -1 : 1);
+  return row >= 0 && row < ROWS ? { row, index: Math.min(at.index, size(row)) } : undefined;
 }
 
-/** The widgets of every row. They are dragged, or moved as in the editor: Enter, arrows, Enter. */
-export function RowsEditor({ settings, selected, onSelect, onRemove, focusNext }: { settings: Settings; selected: string | undefined; onSelect(id: string | undefined): void; onRemove(id: string): void; focusNext: RefObject<boolean> }): ReactNode {
-  const board = useRef<HTMLDivElement>(null);
-  const beforeMove = useRef<ReturnType<typeof mark>>(undefined);
-  const lifted = useRef(false);
-  const hold = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const [moving, setMoving] = useState(false);
-  const [drag, setDrag] = useState<Drag | null>(null);
-  const [said, setSaid] = useState("");
-  const rows = Array.from({ length: ROWS }, (_, row) => widgetsOf(settings.lines[row] ?? []));
+/** Moves a widget, and tells where it is now. */
+export function moveWidget(id: string, { row, index }: Place, say: (text: string) => void): void {
+  changeFooter((now) => {
+    const next = move(now, id, row, index);
+    // Another tab may have removed it while it was dragged.
+    const at = find(next, id);
+    if (!at) return now;
+    say(`${nameOf(at.item)}: row ${at.row + 1}, place ${at.index + 1} of ${widgetsOf(next.lines[at.row]!).length}`);
+    return next;
+  }, id);
+}
 
-  useEffect(() => {
-    if (!focusNext.current) return;
+/** The footer itself. A widget is chosen by a click, and dragged, or moved as in the editor: Enter, arrows, Enter. */
+export function RowsEditor({ settings, context, selected, movingId, setMovingId, onSelect, onRemove, focusNext, lifting, say, board }: {
+  settings: Settings; context: RenderContext; selected: string | undefined; onSelect(id: string | undefined): void; onRemove(id: string): void;
+  movingId: string | undefined; setMovingId(id: string | undefined): void;
+  focusNext: RefObject<boolean>; lifting: Lifting; say(text: string): void; board: RefObject<HTMLDivElement | null>;
+}): ReactNode {
+  const line = useRef<HTMLDivElement>(null);
+  const ruler = useRef<HTMLSpanElement>(null);
+  const beforeMove = useRef<ReturnType<typeof mark>>(undefined);
+  const hasFocus = useRef(false);
+  /** A move is of one widget. It ends when another one is chosen, also by Undo. */
+  const moving = movingId !== undefined && movingId === selected;
+  // Over for good: choosing the widget again does not take it up.
+  useEffect(() => { if (movingId !== selected) setMovingId(undefined); }, [selected]);
+  const columns = useColumns(line, ruler);
+  const lanes = drawingsOf(settings, context, columns);
+  const rows = Array.from({ length: ROWS }, (_, row) => widgetsOf(settings.lines[row] ?? []));
+  const { lift, handlers } = lifting;
+  const chosen = selected !== undefined && find(settings, selected) ? selected : undefined;
+
+  useLayoutEffect(() => {
+    // A widget that goes to another row, or below it, is a new element and has lost the focus.
+    if (!focusNext.current && !(hasFocus.current && document.activeElement === document.body)) return;
     focusNext.current = false;
-    board.current!.querySelector<HTMLElement>('.re-piece[aria-pressed="true"]')?.focus();
+    board.current!.querySelector<HTMLElement>('.st-piece[aria-pressed="true"]')?.focus({ preventScroll: true });
   });
   useEffect(() => {
-    if (!drag) return;
-    const cancel = (event: globalThis.KeyboardEvent) => { if (event.key === "Escape") letGo(); };
-    addEventListener("keydown", cancel);
-    return () => removeEventListener("keydown", cancel);
-  }, [drag !== null]);
-
-  useEffect(() => {
-    // The page scrolls under a finger until a widget is lifted. React's own listener could not hold it back.
-    const element = board.current!;
-    const keepStill = (event: TouchEvent): void => { if (lifted.current) event.preventDefault(); };
-    element.addEventListener("touchmove", keepStill, { passive: false });
-    return () => {
-      element.removeEventListener("touchmove", keepStill);
-      clearTimeout(hold.current);
-    };
-  }, []);
-
-  const gone = drag !== null && placeOf(settings, drag.id) !== drag.at;
-  useEffect(() => {
-    // Another tab removed the widget or moved it away, so no pointer will report its end here.
-    if (gone) letGo();
-  }, [gone]);
+    // Another tab, or Undo, has changed what is being dragged.
+    lifting.letGo();
+  }, [settings]);
 
   function select(id: string | undefined): void {
     focusNext.current = true;
     onSelect(id);
   }
-  function moveTo(id: string, { row, index }: Place): void {
-    changeFooter((now) => {
-      const next = move(now, id, row, index);
-      // Another tab may have removed it while it was dragged.
-      const at = find(next, id);
-      if (!at) return now;
-      setSaid(`${nameOf(at.item)}: row ${at.row + 1}, place ${at.index + 1} of ${widgetsOf(next.lines[at.row]!).length}`);
-      return next;
-    });
+  function moveTo(id: string, to: Place | undefined): void {
+    if (!to) return;
+    moveWidget(id, to, say);
     select(id);
   }
 
-  function onPointerDown(event: PointerEvent<HTMLButtonElement>, id: string): void {
-    // One finger at a time.
-    if (event.button !== 0 || drag) return;
-    const touch = event.pointerType === "touch";
-    if (!touch) event.currentTarget.setPointerCapture(event.pointerId);
-    setDrag({ id, moved: false, at: placeOf(settings, id), lifted: !touch, pointer: event.pointerId, from: { x: event.clientX, y: event.clientY }, by: { x: 0, y: 0 }, box: event.currentTarget.getBoundingClientRect(), to: null });
-    if (touch) hold.current = setTimeout(() => {
-      lifted.current = true;
-      setDrag((now) => now && { ...now, lifted: true });
-      void playKey("press", " ");
-    }, HOLD_TO_LIFT_MS);
-  }
-  function onPointerMove({ clientX, clientY, pointerId }: PointerEvent): void {
-    if (drag?.pointer !== pointerId) return;
-    const by = { x: clientX - drag.from.x, y: clientY - drag.from.y };
-    if (!drag.lifted) {
-      if (Math.hypot(by.x, by.y) >= DRAG_STARTS_AFTER_PX) letGo();
-      return;
-    }
-    if (!drag.moved && Math.hypot(by.x, by.y) < DRAG_STARTS_AFTER_PX) return;
-    setDrag({ ...drag, moved: true, by, to: placeAt(board.current!, clientX, clientY) });
-  }
-  function onPointerUp({ pointerId }: PointerEvent): void {
-    if (drag?.pointer !== pointerId) return;
-    if (drag.to) {
-      moveTo(drag.id, drag.to);
-      void playKey("press", " ");
-    }
-    letGo();
-  }
-  function letGo(): void {
-    clearTimeout(hold.current);
-    lifted.current = false;
-    setDrag(null);
+  /** On a phone the keys of the tapped widget are below the screen. The page goes there, as long as the widget stays. */
+  function showKeys(tapped: HTMLElement): void {
+    if (!matchMedia("(hover: none) and (pointer: coarse), (max-width: 50rem)").matches) return;
+    requestAnimationFrame(() => {
+      const keys = board.current!.parentElement!.querySelector(".kr");
+      if (!keys) return;
+      // Whole pixels, rounded so that the widget never ends up a fraction behind the header.
+      const missing = Math.min(Math.ceil(keys.getBoundingClientRect().bottom - innerHeight), Math.floor(tapped.getBoundingClientRect().top - HEADER_PX));
+      if (missing > 0) scrollBy({ top: missing, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    });
   }
 
   function onKeyDown(event: KeyboardEvent, id: string): void {
     const at = find(settings, id)!;
     const arrow = ARROWS[event.key];
+    if (id !== selected) onSelect(id);
     if (event.key === "Enter") {
       beforeMove.current = mark();
-      setMoving(!moving);
+      setMovingId(moving ? undefined : id);
     } else if (event.key === "Escape" && moving) {
       goBackTo(beforeMove.current!);
-      setMoving(false);
+      setMovingId(undefined);
       select(id);
-    }
-    else if (event.key === "Delete" || event.key === "Backspace") {
-      setMoving(false);
+    } else if (event.key === "Delete" || event.key === "Backspace") {
+      setMovingId(undefined);
       onRemove(id);
-    } else if (arrow && moving) {
-      const row = Math.min(ROWS - 1, Math.max(0, at.row + arrow[0]));
-      if (row !== at.row) moveTo(id, { row, index: Math.min(at.index, rows[row]!.length) });
-      else if (arrow[1] < 0 && at.index > 0) moveTo(id, { row, index: at.index - 1 });
-      else if (arrow[1] > 0 && at.index < rows[row]!.length - 1) moveTo(id, { row, index: at.index + 2 });
-    } else if (arrow?.[1]) {
+    } else if (arrow && moving) moveTo(id, step(settings, id, event.key.slice("Arrow".length).toLowerCase() as Direction));
+    else if (arrow?.[1]) {
       const all = rows.flat();
       const next = all[all.findIndex((item) => item.id === id) + arrow[1]];
       if (next) select(next.id);
@@ -168,37 +123,68 @@ export function RowsEditor({ settings, selected, onSelect, onRemove, focusNext }
     event.preventDefault();
   }
 
-  const dragged = drag && (drag.moved || (drag.lifted && lifted.current)) && find(settings, drag.id)?.item;
+  function piece(item: WidgetItem, style?: { left: string; width: string }, children?: ReactNode): ReactNode {
+    const on = item.id === selected;
+    const look = <FooterRows settings={{ ...settings, lines: [[item]] }} context={context} whole />;
+    return (
+      <button key={item.id} type="button" className={`st-piece${on && moving ? " moving" : ""}${lift?.key === item.id ? " lifted" : ""}`} style={style}
+        data-index={rows[find(settings, item.id)!.row]!.indexOf(item)} aria-pressed={on} aria-label={nameOf(item)} title={nameOf(item)} tabIndex={on || (selected === undefined && item === rows.flat()[0]) ? 0 : -1}
+        onClick={(event) => {
+          if (lifting.endsDrag(event)) return;
+          setMovingId(undefined);
+          select(item.id);
+          // A click that comes from a key counts no presses.
+          if (event.detail > 0) showKeys(event.currentTarget);
+        }} onKeyDown={(event) => onKeyDown(event, item.id)}
+        {...handlers(item.id, look, (to) => moveTo(item.id, to))}>{children}</button>
+    );
+  }
+
+  // With the Terminal Width widget cxstatusline cuts the row itself, so only the widgets left below it tell.
+  const isCut = lanes.some(({ drawing, hidden }) => drawing && (drawing.cut < Infinity || hidden.some(({ parts }) => parts.length > 0)));
   return (
-    <div className="re" ref={board} onBlur={() => {
-      // A moment later, because a widget that goes to another row loses the focus and gets it again.
-      if (moving) setTimeout(() => { if (!board.current?.contains(document.activeElement)) setMoving(false); });
-    }}>
-      {rows.map((items, row) => (
-        <div className="re-lane" key={row}>
-          <span className="re-row">Row {row + 1}</span>
-          <div className="re-pieces" role="group" aria-label={`Row ${row + 1}`}>
-            {items.map((item, index) => {
-              const on = item.id === selected;
-              return [
-                drag?.to?.row === row && drag.to.index === index && <i key="mark" className="re-mark" />,
-                <button key={item.id} type="button" className={`re-piece${on && moving ? " moving" : ""}${dragged && drag.id === item.id ? " lifted" : ""}`} aria-pressed={on} tabIndex={on || (selected === undefined && row === 0 && index === 0) ? 0 : -1}
-                  onClick={() => { setMoving(false); select(item.id); }} onKeyDown={(event) => onKeyDown(event, item.id)}
-                  onPointerDown={(event) => onPointerDown(event, item.id)} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={(event) => { if (drag?.pointer === event.pointerId) letGo(); }}>
-                  {on && moving ? "◆ " : ""}{nameOf(item)}
-                </button>,
-              ];
-            })}
-            {drag?.to?.row === row && drag.to.index >= items.length && <i className="re-mark" />}
-            {items.length === 0 && drag?.to?.row !== row && <span className="fr-note">Empty</span>}
+    <>
+      <div className="st-rows" ref={board} onFocus={() => { hasFocus.current = true; }} onBlur={() => {
+        hasFocus.current = false;
+        // A moment later, because a widget that goes to another row loses the focus and gets it again.
+        if (moving) setTimeout(() => { if (!board.current?.contains(document.activeElement)) setMovingId(undefined); });
+      }}>
+        {lanes.map(({ drawing, seen, hidden }, row) => (
+          <div className="st-lane" key={row}>
+            <b><span>Row </span>{row + 1}</b>
+            <div className="st-in" role="group" aria-label={`Row ${row + 1}`}>
+              <div className="st-line" ref={row === 0 ? line : undefined}>
+                {row === 0 && <span className="fr-ruler" ref={ruler} />}
+                {drawing && <span className="fr-row" aria-hidden>{drawing.shown.map((part, i) => <PartOfRow key={i} part={part} />)}</span>}
+                {rows[row]!.length === 0 && <span className="fr-note">Empty. Codex does not show it.</span>}
+                {seen.map(({ item, left, width }) => piece(item, { left: `${left}ch`, width: `${width}ch` }))}
+              </div>
+              {hidden.length > 0 && (
+                <div className="st-rest">
+                  {hidden.map(({ item, parts }, i) => {
+                    const text = piece(item, undefined, parts.length > 0 ? <span className="fr-row">{parts.map((part, j) => <PartOfRow key={j} part={part} />)}</span> : <span className="fr-note">{nameOf(item)}: nothing to show yet</span>);
+                    return i === 0 ? <span className="st-first" key={item.id}><span className="st-more" aria-hidden>…</span>{text}</span> : text;
+                  })}
+                </div>
+              )}
+              {lift?.to?.row === row && <i className="st-mark" style={lift.to.mark} />}
+            </div>
           </div>
+        ))}
+      </div>
+      {chosen && (
+        <div className="st-move with-finger" role="group" aria-label="Move">
+          <span>Move</span>
+          {MOVES.map(([direction, Icon]) => {
+            const to = step(settings, chosen, direction);
+            return <button key={direction} type="button" aria-label={`Move ${direction}`} aria-disabled={!to || undefined} onClick={() => { if (!to) return; onSelect(chosen); moveWidget(chosen, to, say); }}><Icon size={18} aria-hidden /></button>;
+          })}
         </div>
-      ))}
-      <p className="re-how">
-        {rows.every((row) => row.length === 0) ? "Codex does not show empty rows." : moving ? "Arrow keys move it, also to another row. Enter to finish, Escape to put it back." : <><span className="with-keyboard">Drag a widget to move it, or press Enter and use the arrow keys, as in the editor. Delete removes it.</span><span className="with-finger">Hold a widget, then drag it, also to another row.</span></>}
+      )}
+      {isCut && columns !== undefined && <p className="st-about"><span className="with-keyboard">… stands for what a terminal of {columns + MARGIN} columns cuts off. You can still change it here.</span><span className="with-finger">… stands for what does not fit in {columns + MARGIN} columns. Your terminal is probably wider.</span></p>}
+      <p className="st-how">
+        {rows.flat().length === 0 ? "Your footer is empty. Add a widget below." : moving ? "Arrow keys move it, also to another row. Enter to finish, Escape to put it back." : <><span className="with-keyboard">Click a widget to change it. Drag it to move it, or press Enter and use the arrow keys. Delete removes it.</span><span className="with-finger">Tap a widget to change it. Hold and drag it to move it.</span></>}
       </p>
-      <p className="sr-only" aria-live="polite">{said}</p>
-      {dragged && <span className="re-piece ghost" aria-hidden style={{ left: drag.box.left, top: drag.box.top, width: drag.box.width, translate: `${drag.by.x}px ${drag.by.y}px` }}>{nameOf(dragged)}</span>}
-    </div>
+    </>
   );
 }

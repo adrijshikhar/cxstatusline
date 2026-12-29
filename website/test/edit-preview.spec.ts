@@ -376,6 +376,9 @@ test("failed clipboard fallback preserves keyboard focus and allows retry", asyn
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto("/");
   const copy = page.locator("#copy-install");
+  await copy.scrollIntoViewIfNeeded();
+  // Before its script is there, the button does nothing.
+  await expect(page.locator("astro-island[ssr]", { has: copy })).toHaveCount(0);
   await copy.press("Enter");
   const status = page.locator("#install").getByRole("status");
   await expect(status).toContainText("Could not copy");
@@ -388,4 +391,103 @@ test("failed clipboard fallback preserves keyboard focus and allows retry", asyn
   await expect(copy).toHaveText("Copied");
   await expect(copy).toBeFocused();
   await expect(status).toBeEmpty();
+});
+
+test("with edit in the address the editor is open, once, and a link leads back", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/?edit#playground");
+  await expect(page.locator("#terminal")).toContainText("Main Menu", { timeout: 15_000 });
+  await expect(page.locator("#terminal .xterm-helper-textarea")).toBeFocused();
+  await expect(page.locator("#terminal .xterm")).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("#terminal .xterm-rows")).toContainText("Main Menu");
+  const back = page.getByRole("link", { name: "Back to Your footer" });
+  await expect(back).toHaveAttribute("href", "/docs/your-footer/");
+  // Closed again, a resize does not open it.
+  await terminalKeys(page, [...Array<string>(8).fill("ArrowDown"), "Enter"]);
+  await expect(page.locator("#terminal")).toContainText("Exit without saving?");
+  await terminalKeys(page, ["Enter"]);
+  await expect(page.locator("#chat-preview")).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(300);
+  await expect(page.locator("#chat-preview")).toBeVisible();
+  // With nothing open there is nothing to ask.
+  await back.click();
+  await expect(page).toHaveURL(/\/docs\/your-footer\/$/);
+});
+
+test("the link back asks before it gives up what is not saved", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const asked: string[] = [];
+  let answer = false;
+  page.on("dialog", (dialog) => { asked.push(dialog.type() === "confirm" ? dialog.message() : dialog.type()); void (answer ? dialog.accept() : dialog.dismiss()); });
+  await page.goto("/?edit#playground");
+  await expect(page.locator("#terminal")).toContainText("Main Menu", { timeout: 15_000 });
+  await expect(page.locator("#terminal")).not.toHaveAttribute("inert", "");
+  await terminalKeys(page, ["Enter", "d", "Enter", "Escape"]);
+  await expect(page.locator("#terminal")).toContainText("Main Menu (unsaved changes)");
+  const beforeImport = await page.evaluate((key) => localStorage.getItem(key), storageKey);
+  const picker = page.waitForEvent("filechooser");
+  await page.locator("#import").click();
+  await (await picker).setFiles({ name: "layout.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(DEFAULT_SETTINGS)) });
+  await expect.poll(() => asked[0]).toContain("Discard unsaved changes");
+  expect(await page.evaluate((key) => localStorage.getItem(key), storageKey)).toBe(beforeImport);
+  const back = page.getByRole("link", { name: "Back to Your footer" });
+  await back.click();
+  await expect.poll(() => asked.length).toBe(2);
+  expect(asked[1]).toBe("beforeunload");
+  await expect(page).toHaveURL(/\?edit/);
+  answer = true;
+  await back.click();
+  await expect(page).toHaveURL(/\/docs\/your-footer\/$/);
+});
+
+test("without edit the landing page is as it was, and an untouched editor is left without a question", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await expect(page.locator("#playground-skeleton")).toBeHidden();
+  await expect(page.locator("#chat-preview")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Back to Your footer" })).toHaveCount(0);
+  page.on("dialog", () => { throw new Error("asked"); });
+  await page.goto("/?edit#playground");
+  await expect(page.locator("#terminal")).toContainText("Main Menu", { timeout: 15_000 });
+  await page.getByRole("link", { name: "Back to Your footer" }).click();
+  await expect(page).toHaveURL(/\/docs\/your-footer\/$/);
+});
+
+test("the link back asks also when a widget's text reads like the main menu", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript((key) => localStorage.setItem(key, JSON.stringify({ version: 3, lines: [[{ id: "1", type: "model" }, { id: "2", type: "separator" }, { id: "3", type: "custom-text", customText: "Main Menu" }, { id: "4", type: "custom-symbol" }]] })), storageKey);
+  const asked: string[] = [];
+  page.on("dialog", (dialog) => { asked.push(dialog.message()); void dialog.dismiss(); });
+  await page.goto("/?edit#playground");
+  await expect(page.locator("#terminal")).toContainText("Exit Without Saving", { timeout: 15_000 });
+  await expect(page.locator("#terminal")).not.toHaveAttribute("inert", "");
+  // A label that has not been submitted yet must survive a cancelled navigation.
+  await terminalKeys(page, ["Enter", "Enter", "e", "x"]);
+  await expect(page.locator("#terminal .xterm-rows")).toContainText("Model: x");
+  const back = page.getByRole("link", { name: "Back to Your footer" });
+  await back.click();
+  await expect.poll(() => asked.length).toBe(1);
+  // The symbol editor holds its own draft until Enter.
+  await terminalKeys(page, ["Escape", "ArrowDown", "ArrowDown", "ArrowDown", "e", "a"]);
+  await expect(page.locator("#terminal .xterm-rows")).toContainText("Enter custom symbol: a");
+  await back.click();
+  await expect.poll(() => asked.length).toBe(2);
+  await terminalKeys(page, ["Escape", "ArrowUp", "ArrowUp", "ArrowUp", "d"]);
+  // The accessibility live region can still contain the previous menu.
+  const rows = page.locator("#terminal .xterm-rows");
+  await expect(rows).toContainText("Custom Text (Main Menu)");
+  await expect(rows).toContainText("▶ Separator");
+  await expect(rows).not.toContainText("Exit Without Saving");
+  await page.getByRole("link", { name: "Back to Your footer" }).click();
+  await expect.poll(() => asked.length).toBe(3);
+});
+
+test("an editor that opens by itself still says that the saved settings could not be read", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript((key) => localStorage.setItem(key, "{not json"), storageKey);
+  await page.goto("/?edit#playground");
+  await expect(page.locator("#terminal")).toContainText("Main Menu", { timeout: 15_000 });
+  await expect(page.locator("#status")).toContainText("Saved browser settings could not be loaded; using the sample.");
 });

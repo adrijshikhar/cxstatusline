@@ -10,7 +10,7 @@ export function TerminalButton({ children, className, render, ...props }: Termin
     defaultTagName: "button",
     props: mergeProps<"button">({
       className: cn(
-        "terminal-button inline-flex shrink-0 cursor-pointer items-center justify-center whitespace-nowrap outline-none pointer-coarse:min-h-11 focus-visible:ring-2 focus-visible:ring-[var(--accent)] disabled:pointer-events-none disabled:opacity-64",
+        "terminal-button inline-flex shrink-0 cursor-pointer items-center justify-center whitespace-nowrap outline-none pointer-coarse:min-h-11 disabled:pointer-events-none disabled:opacity-64",
         className,
       ),
       type: render ? undefined : "button",

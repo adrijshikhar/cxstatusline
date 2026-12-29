@@ -19,7 +19,7 @@ import { shouldInsertInput } from '../utils/input-guards';
 
 import { BlinkingCursor } from './shared/BlinkingCursor';
 import { MERGE_TARGET_HIDDEN_HIDEABLE_STATE } from './shared/hideable';
-import { getGraphemes } from './shared/text-cursor';
+import { getGraphemes, useTextDraft } from './shared/text-cursor';
 
 export class CustomSymbolWidget implements Widget {
     getDefaultColor(): string { return 'white'; }
@@ -60,6 +60,7 @@ export class CustomSymbolWidget implements Widget {
 
 const CustomSymbolEditor: React.FC<WidgetEditorProps> = ({ widget, onComplete, onCancel }) => {
     const [symbol, setSymbol] = useState(widget.customSymbol ?? '');
+    useTextDraft(symbol !== (widget.customSymbol ?? ''));
 
     useInput((input, key) => {
         if (key.return) {

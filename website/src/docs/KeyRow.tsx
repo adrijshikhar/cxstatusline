@@ -49,6 +49,7 @@ function FieldInput({ name, field, focus, onChange, onRefuse, onClear, onClose }
   const hint = useId();
   const input = useId();
   const box = useRef<HTMLDivElement>(null);
+  const typing = useRef<HTMLInputElement>(null);
   /** What was typed and is not allowed. The widget has its old value meanwhile. */
   const [refused, setRefused] = useState<string>();
   const problem = refused === undefined ? undefined : field.problem?.(refused);
@@ -72,7 +73,14 @@ function FieldInput({ name, field, focus, onChange, onRefuse, onClear, onClose }
   }
   if (field.kind === "select") {
     return (
-      <div className="kr-field" ref={box} onKeyDown={(event) => event.stopPropagation()}>
+      <div className="kr-field" ref={box} onKeyDown={(event) => event.stopPropagation()} onKeyDownCapture={(event) => {
+        // With its list closed, Escape closes the field. While it is open the keyboard is in the list, outside of this box.
+        const target = event.target as Element;
+        if (event.key !== "Escape" || !event.currentTarget.contains(target) || target.getAttribute("aria-expanded") !== "false") return;
+        event.preventDefault();
+        event.stopPropagation();
+        onClose(true);
+      }}>
         <span>{name}</span>
         <PickFrom label={name} value={field.value} groups={[{ label: "", items: field.options! }]} defaultOpen onChoose={onChange} />
       </div>
@@ -81,15 +89,20 @@ function FieldInput({ name, field, focus, onChange, onRefuse, onClear, onClose }
   return (
     <div className="kr-field" ref={box} onKeyDown={close}>
       <label htmlFor={input}>{name}</label>
-      <input id={input} autoFocus={focus} type="text" inputMode={field.kind === "number" ? "numeric" : undefined} value={refused ?? field.value} aria-invalid={problem !== undefined} aria-describedby={hint} onChange={(event) => type(field.kind === "number" ? event.target.value.replace(/\D/g, "") : event.target.value)} />
-      {field.clear && <Button look="quiet" icon={RotateCcw} disabled={field.usual} onClick={onClear}>Reset</Button>}
+      <input id={input} ref={typing} autoFocus={focus} type="text" inputMode={field.kind === "number" ? "numeric" : undefined} value={refused ?? field.value} aria-invalid={problem !== undefined} aria-describedby={hint} onChange={(event) => type(field.kind === "number" ? event.target.value.replace(/\D/g, "") : event.target.value)} />
+      {field.clear && <Button look="quiet" icon={RotateCcw} disabled={field.usual} onClick={() => {
+        // The button is about to be disabled, which would drop the focus, and with it close the field.
+        typing.current!.focus();
+        setRefused(undefined);
+        onClear();
+      }}>Reset</Button>}
       <small id={hint} className={problem && "kr-problem"} aria-live="polite">{problem ?? field.hint}</small>
     </div>
   );
 }
 
 /** The editor's row for one widget: its name, its keys, and the field a key opens. */
-export function KeyRow({ item, onChange, children }: { item: WidgetItem; onChange(item: WidgetItem): void; children?: ReactNode }): ReactNode {
+export function KeyRow({ item, onChange, elsewhere, below, children }: { item: WidgetItem; onChange(item: WidgetItem): void; /** Keys that are pressed outside of this row, and still meant for it. */ elsewhere?: (event: Event) => boolean; below?: ReactNode; children?: ReactNode }): ReactNode {
   const root = useRef<HTMLDivElement>(null);
   const [asking, setAsking] = useState<string | null>(null);
   const before = useRef(item);
@@ -120,13 +133,28 @@ export function KeyRow({ item, onChange, children }: { item: WidgetItem; onChang
       onChange(press(item, action));
     }
   }
-  function onKeyDown(event: KeyboardEvent): void {
+  function onKeyDown(event: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey" | "repeat" | "preventDefault">): void {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const key = keys.find((candidate) => candidate.key === event.key);
     if (!key) return;
     event.preventDefault();
     if (!event.repeat) use(key);
   }
+
+  // The newest one, so that the listeners are added once.
+  const handle = useRef({ onKeyDown, release, elsewhere });
+  handle.current = { onKeyDown, release, elsewhere };
+  useEffect(() => {
+    if (!elsewhere) return;
+    const down = (event: globalThis.KeyboardEvent): void => { if (!event.defaultPrevented && handle.current.elsewhere!(event)) handle.current.onKeyDown(event); };
+    const up = (): void => handle.current.release();
+    addEventListener("keydown", down);
+    addEventListener("keyup", up);
+    return () => {
+      removeEventListener("keydown", down);
+      removeEventListener("keyup", up);
+    };
+  }, [elsewhere !== undefined]);
 
   return (
     <div className="kr" ref={root} tabIndex={-1} role="group" aria-label={`Keys of ${widget.getDisplayName()}`} onKeyDown={onKeyDown} onKeyUp={release}
@@ -143,9 +171,10 @@ export function KeyRow({ item, onChange, children }: { item: WidgetItem; onChang
       onClick={(event) => { if (!(event.target as Element).closest("button, input, select, label")) root.current?.focus(); }}>
       <div className="kr-name" data-pagefind-ignore>
         <span aria-live="polite">{`▶  ${displayText}${modifiers ? ` ${modifiers}` : ""}`}</span>
-        <small className="with-keyboard"><span className="kr-idle">Press a key, or click one</span><span className="kr-live">Keys are live</span></small><small className="with-finger">Tap a key</small>{fields.some(({ kind }) => kind !== "select") && <small className="kr-typing">Enter keeps it, Escape puts it back</small>}
+        <small className="with-keyboard"><span className="kr-idle">{elsewhere ? "Press a key, or click one" : "Click one, then type"}</span><span className="kr-live">Keys are live</span></small><small className="with-finger">Tap a key</small>{fields.some(({ kind }) => kind !== "select") && <small className="kr-typing"><span className="with-keyboard">Enter keeps it, Escape puts it back</span><span className="with-finger">Return keeps it</span></small>}
         {children}
       </div>
+      {below}
       {keys.length > 0 && (
         <Toolbar.Root className="kr-keys" aria-label={`Keys of ${widget.getDisplayName()}`}>
           {keys.map((key) => (

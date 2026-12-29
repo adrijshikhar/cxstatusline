@@ -16,7 +16,7 @@
 
 - **Purpose**: Shows a customizable, multi-row statusline in the Codex CLI footer through Codex's own status line feature.
 - **Requirements**: Codex 0.178.0 or later, already installed. macOS or Linux, any processor. Windows is not supported yet. Node.js 22 or later.
-- **Commands**: `cxstatusline` (editor), `install`, `update`, `doctor`, `revert`, `render`. `cxstatusline revert` removes the footer, puts back what was selected before, and keeps settings.
+- **Commands**: `cxstatusline` (editor), `install`, `import` (takes over a layout from https://cxstatusline.adrijshikhar.dev/docs/your-footer/, `import --undo` goes back), `update`, `doctor`, `revert`, `render`. `cxstatusline revert` removes the footer, puts back what was selected before, and keeps settings.
 - **Widgets**: 34 built-in widgets across 1 to 3 rows, including model name, thinking effort, Git branch, Git diff (+/-), context token count, 5-hour usage percentage, 5-hour reset timer, weekly usage percentage, weekly reset timer, session duration, token speeds, memory, and custom shell commands. 10 Powerline themes.
 - **ccstatusline Interoperability**: Widget IDs match `ccstatusline` (the Claude Code statusline tool), and its presets import.
 - **Refresh**: About once a second. Git, pull request, and custom commands run in the background.

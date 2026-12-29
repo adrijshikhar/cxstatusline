@@ -1,7 +1,6 @@
 ---
 title: Export and import
 description: Take your cxstatusline settings to another computer, share them, or load a preset.
-tableOfContents: false
 ---
 **Export** writes your setup to a JSON file. **Import** reads one: from this site, from another computer, or a preset made
 for ccstatusline.
@@ -11,12 +10,17 @@ changes nothing until you confirm. A file it cannot read changes nothing either.
 
 ## From this site
 
-1. Arrange your footer on [Your footer](/docs/your-footer/) and choose **Download settings**.
-2. Run `cxstatusline`, choose **Import**, and enter the full path of the file, for example
-   `/Users/you/Downloads/cxstatusline.json`. A `~` is not understood there.
-3. Look at the preview, confirm, and choose **Save & Exit**.
+1. Arrange your footer on [Your footer](/docs/your-footer/) and choose **Copy command**.
+2. Paste the command into your terminal. It shows the footer and asks before it changes anything.
+3. A running Codex shows it within a second or two. `cxstatusline import --undo` brings the footer from before back.
+
+## A file
+
+**Download settings** on the same page gives you a file instead. `cxstatusline import cxstatusline.json` takes it over in
+the same way. In the editor, choose **Import** and enter the full path, for example
+`/Users/you/Downloads/cxstatusline.json`. A `~` is not understood there.
 
 :::caution
-A setup can contain commands, and your footer runs them. Import only files from people you trust, and read the list of
-commands before you confirm.
+A setup can contain commands, and your footer runs them. Import only what comes from people you trust, and read the list
+of commands before you confirm.
 :::

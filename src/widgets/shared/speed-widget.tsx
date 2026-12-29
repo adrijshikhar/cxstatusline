@@ -33,6 +33,7 @@ import {
 } from '../../utils/speed-window';
 import { resolveLiveSpeedMetrics } from '../../utils/speed-tracker';
 import { BlinkingCursor } from './BlinkingCursor';
+import { useTextDraft } from './text-cursor';
 
 import { makeModifierText } from './editor-display';
 import { isHideStateEnabled } from './hideable';
@@ -159,6 +160,7 @@ export function renderSpeedWidgetEditor(props: WidgetEditorProps): React.ReactEl
 
 const SpeedWindowEditor: React.FC<WidgetEditorProps> = ({ widget, onComplete, onCancel, action }) => {
     const [windowInput, setWindowInput] = useState(getWidgetSpeedWindowSeconds(widget).toString());
+    useTextDraft(windowInput !== getWidgetSpeedWindowSeconds(widget).toString());
 
     useInput((input, key) => {
         if (action !== WINDOW_EDITOR_ACTION) {

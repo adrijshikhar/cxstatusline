@@ -1,5 +1,8 @@
 import type { Key } from 'ink';
 import {
+    createContext,
+    useContext,
+    useEffect,
     useRef,
     useState
 } from 'react';
@@ -91,8 +94,23 @@ export function renderTextWithCursor({ text, cursor }: TextCursorState, visible 
     return cursor === text.length ? `${rendered}${visible ? '\x1b[7m \x1b[27m' : ' '}` : rendered;
 }
 
+// The standalone footer provider imports widgets without React.
+type DraftListener = ((changed: boolean) => void) | undefined;
+let drafts: React.Context<DraftListener> | undefined;
+export const textDraftContext = () => drafts ??= createContext<DraftListener>(undefined);
+
+export function useTextDraft(changed: boolean) {
+    const reportDraft = useContext(textDraftContext());
+    useEffect(() => {
+        if (!changed || !reportDraft) return;
+        reportDraft(true);
+        return () => reportDraft(false);
+    }, [changed, reportDraft]);
+}
+
 export function useTextCursor(initialText: string) {
     const [state, setState] = useState<TextCursorState>({ text: initialText, cursor: initialText.length });
+    useTextDraft(state.text !== initialText);
     const latestState = useRef(state);
     const cursorVisible = useCursorBlink();
 

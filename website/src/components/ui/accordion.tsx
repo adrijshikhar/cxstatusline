@@ -15,7 +15,7 @@ export function AccordionTrigger({ className, children, ...props }: AccordionPri
   return (
     <AccordionPrimitive.Header className="flex">
       <AccordionPrimitive.Trigger
-        className={cn("flex flex-1 cursor-pointer items-start justify-between gap-4 rounded-md border-0 bg-transparent py-4 text-left text-sm font-medium text-[var(--text)] outline-none transition-all focus-visible:ring-[3px] focus-visible:ring-[var(--accent)] disabled:pointer-events-none disabled:opacity-64 data-panel-open:*:data-[slot=accordion-indicator]:rotate-180", className)}
+        className={cn("flex flex-1 cursor-pointer items-start justify-between gap-4 rounded-md border-0 bg-transparent py-4 text-left text-sm font-medium text-[var(--text)] outline-none transition-all focus-visible:bg-[rgb(56_189_248/0.18)] disabled:pointer-events-none disabled:opacity-64 data-panel-open:*:data-[slot=accordion-indicator]:rotate-180", className)}
         data-slot="accordion-trigger"
         {...props}
       >

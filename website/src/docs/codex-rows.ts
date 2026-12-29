@@ -52,6 +52,38 @@ function startOf(text: string, columns: number): string {
   return characters.join("");
 }
 
+/** The letters of a row, without the space and the symbols around them. */
+export const textOf = (parts: readonly Part[]): string => parts.map(lettersOf).join("").replace(/^[\s\uE0B0-\uE0BF]+|[\s\uE0B0-\uE0BF]+$/gu, "");
+const lettersOf = (part: Part): string => (part === "spacer" ? "" : part.runs.map(({ text }) => text).join(""));
+
+export interface Spot { readonly from: number; readonly to: number }
+/**
+ * Where these texts stand in the row, in columns, one after the other. Undefined is one that is not there: it is empty,
+ * or cxstatusline itself has already cut the row before it.
+ */
+export function spotsOf(parts: readonly Part[], texts: readonly string[], columns: number): (Spot | undefined)[] {
+  const row = parts.map(lettersOf).join("");
+  const spacers = parts.flatMap((part, i) => (part === "spacer" ? [parts.slice(0, i).reduce((sum, before) => sum + widthOf(before), 0)] : []));
+  const room = spacers.length > 0 ? Math.max(0, columns - getVisibleWidth(row)) / spacers.length : 0;
+  let after = 0;
+  return texts.map((text) => {
+    const start = text ? row.indexOf(text, after) : -1;
+    if (start < 0) return undefined;
+    after = start + text.length;
+    const before = getVisibleWidth(row.slice(0, start));
+    const from = before + spacers.filter((spacer) => spacer <= before).length * room;
+    return { from, to: from + getVisibleWidth(text) };
+  });
+}
+
+/** The column where the ellipsis stands, or none. */
+export function cutAt(parts: readonly Part[], shown: readonly Part[]): number {
+  const first = parts.findIndex((part, i) => shown[i] === undefined || widthOf(shown[i]) < widthOf(part) || JSON.stringify(shown[i]) !== JSON.stringify(part));
+  // After the ellipsis there can be empty room, where a whole word did not fit.
+  const until = (part: Part, i: number): number => (i === first ? getVisibleWidth(lettersOf(part).trimEnd()) : widthOf(part));
+  return first < 0 ? Infinity : shown.slice(0, first + 1).reduce((sum, part, i) => sum + until(part, i), 0);
+}
+
 function cutTo(block: Block, columns: number): Block {
   let left = startOf(block.runs.map(({ text }) => text).join(""), columns - 1).length;
   const runs: Run[] = [];

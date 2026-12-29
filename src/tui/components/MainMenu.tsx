@@ -13,7 +13,7 @@ export function buildMainMenuItems(): readonly (ListEntry<MainMenuOption> | "-")
     { label: "Terminal Width", value: "width", description: "Set how much of the row's width the footer uses." },
     "-",
     { label: "Export", value: "export", description: "Write the current in-memory configuration to a JSON file." },
-    { label: "Import", value: "import", description: "Replace the in-memory configuration from a valid v2 JSON file." },
+    { label: "Import", value: "import", description: "Replace the in-memory configuration from a valid JSON file." },
     "-",
     { label: "Save & Exit", value: "save", description: "Atomically save the current configuration, then exit." },
     { label: "Exit Without Saving", value: "discard", description: "Discard this TUI session without writing settings.json." },

@@ -75,6 +75,7 @@ Then start a new Codex conversation. You do not need to open `/statusline`.
 - Install globally, not with `npx`. Codex starts the footer from the installed files, so a temporary copy would disappear.
 - Before their first change, `install` and `revert` copy Codex's `config.toml` and `hooks.json` and your `settings.json` to a dated folder under `~/.local/state/cxstatusline/backup/`, and say where. Nothing is restored or deleted from there for you.
 - Codex homes are separate: with several (`CODEX_HOME`), run `cxstatusline install` once in each.
+- `cxstatusline import` takes over a footer you arranged [in the browser](https://cxstatusline.adrijshikhar.dev/docs/your-footer/). It shows it and asks first, and `cxstatusline import --undo` goes back.
 - `cxstatusline doctor` checks the setup and changes nothing.
 
 ## 🎛️ Configure

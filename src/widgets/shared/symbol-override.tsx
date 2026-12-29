@@ -14,7 +14,7 @@ import { getVisibleWidth } from '../../utils/ansi';
 import { shouldInsertInput } from '../../utils/input-guards';
 
 import { removeMetadataKeys } from './metadata';
-import { getGraphemes } from './text-cursor';
+import { getGraphemes, useTextDraft } from './text-cursor';
 import { BlinkingCursor } from './BlinkingCursor';
 
 export const SYMBOL_OVERRIDE_ACTION = 'edit-symbol-override';
@@ -93,6 +93,7 @@ export function renderSymbolSlotsEditor(props: WidgetEditorProps, slots: SymbolS
 
 const SymbolSlotsEditor: React.FC<WidgetEditorProps & { slots: SymbolSlot[] }> = ({ widget, slots, onComplete, onCancel }) => {
     const [values, setValues] = useState<string[]>(() => slots.map(slot => getSlotSymbol(widget, slot)));
+    useTextDraft(slots.some((slot, i) => values[i] !== getSlotSymbol(widget, slot)));
     const [selectedIndex, setSelectedIndex] = useState(0);
     const labelWidth = Math.max(...slots.map(slot => getVisibleWidth(slot.label)), 0);
 

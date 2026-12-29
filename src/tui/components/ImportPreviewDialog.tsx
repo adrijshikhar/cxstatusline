@@ -1,9 +1,10 @@
 import { Box, Text } from "ink";
 import React from "react";
+import { escapeControlCharacters } from "../../utils/control-characters";
 import type { ImportPreview } from "../../utils/presets";
+import { PREVIEW_CONTEXT } from "../../utils/preview-context";
 import { renderStatusLines } from "../../utils/renderer";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { PREVIEW_CONTEXT } from "./StatusLinePreview";
 
 export interface ImportPreviewDialogProps {
   preview: ImportPreview;
@@ -11,14 +12,6 @@ export interface ImportPreviewDialogProps {
   busy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
-}
-
-/**
- * Control characters as `\uXXXX`: an imported file's text is shown, never sent
- * to the terminal as escape sequences, and hidden characters stay visible.
- */
-export function escapeControlCharacters(text: string): string {
-  return text.replace(/[\x00-\x1f\x7f-\x9f]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
 }
 
 /** Adapted from ccstatusline's import review, without merge or external widgets. */
@@ -37,7 +30,7 @@ export function ImportPreviewDialog({ preview, terminalWidth, busy = false, onCo
       <Text bold>Import Preview</Text>
       <Text dimColor>Preview rendered by the production statusline renderer:</Text>
       <Box marginTop={1} flexDirection="column">{rows.map((row, index) => <Text key={index}>{row}</Text>)}</Box>
-      {preview.omittedTypes.length > 0 && <Text color="yellow">{`Deferred unsupported widgets: ${preview.omittedTypes.join(", ")}`}</Text>}
+      {preview.omittedTypes.length > 0 && <Text color="yellow">{`Deferred unsupported widgets: ${escapeControlCharacters(preview.omittedTypes.join(", "))}`}</Text>}
       {uncachedCommands.length > 0 && <Box flexDirection="column">
         <Text color="yellow">Commands that will run on every render:</Text>
         {uncachedCommands.map((command, index) => <Text key={index} color="yellow">{`  ${command}`}</Text>)}

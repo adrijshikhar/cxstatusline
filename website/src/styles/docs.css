@@ -134,7 +134,7 @@ starlight-toc a { padding: 0.2rem 0 !important; font-size: var(--text-small); li
   :root[data-theme="dark"] { --sl-text-h1: 2rem; }
   .header-in { padding-inline: 1rem 3.75rem; }
   .header-end { display: none; }
-  site-search > button[data-open-modal] { justify-content: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; background: none; color: var(--sl-color-white); }
+  site-search > button[data-open-modal] { justify-content: center; width: 2.75rem; height: 2.75rem; padding: 0; border-color: transparent; background: none; color: var(--sl-color-white); }
   .sidebar-pane { mask-image: none; }
   .sidebar-content { padding: 1.25rem 1rem calc(var(--bar-height) + 1.5rem); }
   .content-panel { padding-inline: 1rem; }
@@ -142,3 +142,7 @@ starlight-toc a { padding: 0.2rem 0 !important; font-size: var(--text-small); li
   /* Always there without a mouse, but no control. */
   .sl-anchor-link { color: var(--sl-color-gray-4) !important; }
 }
+/* Commands and values in tables stay in one piece. */
+.sl-markdown-content table code:not(:where(.not-content *)) { white-space: nowrap; }
+/* On a phone the cells stand closer, so that they still fit. */
+@media (max-width: 50rem) { .sl-markdown-content table:not(:where(.not-content *)) :is(th, td) { padding-inline: 0.375rem; } }

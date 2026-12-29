@@ -89,7 +89,8 @@ export interface Field {
   hint: string;
   /** What is wrong with a value that the widget does not take. */
   problem?(value: string): string | undefined;
-  options?: { value: string; label: string }[];
+  /** `words` are what an option is also found by. */
+  options?: { value: string; label: string; words?(): string }[];
   set(value: string): WidgetItem;
 }
 
@@ -179,6 +180,27 @@ function symbolField(item: WidgetItem, { id, name, usual }: { id: string; name?:
 
 const named = (options: { value: string; displayName: string }[]) => options.map(({ value, displayName }) => ({ value, label: displayName }));
 
+/** Cities the browsers still list under an old name. */
+const NOW_CALLED: Record<string, string> = {
+  "Africa/Asmera": "Asmara", "America/Coral_Harbour": "Atikokan", "America/Godthab": "Nuuk", "Asia/Calcutta": "Kolkata", "Asia/Katmandu": "Kathmandu",
+  "Asia/Rangoon": "Yangon", "Asia/Saigon": "Ho Chi Minh", "Atlantic/Faeroe": "Faroe", "Europe/Kiev": "Kyiv", "Pacific/Enderbury": "Kanton",
+  "Pacific/Ponape": "Pohnpei", "Pacific/Truk": "Chuuk",
+};
+const zoneWords = new Map<string, string>();
+/** What a time zone is also found by: its name in English, such as "India Standard Time", and its city's new name. */
+export function wordsOfZone(zone: string): string {
+  let words = zoneWords.get(zone);
+  if (words === undefined) {
+    let long = "";
+    // "local" is no zone.
+    try { long = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "long" }).formatToParts().find(({ type }) => type === "timeZoneName")?.value ?? ""; } catch { /* found by its name only */ }
+    // Also without what changes with the season: "Eastern Time".
+    const always = long.replace(/ (Standard|Daylight|Summer)(?= Time)/, "");
+    zoneWords.set(zone, (words = `${long} ${always === long ? "" : always} ${NOW_CALLED[zone] ?? ""}`.trim()));
+  }
+  return words;
+}
+
 /** The fields a key opens. None when the key changes the widget at once. */
 export function fieldsFor(item: WidgetItem, action: string): Field[] {
   if (action === "edit-symbol-override") return (SYMBOLS[item.type] ?? []).map((symbol) => symbolField(item, symbol));
@@ -215,7 +237,7 @@ function fieldFor(item: WidgetItem, action: string): Field | undefined {
       const { metadata } = removeMetadataKeys(item, ["fishStyle"]);
       return { ...item, metadata: { ...metadata, segments: String(count) } };
     });
-    case "edit-timezone": return { kind: "select", value: getUsageTimezone(item) ?? "UTC", hint: "", options: named(getTimezoneOptions(getUsageTimezone(item))), set: (value) => setUsageTimezone(item, value) };
+    case "edit-timezone": return { kind: "select", value: getUsageTimezone(item) ?? "UTC", hint: "", options: named(getTimezoneOptions(getUsageTimezone(item))).map((option) => ({ ...option, words: () => wordsOfZone(option.value) })), set: (value) => setUsageTimezone(item, value) };
     case "edit-locale": {
       const options = named(getLocaleOptions(getUsageLocale(item)));
       return { kind: "select", value: getUsageLocale(item) ?? options[0]!.value, hint: "", options, set: (value) => setUsageLocale(item, value) };

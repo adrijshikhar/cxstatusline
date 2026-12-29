@@ -6,6 +6,8 @@ description: Every cxstatusline command, and what it changes.
 |---|---|
 | `cxstatusline` | Opens the [editor](/docs/editor/) |
 | `cxstatusline install` | Turns the footer on in Codex. With `-y` it replaces another footer and updates a Codex that is too old without asking. |
+| `cxstatusline import` | Takes over a layout: the text that [Your footer](/docs/your-footer/) gives you, or a file. It shows the footer and asks first. `-y` skips the question, except for a layout that runs commands. `cxstatusline import - -y` reads standard input. |
+| `cxstatusline import --undo` | Brings back the footer from before the import. A second time goes forward again. |
 | `cxstatusline update` | Updates cxstatusline. `--check` only says whether there is a new version. |
 | `cxstatusline doctor` | Says why the footer does not show. It changes nothing. |
 | `cxstatusline revert` | Removes the footer and puts Codex back as it was. Your settings stay. |

@@ -88,7 +88,7 @@ const MENU = [
   "Set padding, separators, and global display overrides.",
   "Set how much of the row's width the footer uses.",
   "Write the current in-memory configuration to a JSON file.",
-  "Replace the in-memory configuration from a valid v2 JSON file.",
+  "Replace the in-memory configuration from a valid JSON file.",
   "Atomically save the current configuration, then exit.",
   "Discard this TUI session without writing settings.json.",
 ];

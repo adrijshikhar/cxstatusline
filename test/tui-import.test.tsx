@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DEFAULT_SETTINGS, type Settings } from "../src/types/Settings";
 import { App } from "../src/tui/App";
-import { escapeControlCharacters } from "../src/tui/components/ImportPreviewDialog";
+import { escapeControlCharacters } from "../src/utils/control-characters";
 import { exportPreset } from "../src/utils/presets";
 import { tmpEnv } from "./helpers";
 import { createTui, type TuiHarness } from "./tui-harness";
