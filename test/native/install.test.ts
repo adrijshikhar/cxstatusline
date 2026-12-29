@@ -6,7 +6,7 @@ import type { Env } from "../../src/env";
 import { openCodex } from "../../src/native/codex-client";
 import { isOurLauncher, hasPatchedSetup } from "../../src/legacy/patched-setup";
 import type { InstallDeps } from "../../src/commands/install";
-import { backup, done, executable, expectStops, expectUntouched, install, machine, OURS, THEIRS, type Machine, type Options } from "./install-helpers";
+import { backup, done, executable, expectStops, expectUntouched, inProcessMachine, install, machine, OURS, THEIRS, type Machine, type Options } from "./install-helpers";
 
 describe("install: Codex", () => {
   test("stops when there is none", async () => {
@@ -55,7 +55,7 @@ describe("install: Codex", () => {
   });
 
   test("copies the user's files, privately, before the first change and only then", async () => {
-    const m = machine();
+    const m = inProcessMachine();
     const mine = m.userWrites({ model: "kept" });
     writeFileSync(m.paths.hooksFile, "{}");
     mkdirSync(m.paths.configDir, { recursive: true });
@@ -227,12 +227,15 @@ describe("install: from the patched build", () => {
     expectStillPatched(m);
   });
 
-  test("asks about another footer before it moves, and only once", async () => {
+  test("asks before moving and keeps the patched build on no", async () => {
     const kept = patched({ state: { config: { tui: { status_line_provider: THEIRS } } } });
     expect(await install(kept)).toBe(0);
     expect(kept.said).toEqual(["Installation cancelled. Nothing was changed."]);
+    expect(kept.asked).toHaveLength(1);
     expectStillPatched(kept);
+  });
 
+  test("asks only once before replacing another footer on yes", async () => {
     const replaced = patched({ state: { config: { tui: { status_line_provider: THEIRS } } }, answer: true });
     expect(await install(replaced)).toBe(0);
     expect(replaced.asked).toHaveLength(1);
