@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { revert } from "../src/commands/revert";
 import type { Context } from "../src/context";
 import { hasPatchedSetup, isOurLauncher } from "../src/legacy/patched-setup";
-import { backup, executable, install, machine, OURS, plain, THEIRS, type Machine } from "./native/install-helpers";
+import { backup, executable, inProcessMachine, install, machine, OURS, plain, THEIRS, type Machine } from "./native/install-helpers";
 
 /** Every test starts newly written programs, and macOS takes over 100 ms for the first start of each. */
 setDefaultTimeout(60_000);
@@ -18,9 +18,8 @@ const run = (m: Machine) => revert(context(m));
 const NOTHING = "Nothing to undo: cxstatusline is not installed.";
 const AGAIN = "Run `cxstatusline revert` again after that.";
 
-/** An install, with the user's own keys and settings beside ours. */
-async function installed(state: object = {}, options: { patched?: boolean } = {}): Promise<Machine> {
-  const m = machine({ ...options, state });
+/** Only install setup can use in-process requests. Revert always starts its own Codex. */
+async function installed(m = inProcessMachine()): Promise<Machine> {
   mkdirSync(m.paths.configDir, { recursive: true });
   writeFileSync(m.paths.settingsFile, "{}");
   m.userWrites({ model: "kept", tui: { status_line_provider: THEIRS } });
@@ -34,7 +33,7 @@ const keptSettings = (m: Machine) => `Your cxstatusline settings are kept in ${m
 
 describe("revert: the registration", () => {
   test("puts back the previous provider, removes our server and native.json", async () => {
-    const m = await installed();
+    const m = await installed(machine());
     const result = await run(m);
     expect(result).toEqual({
       code: 0,
@@ -221,7 +220,7 @@ describe("revert: the patched build", () => {
   });
 
   test("undoes the registration first", async () => {
-    const m = await installed();
+    const m = await installed(machine());
     const patched = machine({ patched: true });
     patched.userWrites(m.config());
     const result = await run(patched);

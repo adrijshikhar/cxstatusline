@@ -7,28 +7,7 @@ import type { InstallDeps } from "../../src/commands/install";
 import { openCodex } from "../../src/native/codex-client";
 import { readNativeState } from "../../src/native/native-state";
 import { confirmOnTerminal } from "../../src/utils/interactive";
-import { done, executable, expectStops, expectUntouched, install, machine as processMachine, OURS, THEIRS, plain } from "./install-helpers";
-import { fakeRequests } from "../fixtures/fake-requests.mjs";
-
-// Keep the real executable for version, daemon and provider checks. Policy tests can
-// exercise the same configuration handlers without starting a server for every read.
-function machine(options?: Parameters<typeof processMachine>[0]) {
-  const m = processMachine(options);
-  const handlers = fakeRequests(m.configFile, m.change, () => { throw new Error("interrupt requires a subprocess"); });
-  m.deps.openCodex = async (bin, env) => {
-    expect(bin).toBe(m.codex);
-    expect(env.CODEX_HOME).toBe(m.env.CODEX_HOME);
-    return {
-      request: async (method, params) => {
-        const handler = handlers[method];
-        if (!handler) throw new Error(`no method ${method}`);
-        return handler(m.state(), params);
-      },
-      close: async () => {},
-    };
-  };
-  return m;
-}
+import { done, executable, expectStops, expectUntouched, install, machine as processMachine, inProcessMachine as machine, OURS, THEIRS, plain } from "./install-helpers";
 
 /** A client whose requests go through `intercept` first. */
 const through = (intercept: (method: string) => Promise<void> | void): InstallDeps["openCodex"] =>

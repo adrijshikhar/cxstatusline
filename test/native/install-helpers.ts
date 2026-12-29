@@ -7,6 +7,7 @@ import { type InstallDeps, runInstall } from "../../src/commands/install";
 import type { Env, Runner } from "../../src/env";
 import { openCodex } from "../../src/native/codex-client";
 import { resolvePaths, type Paths } from "../../src/paths";
+import { fakeRequests } from "../fixtures/fake-requests.mjs";
 import { tmpEnv } from "../helpers";
 import { linkFakeCodex } from "./fake-launcher";
 import { generationWrapperScript, installHook } from "../legacy/patched-build";
@@ -133,6 +134,26 @@ export function machine(options: Options = {}) {
 }
 
 export type Machine = ReturnType<typeof machine>;
+
+// Keep the real executable for version, daemon and provider checks. Policy tests can
+// exercise the same configuration handlers without starting a server for every read.
+export function inProcessMachine(options?: Options): Machine {
+  const m = machine(options);
+  const handlers = fakeRequests(m.configFile, m.change, () => { throw new Error("interrupt requires a subprocess"); });
+  m.deps.openCodex = async (bin, env) => {
+    expect(bin).toBe(m.codex);
+    expect(env.CODEX_HOME).toBe(m.env.CODEX_HOME);
+    return {
+      request: async (method, params) => {
+        const handler = handlers[method];
+        if (!handler) throw new Error(`no method ${method}`);
+        return handler(m.state(), params);
+      },
+      close: async () => {},
+    };
+  };
+  return m;
+}
 
 export const install = (m: Machine, deps: Partial<InstallDeps> = {}, yes = false) => runInstall({ yes }, { ...m.deps, ...deps });
 
