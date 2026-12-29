@@ -193,6 +193,16 @@ describe("install: from the patched build", () => {
     expect(isOurLauncher(m.paths.wrapperPath)).toBe(true);
   }
 
+  test("shares the generation script but keeps the wrapper and stock target private", () => {
+    const a = patched();
+    const b = patched({ codex: "a b/codex" });
+    const bin = (m: Machine, name: string) => join(m.paths.currentGeneration, "bin", name);
+    expect(statSync(bin(a, "codex")).ino).toBe(statSync(bin(b, "codex")).ino);
+    expect(statSync(a.paths.wrapperPath).ino).not.toBe(statSync(b.paths.wrapperPath).ino);
+    expect(readlinkSync(bin(a, "stock"))).toBe(a.codex);
+    expect(readlinkSync(bin(b, "stock"))).toBe(b.codex);
+  });
+
   test("copies the files, has 0.26.0 undo it from the home folder, then registers", async () => {
     const m = patched();
     const mine = m.userWrites({ model: "kept" });

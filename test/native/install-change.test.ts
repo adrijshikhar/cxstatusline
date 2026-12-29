@@ -7,7 +7,7 @@ import type { InstallDeps } from "../../src/commands/install";
 import { openCodex } from "../../src/native/codex-client";
 import { readNativeState } from "../../src/native/native-state";
 import { confirmOnTerminal } from "../../src/utils/interactive";
-import { done, executable, expectStops, expectUntouched, install, machine as processMachine, inProcessMachine as machine, OURS, THEIRS, plain } from "./install-helpers";
+import { configMachine, done, executable, expectStops, expectUntouched, install, machine as processMachine, inProcessMachine as machine, OURS, THEIRS, plain } from "./install-helpers";
 
 /** A client whose requests go through `intercept` first. */
 const through = (intercept: (method: string) => Promise<void> | void): InstallDeps["openCodex"] =>
@@ -192,7 +192,7 @@ describe("install: success", () => {
   });
 
   test("names the command that stops a managed background server, and never runs it", async () => {
-    const m = machine({ state: { daemon: true } });
+    const m = configMachine({ state: { daemon: true } });
     expect(await install(m)).toBe(0);
     expect(plain(m.said)).toEqual([
       "If a conversation opened before the installation shows no footer, stop Codex's background server once with "
@@ -215,7 +215,7 @@ describe("install: when Codex will not show the footer", () => {
   const theirs = { model: "kept", tui: { status_line_provider: THEIRS } };
 
   test("leaves the user's bytes and mode, and no native.json", async () => {
-    const m = machine({ state: { status: [] } });
+    const m = configMachine({ state: { status: [] } });
     const bytes = m.userWrites(theirs);
     chmodSync(m.configFile, 0o640);
     expect(await install(m, {}, true)).toBe(1);
@@ -226,7 +226,7 @@ describe("install: when Codex will not show the footer", () => {
   });
 
   test("names an inline table it cannot write, and changes nothing", async () => {
-    const m = machine();
+    const m = configMachine();
     mkdirSync(m.paths.codexHome, { recursive: true });
     writeFileSync(m.configFile, "tui = { animations = false }\n");
     // The fake reads JSON, so what Codex would say is given here.
@@ -237,14 +237,14 @@ describe("install: when Codex will not show the footer", () => {
   });
 
   test("leaves no config.toml where there was none", async () => {
-    const m = machine({ state: { status: [] } });
+    const m = configMachine({ state: { status: [] } });
     expect(await install(m)).toBe(1);
     expect(plain(m.said)).toEqual([REASON]);
     expect(existsSync(m.configFile)).toBe(false);
   });
 
   test("puts back the earlier entry of a reinstall, and native.json as it was", async () => {
-    const m = machine();
+    const m = configMachine();
     await install(m);
     const earlier = readFileSync(m.configFile, "utf8");
     const stored = '{"version":1,"previous":"default"}';
@@ -260,7 +260,7 @@ describe("install: when Codex will not show the footer", () => {
   });
 
   test("restores a native.json that this run had changed", async () => {
-    const m = machine();
+    const m = configMachine();
     await install(m);
     const stored = readFileSync(m.paths.nativeStateFile, "utf8");
     m.userWrites(theirs);

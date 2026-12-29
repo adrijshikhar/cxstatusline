@@ -7,9 +7,9 @@ import { type InstallDeps, runInstall } from "../../src/commands/install";
 import type { Env, Runner } from "../../src/env";
 import { openCodex } from "../../src/native/codex-client";
 import { resolvePaths, type Paths } from "../../src/paths";
-import { fakeRequests } from "../fixtures/fake-requests.mjs";
+import { fakeProbe, fakeRequests } from "../fixtures/fake-requests.mjs";
 import { tmpEnv } from "../helpers";
-import { linkFakeCodex } from "./fake-launcher";
+import { linkFakeCodex, linkPatchedCodex, PATCHED_VERSION } from "./fake-launcher";
 import { generationWrapperScript, installHook } from "../legacy/patched-build";
 
 const FAKE_PROVIDER = resolve(import.meta.dir, "../fixtures/fake-provider.ts");
@@ -47,12 +47,10 @@ export interface Options {
   readonly oldRevertFails?: boolean;
 }
 
-export const PATCHED_VERSION = "0.180.0";
-
 /** What the patched build left: a launcher, its generation and the session hook. */
 function leavePatched(paths: Paths, stock: string): void {
   const generation = join(paths.generationsDir, `${PATCHED_VERSION}-20261201T000000-aaaaaa`);
-  executable(join(generation, "bin", "codex"), `#!/bin/sh\n[ "$1" = --version ] && echo codex-cli ${PATCHED_VERSION} && exit 0\nexec '${stock}' "$@"\n`);
+  linkPatchedCodex(generation, stock);
   symlinkSync(generation, paths.currentGeneration);
   executable(paths.wrapperPath, generationWrapperScript(paths.currentGeneration, "/cx"));
   installHook(paths.hooksFile, "/cx");
@@ -135,14 +133,26 @@ export function machine(options: Options = {}) {
     writeFileSync(configFile, text);
     return text;
   };
-  return { root, env, paths, codex, script, deps, said, asked, ran, spawnErrors, state, change, config, configFile, userWrites, cwds };
+  return { root, env, paths, codex, script, run, deps, said, asked, ran, spawnErrors, state, change, config, configFile, userWrites, cwds };
 }
 
 export type Machine = ReturnType<typeof machine>;
 
-// Keep the real executable for version, daemon and provider checks. Policy tests can
-// exercise the same configuration handlers without starting a server for every read.
+// Policy tests share the CLI fixture's probe answers. Only install gets this runner:
+// revert still uses the machine's real run, even after in-process setup.
 export function inProcessMachine(options?: Options): Machine {
+  const m = configMachine(options);
+  const run: Runner = (cmd, args, opts) => {
+    const probe = cmd === m.codex && fakeProbe(args, m.state);
+    if (!probe) return m.run(cmd, args, opts);
+    m.ran.push([cmd, ...args].join(" "));
+    return probe;
+  };
+  return { ...m, deps: { ...m.deps, run } };
+}
+
+// Rollback and daemon command checks keep real executable probes.
+export function configMachine(options?: Options): Machine {
   const m = machine(options);
   const handlers = fakeRequests(m.configFile, m.change, () => { throw new Error("interrupt requires a subprocess"); });
   m.deps.openCodex = async (bin, env) => {
