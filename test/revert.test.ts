@@ -11,7 +11,7 @@ import { backup, executable, inProcessMachine, install, machine, OURS, plain, TH
 setDefaultTimeout(60_000);
 
 const context = (m: Machine): Context => ({
-  env: m.env, paths: m.paths, run: m.deps.run, now: () => new Date(), say: () => {},
+  env: m.env, paths: m.paths, run: m.run, now: () => new Date(), say: () => {},
 });
 const run = (m: Machine) => revert(context(m));
 

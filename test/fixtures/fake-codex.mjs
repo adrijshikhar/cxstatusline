@@ -18,7 +18,7 @@
 import { readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import { fakeRequests } from "./fake-requests.mjs";
+import { fakeProbe, fakeRequests } from "./fake-requests.mjs";
 
 const file = process.env.FAKE_CODEX_STATE;
 const userFile = join(process.env.CODEX_HOME ?? join(process.env.HOME, ".codex"), "config.toml");
@@ -27,8 +27,10 @@ const load = () => JSON.parse(readFileSync(file, "utf8"));
 
 const handlers = fakeRequests(userFile, save, () => process.kill(process.ppid, "SIGINT"));
 
-if (process.argv[2] === "--version") {
-  console.log(`codex-cli ${load().version ?? "0.180.0"}`);
+const probe = fakeProbe(process.argv.slice(2), load);
+if (probe) {
+  process.stdout.write(probe.stdout);
+  process.exitCode = probe.status;
 } else if (process.argv[2] === "update") {
   const state = load();
   const { fail, version, link } = state.update ?? {};
@@ -38,10 +40,8 @@ if (process.argv[2] === "--version") {
     symlinkSync(link[1], link[0]);
   }
   save({ ...state, version: version ?? state.version });
-} else if (process.argv[3] === "daemon") {
-  const { daemon } = load();
-  if (daemon) console.log(JSON.stringify(daemon === true ? { status: "running", backend: "pid" } : daemon));
-  process.exitCode = daemon ? 0 : 1;
+} else if (process.argv[2] !== "app-server" || process.argv.length !== 3) {
+  throw new Error("unsupported fake Codex command");
 } else {
   for await (const line of createInterface({ input: process.stdin })) {
     const { id, method, params } = JSON.parse(line);

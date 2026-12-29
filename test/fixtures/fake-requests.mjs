@@ -2,6 +2,18 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
+// Only read-only probes can run in-process. Updates and the app-server have their own protocols.
+export function fakeProbe(args, load) {
+  if (args.length === 1 && args[0] === "--version") {
+    return { status: 0, stdout: `codex-cli ${load().version ?? "0.180.0"}\n`, stderr: "" };
+  }
+  if (args.length === 3 && args[0] === "app-server" && args[1] === "daemon" && args[2] === "version") {
+    const { daemon } = load();
+    const answer = daemon === true ? { status: "running", backend: "pid" } : daemon;
+    return { status: daemon ? 0 : 1, stdout: daemon ? `${JSON.stringify(answer)}\n` : "", stderr: "" };
+  }
+}
+
 export function fakeRequests(userFile, save, interrupt) {
   // Once something was written, a missing file means the write was taken back.
   function userConfig(state) {
