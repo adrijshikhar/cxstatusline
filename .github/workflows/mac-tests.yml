@@ -34,4 +34,26 @@ jobs:
           node-version: "22"
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
-      - run: bun run test
+      - name: Run Mac tests
+        shell: bash
+        run: |
+          # actr keeps stdout locally. Publish only diagnostics, never the raw output of this Mac.
+          set -o pipefail
+          bun run test 2>&1 | awk '
+            { print > "/dev/stderr" }
+            /^ [0-9]+ (pass|fail|skip)$/ || /^Ran [0-9]+ tests across / { print }
+            /^[0-9]+ tests? failed:/ { recap = 1 }
+            recap { next }
+            /^::group::(test|src)\// { sub(/^::group::/, ""); file = $0; next }
+            /^::error file=(test|src)\// { sub(/^::error /, ""); sub(/(,title=|::).*/, ""); print; next }
+            /^  \^ this test timed out after [0-9]+ms/ { print; next }
+            /^\(fail\) / { print file, $0; next }
+          ' > "$RUNNER_TEMP/mac-tests.txt"
+      - name: Upload Mac test failures
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: mac-test-failures
+          path: ${{ runner.temp }}/mac-tests.txt
+          retention-days: 7
+          if-no-files-found: warn
