@@ -32,23 +32,38 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: "22"
-      - run: bun install --frozen-lockfile
-      - run: bun run typecheck
+      - name: Install dependencies
+        run: |
+          bun install --frozen-lockfile || { code=$?; echo "install exit=$code" > "$RUNNER_TEMP/mac-tests.txt"; exit "$code"; }
+      - name: Typecheck
+        run: |
+          bun run typecheck || { code=$?; echo "typecheck exit=$code" > "$RUNNER_TEMP/mac-tests.txt"; exit "$code"; }
       - name: Run Mac tests
+        timeout-minutes: 18
         shell: bash
         run: |
           # actr keeps stdout locally. Publish only diagnostics, never the raw output of this Mac.
-          set -o pipefail
-          bun run test 2>&1 | awk '
+          set -eo pipefail
+          report="$RUNNER_TEMP/mac-tests.txt"
+          trap 'echo "tests exit=$?" >> "$report"' EXIT
+          # Leave time for upload. actr ignores step timeouts, so use Homebrew coreutils when present.
+          suite=(bun run test)
+          if command -v gtimeout >/dev/null; then suite=(gtimeout -k 10s 17m "${suite[@]}"); fi
+          "${suite[@]}" 2>&1 | awk '
             { print > "/dev/stderr" }
-            /^ [0-9]+ (pass|fail|skip)$/ || /^Ran [0-9]+ tests across / { print }
+            /^ [0-9]+ (pass|fail|skip)$/ || /^Ran [0-9]+ tests across [0-9]+ files?\. \[[0-9.]+m?s\]$/ { print }
             /^[0-9]+ tests? failed:/ { recap = 1 }
             recap { next }
-            /^::group::(test|src)\// { sub(/^::group::/, ""); file = $0; next }
-            /^::error file=(test|src)\// { sub(/^::error /, ""); sub(/(,title=|::).*/, ""); print; next }
-            /^  \^ this test timed out after [0-9]+ms/ { print; next }
-            /^\(fail\) / { print file, $0; next }
-          ' > "$RUNNER_TEMP/mac-tests.txt"
+            /^::group::/ { file = ""; if (/^::group::(test|src)\/[A-Za-z0-9_.\/-]+:$/) file = substr($0, 10); next }
+            /^::error file=(test|src)\// { sub(/^::error /, ""); sub(/(,title=|::).*/, ""); if (/^file=(test|src)\/[A-Za-z0-9_.\/-]+(,line=[0-9]+)?(,col=[0-9]+)?$/) print; next }
+            /^  \^ this test timed out after [0-9]+ms\.$/ { print; next }
+            /^\(fail\) / { print file, ($0 ~ /[\/=[:cntrl:]]/ ? "(fail)" : $0) }
+          ' > "$report"
+      - name: Report setup failure
+        if: failure()
+        run: |
+          report="$RUNNER_TEMP/mac-tests.txt"
+          if [ ! -s "$report" ]; then echo "setup failed (exit unavailable)" > "$report"; fi
       - name: Upload Mac test failures
         if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
