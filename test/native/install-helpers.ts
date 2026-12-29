@@ -96,6 +96,7 @@ export function machine(options: Options = {}) {
   const said: string[] = [];
   const asked: string[] = [];
   const ran: string[] = [];
+  const spawnErrors: string[] = [];
   const cwds: (string | undefined)[] = [];
   const run: Runner = (cmd, args, opts) => {
     ran.push([cmd, ...args].join(" "));
@@ -108,6 +109,10 @@ export function machine(options: Options = {}) {
     // No real process is looked at: nothing of ours is running.
     if (cmd === "ps") return { status: 0, stdout: "1 /sbin/launchd\n", stderr: "" };
     const r = spawnSync(cmd, [...args], { encoding: "utf8", env: env as NodeJS.ProcessEnv, timeout: opts?.timeoutMs });
+    if (r.error && "code" in r.error && typeof r.error.code === "string") {
+      const phase = args[0] === "--version" ? "--version" : args[1] === "daemon" ? "daemon" : "command";
+      spawnErrors.push(`${phase}: ${r.error.code}`);
+    }
     return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
   };
   const deps: InstallDeps = {
@@ -130,7 +135,7 @@ export function machine(options: Options = {}) {
     writeFileSync(configFile, text);
     return text;
   };
-  return { root, env, paths, codex, script, deps, said, asked, ran, state, change, config, configFile, userWrites, cwds };
+  return { root, env, paths, codex, script, deps, said, asked, ran, spawnErrors, state, change, config, configFile, userWrites, cwds };
 }
 
 export type Machine = ReturnType<typeof machine>;

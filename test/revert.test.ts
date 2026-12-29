@@ -23,7 +23,9 @@ async function installed(m = inProcessMachine()): Promise<Machine> {
   mkdirSync(m.paths.configDir, { recursive: true });
   writeFileSync(m.paths.settingsFile, "{}");
   m.userWrites({ model: "kept", tui: { status_line_provider: THEIRS } });
-  expect(await install(m, {}, true)).toBe(0);
+  const code = await install(m, {}, true);
+  const reason = [...m.spawnErrors, ...plain(m.said)].join(" ").replaceAll(m.codex, "codex").replaceAll(m.root, "<test-home>");
+  expect(code, reason).toBe(0);
   return m;
 }
 
