@@ -9,6 +9,7 @@
     "test": "astro build && bun test src test/*.test.ts",
     "test:e2e:dev": "PLAYWRIGHT_MODE=dev bunx playwright test",
     "test:e2e:prod": "PLAYWRIGHT_MODE=production bunx playwright test",
+    "test:e2e:blood": "PLAYWRIGHT_MODE=blood bunx playwright test test/edit-preview.spec.ts",
     "test:e2e": "bun run test:e2e:dev && bun run test:e2e:prod"
   },
   "dependencies": {

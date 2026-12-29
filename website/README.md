@@ -19,6 +19,16 @@ Ink Web is pinned to 0.2.0. All application Ink imports resolve to its prebundle
 
 Regenerate the version-free 1200×630 social image with `bun scripts/generate-og-image.ts` from `website/` after installing Playwright Chromium.
 
+## Browser tests
+
+From the repository root, `bun run test:website:e2e` runs the full Chromium suite in development and production. For an optional second check of the production editor, set the absolute path to a [Blood Browser executable](https://github.com/context-dot-dev/blood-browser/releases). We tested v0.1.12 on Apple silicon.
+
+```sh
+BLOOD_BROWSER_PATH=/absolute/path/to/blood-browser bun run test:website:e2e:blood
+```
+
+This runs the same `test/edit-preview.spec.ts` assertions through Playwright. Chromium remains the reference for the full suite because Blood differs in mobile layout, focus styling, time zone names and audio support.
+
 ## Documentation
 
 Starlight builds `/docs/` from `src/content/docs/docs/`; `src/docs/sidebar.mjs` has the order. Its styles are in `src/styles/docs.css` and reach no other page.

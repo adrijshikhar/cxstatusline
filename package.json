@@ -33,6 +33,7 @@
     "typecheck": "tsc --noEmit",
     "test:website": "cd website && bun run test",
     "test:website:e2e": "cd website && bun run test:e2e",
+    "test:website:e2e:blood": "cd website && bun run test:e2e:blood",
     "seo:drift:baseline": "bun run scripts/seo-drift.ts baseline",
     "seo:drift:compare": "bun run scripts/seo-drift.ts compare",
     "seo:indexnow": "bun run scripts/indexnow.ts",

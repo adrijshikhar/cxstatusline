@@ -1,6 +1,15 @@
 import { defineConfig } from "@playwright/test";
+import { accessSync, constants, statSync } from "node:fs";
+import { isAbsolute } from "node:path";
 
-const mode = process.env.PLAYWRIGHT_MODE === "dev" ? "dev" : "production";
+const mode = process.env.PLAYWRIGHT_MODE;
+const executablePath = mode === "blood" ? process.env.BLOOD_BROWSER_PATH : undefined;
+if (mode === "blood") {
+  if (!executablePath || !isAbsolute(executablePath) || !statSync(executablePath, { throwIfNoEntry: false })?.isFile()) {
+    throw new Error("Set BLOOD_BROWSER_PATH to the absolute path of the Blood Browser executable.");
+  }
+  accessSync(executablePath, constants.X_OK);
+}
 
 const serverEnv: Record<string, string> = {
   VITE_ENABLE_AGENTATION: "0",
@@ -31,5 +40,9 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   reporter: [["line"]],
   webServer,
-  use: { baseURL: "http://127.0.0.1:4173", trace: "retain-on-failure" },
+  use: {
+    baseURL: "http://127.0.0.1:4173",
+    trace: "retain-on-failure",
+    launchOptions: executablePath ? { executablePath } : undefined,
+  },
 });
