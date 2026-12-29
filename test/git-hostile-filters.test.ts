@@ -2,10 +2,10 @@
  * Filters must be turned off wherever Git finds them, so it is Git that says which there are,
  * and the only ones kept are Git LFS and git-crypt exactly as those tools install them.
  */
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { afterAll, afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { execFileSync } from "node:child_process";
 import {
-  appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync,
+  appendFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -21,12 +21,18 @@ let marker = "";
 const gitIn = (cwd: string, ...args: string[]) =>
   execFileSync("git", args, { cwd, env: process.env, encoding: "utf8", stdio: "pipe" });
 const git = (...args: string[]) => gitIn(repo, ...args);
-const program = (path: string, body: string) => {
-  writeFileSync(path, `#!/bin/sh\n${body}\n`);
-  chmodSync(path, 0o755);
+// Hard links keep the paths Git sees intact while reusing the same executables on macOS.
+const tools = mkdtempSync(join(tmpdir(), "cxstatusline-filter-tools-"));
+afterAll(() => rmSync(tools, { recursive: true, force: true }));
+const cleaner = join(tools, "cleaner");
+const planted = join(tools, "planted");
+writeFileSync(cleaner, `#!/bin/sh\n[ "$1" = clean ] && sed 's/changed/a/' || cat\n`, { mode: 0o555 });
+writeFileSync(planted, '#!/bin/sh\ntouch "$HOME/ran"; cat\n', { mode: 0o555 });
+const plantedProgram = (path: string) => {
+  rmSync(path, { force: true }); // One case replaces the user's cleaner.
+  linkSync(planted, path);
   return path;
 };
-const plantedProgram = (path: string) => program(path, `touch "${marker}"; cat`);
 const attributes = (dir: string, filter: string) =>
   writeFileSync(join(dir, ".gitattributes"), `f filter=${filter}\n`);
 
@@ -38,11 +44,9 @@ beforeEach(() => {
   marker = join(root, "ran");
   mkdirSync(repo);
   git("init", "-q");
-  git("config", "user.email", "test@example.com");
-  git("config", "user.name", "Test");
   writeFileSync(join(repo, "f"), "a\n");
   git("add", "f");
-  git("commit", "-qm", "first");
+  git("-c", "user.email=test@example.com", "-c", "user.name=Test", "commit", "-qm", "first");
   writeFileSync(join(repo, "f"), "changed\n");
 });
 
@@ -169,8 +173,8 @@ function installTools(): string {
   const bin = join(root, "usr-bin");
   mkdirSync(bin);
   // Each changes the text, so a filter that is skipped gives other counts.
-  program(join(bin, "git-crypt"), `[ "$1" = clean ] && sed 's/changed/a/' || cat`);
-  program(join(bin, "git-lfs"), `[ "$1" = clean ] && sed 's/changed/a/' || cat`);
+  linkSync(cleaner, join(bin, "git-crypt"));
+  linkSync(cleaner, join(bin, "git-lfs"));
   process.env.PATH = `${bin}${delimiter}${process.env.PATH ?? ""}`;
   return bin;
 }

@@ -106,11 +106,14 @@ test("every setting is there", () => {
   ]);
 });
 
-test("every command is there", () => {
+function run(command: string) {
   const { root } = tmpEnv();
-  const run = (...args: string[]) => spawnSync(process.execPath, [join(import.meta.dir, "../src/cli.ts"), ...args], {
+  return spawnSync(process.execPath, [join(import.meta.dir, "../src/cli.ts"), command], {
     env: { PATH: process.env.PATH, HOME: root }, encoding: "utf8", input: "",
   });
+}
+
+test("every command is there", () => {
   const usage = run("--help").stderr;
   expect([...usage.matchAll(/^  (\(no command\)|\S+)/gm)].map(([, name]) => name)).toEqual([
     "(no command)", "render", "install", "import", "import", "update", "doctor", "revert", "--version",
@@ -118,8 +121,14 @@ test("every command is there", () => {
   expect(usage).toContain("[-y|--yes]");
   expect(usage).toContain("[--check]");
   expect(run("no-such-command").stderr).toBe(usage);
-  // The usage leaves out what only Codex and the footer itself start.
+});
+
+// The usage leaves out what only Codex and the footer itself start.
+test("provider exits cleanly on EOF", () => {
   expect(run("provider")).toMatchObject({ status: 0, stderr: "" });
+});
+
+test("hook exits quietly on EOF", () => {
   // The hook exits with 0 even when it fails, and then says so on stdout.
   expect(run("hook")).toMatchObject({ status: 0, stderr: "", stdout: "" });
 });

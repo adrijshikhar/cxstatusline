@@ -6,7 +6,7 @@ import type { Env } from "../../src/env";
 import { openCodex } from "../../src/native/codex-client";
 import { isOurLauncher, hasPatchedSetup } from "../../src/legacy/patched-setup";
 import type { InstallDeps } from "../../src/commands/install";
-import { backup, done, executable, expectStops, expectUntouched, install, machine, OURS, THEIRS, type Machine, type Options } from "./install-helpers";
+import { backup, done, executable, expectStops, expectUntouched, inProcessMachine, install, machine, OURS, THEIRS, type Machine, type Options } from "./install-helpers";
 
 describe("install: Codex", () => {
   test("stops when there is none", async () => {
@@ -55,7 +55,7 @@ describe("install: Codex", () => {
   });
 
   test("copies the user's files, privately, before the first change and only then", async () => {
-    const m = machine();
+    const m = inProcessMachine();
     const mine = m.userWrites({ model: "kept" });
     writeFileSync(m.paths.hooksFile, "{}");
     mkdirSync(m.paths.configDir, { recursive: true });
