@@ -34,11 +34,9 @@ beforeEach(() => {
   Object.assign(process.env, { HOME: repo, XDG_CONFIG_HOME: join(repo, ".config"), GIT_CONFIG_NOSYSTEM: "1" });
   clearGitCache();
   git("init", "-q");
-  git("config", "user.email", "test@example.com");
-  git("config", "user.name", "Test");
   writeFileSync(join(repo, "f"), "a\n");
   git("add", "f");
-  git("commit", "-qm", "first");
+  git("-c", "user.email=test@example.com", "-c", "user.name=Test", "commit", "-qm", "first");
 });
 
 afterEach(() => {

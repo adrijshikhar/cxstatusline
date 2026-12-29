@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, jest, test } from "bun:test";
 import { existsSync, lstatSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { clearDaemonCopy, daemonCopies, STILL_RUNS } from "../../src/legacy/daemon-copy";
@@ -123,10 +123,23 @@ describe("clearDaemonCopy", () => {
     const paths = setup();
     const copy = daemonCopy(paths);
     const w = world(updater(copy.release, copy.current), true);
-    const result = await clearDaemonCopy({ paths, ...w }, "/stock/codex", yes);
-    expect(result.left).toBe(true);
-    expect(w.killed).toContain("72 SIGKILL");
-    expect(existsSync(copy.release)).toBe(true);
+    jest.useFakeTimers();
+    try {
+      const clearing = clearDaemonCopy({ paths, ...w }, "/stock/codex", yes);
+      await Promise.resolve(); // Let the answer reach the stop loop.
+      for (const signal of ["SIGTERM", "SIGKILL"]) {
+        // Each poll schedules its next timer after the previous wait resolves.
+        for (let i = 0; i < 30; i++) {
+          expect(w.killed.at(-1)).toBe(`72 ${signal}`);
+          jest.advanceTimersByTime(100);
+          await Promise.resolve();
+        }
+      }
+      expect((await clearing).left).toBe(true);
+      expect(existsSync(copy.release)).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
   }, 20_000);
 
   faked("keeps the copy when the running programs cannot be listed", async () => {
