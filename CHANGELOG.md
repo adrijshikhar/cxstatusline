@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.28.0](https://github.com/adrijshikhar/cxstatusline/compare/v0.27.2...v0.28.0) (2026-12-29)
+
+
+### Features
+
+* take over a footer with cxstatusline import, and edit it directly in the documentation ([#287](https://github.com/adrijshikhar/cxstatusline/issues/287)) ([5044503](https://github.com/adrijshikhar/cxstatusline/commit/504450352ae7aafd0c5dac7cf5ae8959943963bb))
+
 ## [0.27.2](https://github.com/adrijshikhar/cxstatusline/compare/v0.27.1...v0.27.2) (2026-12-27)
 
 
