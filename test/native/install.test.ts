@@ -227,12 +227,15 @@ describe("install: from the patched build", () => {
     expectStillPatched(m);
   });
 
-  test("asks about another footer before it moves, and only once", async () => {
+  test("asks before moving and keeps the patched build on no", async () => {
     const kept = patched({ state: { config: { tui: { status_line_provider: THEIRS } } } });
     expect(await install(kept)).toBe(0);
     expect(kept.said).toEqual(["Installation cancelled. Nothing was changed."]);
+    expect(kept.asked).toHaveLength(1);
     expectStillPatched(kept);
+  });
 
+  test("asks only once before replacing another footer on yes", async () => {
     const replaced = patched({ state: { config: { tui: { status_line_provider: THEIRS } } }, answer: true });
     expect(await install(replaced)).toBe(0);
     expect(replaced.asked).toHaveLength(1);
