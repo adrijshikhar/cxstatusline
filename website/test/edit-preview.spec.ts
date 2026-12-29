@@ -299,9 +299,10 @@ test("desktop edit mode stays completely contained within laptop viewports witho
     await expect(page.locator("#playground-skeleton")).toBeHidden();
     await expect(page.locator("#edit")).toBeVisible();
 
-    // Click Edit layout
-    await page.locator("#edit").click();
+    // Playwright otherwise scrolls the button into different positions while the intro animates.
+    await page.locator("#edit").click({ scroll: "none" });
     await waitForEditor(page);
+    await expect(page.locator("#terminal .xterm-helper-textarea")).toBeFocused();
 
     // Verify terminal-window has editing class
     await expect(page.locator(".terminal-window")).toHaveClass(/editing/);
@@ -463,22 +464,35 @@ test("the link back asks also when a widget's text reads like the main menu", as
   await page.goto("/?edit#playground");
   await expect(page.locator("#terminal")).toContainText("Exit Without Saving", { timeout: 15_000 });
   await expect(page.locator("#terminal")).not.toHaveAttribute("inert", "");
+  // Wait for each key to reach the visible rows. The accessibility live region can retain the previous menu.
+  const rows = page.locator("#terminal .xterm-rows");
+  const press = async (key: string, expected: string) => {
+    await page.locator("#terminal .xterm-helper-textarea").press(key);
+    await expect(rows).toContainText(expected);
+  };
   // A label that has not been submitted yet must survive a cancelled navigation.
-  await terminalKeys(page, ["Enter", "Enter", "e", "x"]);
-  await expect(page.locator("#terminal .xterm-rows")).toContainText("Model: x");
+  await press("Enter", "▶ Line 1");
+  await press("Enter", "▶ Model");
+  await press("e", 'default: "Model: "');
+  await press("x", "Model: x");
   const back = page.getByRole("link", { name: "Back to Your footer" });
   await back.click();
   await expect.poll(() => asked.length).toBe(1);
   // The symbol editor holds its own draft until Enter.
-  await terminalKeys(page, ["Escape", "ArrowDown", "ArrowDown", "ArrowDown", "e", "a"]);
-  await expect(page.locator("#terminal .xterm-rows")).toContainText("Enter custom symbol: a");
+  await press("Escape", "▶ Model");
+  await press("ArrowDown", "▶ Separator");
+  await press("ArrowDown", "▶ Custom Text (Main Menu)");
+  await press("ArrowDown", "▶ Custom Symbol");
+  await press("e", "Enter custom symbol: (empty)");
+  await press("a", "Enter custom symbol: a");
   await back.click();
   await expect.poll(() => asked.length).toBe(2);
-  await terminalKeys(page, ["Escape", "ArrowUp", "ArrowUp", "ArrowUp", "d"]);
-  // The accessibility live region can still contain the previous menu.
-  const rows = page.locator("#terminal .xterm-rows");
+  await press("Escape", "▶ Custom Symbol");
+  await press("ArrowUp", "▶ Custom Text (Main Menu)");
+  await press("ArrowUp", "▶ Separator");
+  await press("ArrowUp", "▶ Model");
+  await press("d", "▶ Separator");
   await expect(rows).toContainText("Custom Text (Main Menu)");
-  await expect(rows).toContainText("▶ Separator");
   await expect(rows).not.toContainText("Exit Without Saving");
   await page.getByRole("link", { name: "Back to Your footer" }).click();
   await expect.poll(() => asked.length).toBe(3);

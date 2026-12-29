@@ -62,3 +62,31 @@ jobs:
       - run: cd website && bunx playwright install chromium
       - run: bun run test:website:e2e
 
+
+  # Report Blood failures independently. The required check still runs Chromium.
+  blood:
+    name: Blood Browser editor
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.0"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "26"
+      - run: bun install --frozen-lockfile
+      - run: cd website && bun install --frozen-lockfile
+      - name: Verify and unpack Blood Browser v0.1.12
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL https://github.com/context-dot-dev/blood-browser/releases/download/v0.1.12/blood-browser-linux-x64.gz -o blood-browser.gz
+          echo '8671c280575f8b568869f02c2dc51c84338bcbe4a8cd6ff359641ea9d3a6fd2c  blood-browser.gz' | sha256sum --check
+          gzip -dc blood-browser.gz > blood-browser
+          chmod +x blood-browser
+      - run: bun run test:website:e2e:blood
+        env:
+          BLOOD_BROWSER_PATH: ${{ runner.temp }}/blood-browser

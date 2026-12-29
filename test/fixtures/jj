@@ -1,0 +1,10 @@
+#!/bin/sh
+[ -L "$0" ] || exit 1
+root=${0%/*}
+echo "$*" > "$root/args"
+pwd > "$root/cwd"
+if [ -f "$root/fail" ]; then
+  echo '1 file changed, 9 insertions(+), 9 deletions(-)'
+  exit 1
+fi
+echo '2 files changed, 7 insertions(+), 3 deletions(-)'

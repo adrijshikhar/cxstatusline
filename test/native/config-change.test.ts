@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, readdirSync, realpathSync, statSync, symlinkSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { EventEmitter } from "node:events";
 import { openCodex } from "../../src/native/codex-client";
 import { changeConfig, type ConfigChange, withClears } from "../../src/native/config-change";
 import { tmpEnv } from "../helpers";
+import { linkFakeCodex } from "./fake-launcher";
 
-const FAKE = resolve(import.meta.dir, "../fixtures/fake-codex.mjs");
 const KEY = "tui.status_line_provider";
 const SERVER = "mcp_servers.cxstatusline";
 const EDITS = [{ keyPath: KEY, value: { server: "cxstatusline", tool: "statusline" } }];
@@ -61,8 +61,7 @@ describe("changeConfig", () => {
     const stateFile = join(root, "fake-codex.json");
     writeFileSync(stateFile, JSON.stringify(state));
     const bin = join(root, "codex");
-    writeFileSync(bin, `#!/bin/sh\nexec '${process.execPath}' '${FAKE}' "$@"\n`);
-    chmodSync(bin, 0o755);
+    linkFakeCodex(bin);
     const home = env.CODEX_HOME!;
     mkdirSync(home, { recursive: true });
     const file = join(home, "config.toml");

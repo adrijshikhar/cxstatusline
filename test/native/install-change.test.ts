@@ -7,7 +7,28 @@ import type { InstallDeps } from "../../src/commands/install";
 import { openCodex } from "../../src/native/codex-client";
 import { readNativeState } from "../../src/native/native-state";
 import { confirmOnTerminal } from "../../src/utils/interactive";
-import { done, executable, expectStops, expectUntouched, install, machine, OURS, THEIRS, plain } from "./install-helpers";
+import { done, executable, expectStops, expectUntouched, install, machine as processMachine, OURS, THEIRS, plain } from "./install-helpers";
+import { fakeRequests } from "../fixtures/fake-requests.mjs";
+
+// Keep the real executable for version, daemon and provider checks. Policy tests can
+// exercise the same configuration handlers without starting a server for every read.
+function machine(options?: Parameters<typeof processMachine>[0]) {
+  const m = processMachine(options);
+  const handlers = fakeRequests(m.configFile, m.change, () => { throw new Error("interrupt requires a subprocess"); });
+  m.deps.openCodex = async (bin, env) => {
+    expect(bin).toBe(m.codex);
+    expect(env.CODEX_HOME).toBe(m.env.CODEX_HOME);
+    return {
+      request: async (method, params) => {
+        const handler = handlers[method];
+        if (!handler) throw new Error(`no method ${method}`);
+        return handler(m.state(), params);
+      },
+      close: async () => {},
+    };
+  };
+  return m;
+}
 
 /** A client whose requests go through `intercept` first. */
 const through = (intercept: (method: string) => Promise<void> | void): InstallDeps["openCodex"] =>
@@ -76,7 +97,7 @@ describe("install: another provider", () => {
 
 describe("install: success", () => {
   test("writes both keys and says what to do next", async () => {
-    const m = machine();
+    const m = processMachine();
     expect(await install(m)).toBe(0);
     const { config } = m.state();
     expect(config.tui.status_line_provider).toEqual(OURS);
@@ -87,18 +108,11 @@ describe("install: success", () => {
   });
 
   test("writes native.json before the configuration", async () => {
-    const m = machine();
+    const m = processMachine();
     let atWrite: unknown;
-    const spying: InstallDeps["openCodex"] = async (bin, env, timeout) => {
-      const client = await openCodex(bin, env, timeout);
-      return {
-        close: client.close,
-        request: (method, params) => {
-          if (method === "config/batchWrite") atWrite = readNativeState(m.paths.nativeStateFile);
-          return client.request(method, params);
-        },
-      };
-    };
+    const spying = through((method) => {
+      if (method === "config/batchWrite") atWrite = readNativeState(m.paths.nativeStateFile);
+    });
     expect(await install(m, { openCodex: spying })).toBe(0);
     expect(atWrite).toEqual({ version: 1, previous: null });
   });
@@ -237,8 +251,7 @@ describe("install: when Codex will not show the footer", () => {
     mkdirSync(m.paths.codexHome, { recursive: true });
     writeFileSync(m.configFile, "tui = { animations = false }\n");
     // The fake reads JSON, so what Codex would say is given here.
-    const inline = through(() => {});
-    expect(await install(m, { openCodex: asToml(inline) })).toBe(1);
+    expect(await install(m, { openCodex: asToml(m.deps.openCodex) })).toBe(1);
     expect(plain(m.said)).toEqual([`\`tui\` is written as one inline table in ${realpathSync(m.configFile)}. Write it as a \`[tui]\` table, then run \`cxstatusline install\` again. Nothing was changed.`]);
     expect(readFileSync(m.configFile, "utf8")).toBe("tui = { animations = false }\n");
     expect(existsSync(m.paths.nativeStateFile)).toBe(false);
@@ -278,7 +291,7 @@ describe("install: when Codex will not show the footer", () => {
   });
 
   test("undoes a write that Codex answered too late, or not at all", async () => {
-    const m = machine();
+    const m = processMachine();
     const failing = through((method) => {
       if (method === "experimentalFeature/list") throw new Error("no answer");
     });
@@ -289,7 +302,7 @@ describe("install: when Codex will not show the footer", () => {
   });
 
   test.each([["SIGINT", 130], ["SIGTERM", 143], ["SIGHUP", 129]] as const)("takes the change back on %s", async (signal, status) => {
-    const m = machine();
+    const m = processMachine();
     const bytes = m.userWrites(theirs);
     const signals = new EventEmitter();
     const interrupted = through((method) => {

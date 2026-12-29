@@ -7,10 +7,10 @@ import {
   chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync,
   rmSync, symlinkSync, unlinkSync, writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { codexConfig, createHome, type Home, stockCodex } from "./harness";
 import { layout, writeSettings } from "./footer-setup";
+import { stockCache } from "./stock";
 
 export const OLD = "0.26.0";
 export const PATCHED = "0.180.0";
@@ -19,7 +19,7 @@ export const MARK = "MOVE-FOOTER";
 const TARGET = "aarch64-apple-darwin";
 const REPO = resolve(import.meta.dir, "../..");
 const REPLAY = join(import.meta.dir, "fixtures", "release-cache.cjs");
-const CACHE = join(tmpdir(), "cxstatusline-stock-codex", "move-over");
+const CACHE = join(stockCache, "move-over");
 
 /** Only the home's own programs and the system's: the developer's `codex` must not be found. */
 const pathOf = (root: string): string => [".local/bin", "npm/bin", "tools"].map((d) => join(root, d)).join(":") + ":/usr/bin:/bin:/usr/sbin:/sbin";

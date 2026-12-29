@@ -8,9 +8,9 @@ import type { Env, Runner } from "../../src/env";
 import { openCodex } from "../../src/native/codex-client";
 import { resolvePaths, type Paths } from "../../src/paths";
 import { tmpEnv } from "../helpers";
+import { linkFakeCodex } from "./fake-launcher";
 import { generationWrapperScript, installHook } from "../legacy/patched-build";
 
-const FAKE_CODEX = resolve(import.meta.dir, "../fixtures/fake-codex.mjs");
 const FAKE_PROVIDER = resolve(import.meta.dir, "../fixtures/fake-provider.ts");
 export const OURS = { server: "cxstatusline", tool: "statusline" };
 export const THEIRS = { server: "other", tool: "footer" };
@@ -28,6 +28,7 @@ afterEach(() => {
 });
 
 export function executable(path: string, body: string): void {
+  rmSync(path, { force: true }); // Replacing a hard link must not modify the other fixtures.
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, body);
   chmodSync(path, 0o755);
@@ -85,7 +86,7 @@ export function machine(options: Options = {}) {
   const env: Env = { ...base, ...onPath, FAKE_CODEX_STATE: stateFile, ...options.env };
   const paths = resolvePaths(env);
   const codex = join(root, options.codex ?? (options.patched ? "stock/codex" : "usr-bin/codex"));
-  if (options.codex !== null) executable(codex, `#!/bin/sh\nexec '${process.execPath}' '${FAKE_CODEX}' "$@"\n`);
+  if (options.codex !== null) linkFakeCodex(codex);
   if (options.patched) leavePatched(paths, codex);
   const script = join(root, "lib", "cxstatusline.js");
   mkdirSync(dirname(script), { recursive: true });

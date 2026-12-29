@@ -2,10 +2,16 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { runCodex } from "./live/harness";
+import { stockCache } from "./live/stock";
 
 const saved = { PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, CODEX_BIN: process.env.CODEX_BIN };
+
+test("the live download cache is a sibling of the suite scratch folder", () => {
+  expect(stockCache).toBe(join(dirname(saved.TMPDIR!), "cxstatusline-stock-codex"));
+});
+
 let sandbox = "";
 
 // A temporary folder of the test's own, so that anything the harness leaves behind shows.
