@@ -3,7 +3,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync, linkSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { installSkills, rustSkills } from "./review-skills";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
@@ -40,26 +40,6 @@ export function areas(files: string[]) {
 }
 
 const pinsPath = join(root, "docs/review/rust-skills.json");
-export function rustSkills(roots = [".agents", ".codex"].map(d => join(homedir(), d, "skills"))) {
-  const pins = read(pinsPath);
-  return ["actionbook/rust-skills", "leonardomso/rust-skills"].map(repo => {
-    const pin = pins.find((p: { repo: string }) => p.repo === repo);
-    const found = pin && roots.find(base => {
-      try {
-        const dir = join(base, pin.directory);
-        const files = ["SKILL.md"];
-        if (repo.startsWith("leonardomso/")) {
-          const rules = readdirSync(join(dir, "rules")).filter(f => f.endsWith(".md")).sort();
-          if (!rules.length) return false;
-          files.push(...rules.map(f => "rules/" + f));
-        }
-        return sha(files.map(f => sha(readFileSync(join(dir, f))) + "  " + f + "\n").join("")) === pin.digest;
-      } catch { return false; }
-    });
-    return { repo, commit: pin?.commit, verified: Boolean(found) };
-  });
-}
-
 const coreJobs = ["node (22)", "node (26)", "check", "Blood Browser editor"];
 const nativeJobs = [
   "website", "native / package",
@@ -122,7 +102,7 @@ export function inspect(options: Options, gh: GhRunner = execGh) {
   requireThat(files.size > 0, "No changes to review");
   const affected = areas([...files]);
   const native = affected.includes("rust") || run("ls-tree", "--name-only", head, "rust") !== "";
-  const policy = sha([import.meta.path, pinsPath, ...["AGENTS.md", "scripts/gh.ts", "scripts/redact.ts",
+  const policy = sha([import.meta.path, pinsPath, ...["AGENTS.md", "scripts/review-skills.ts", "scripts/gh.ts", "scripts/redact.ts",
     "docs/pr-review.md", ".agents/skills/pr-review/SKILL.md", ".github/workflows/rust-skills-drift.yml"]
     .map(path => join(root, path))].map(path => sha(readFileSync(path))).join(""));
   let ci: ReturnType<typeof checks>;
@@ -292,7 +272,7 @@ function finalize(path: string, gh: GhRunner, storage: string) {
     "", ci.run ? `[CI run ${ci.run}](${url}/actions/runs/${ci.run}) · ${ci.status}` : "Matching CI run unavailable.",
     ...ci.missing.map(name => "- Missing " + name),
     ...(ci.jobs ?? []).map(job => `- ${job.name} · ${job.conclusion ?? "pending"}`),
-    "", ...entry.skills.map(s => `- ${s.repo} @ ${s.commit} · ${s.verified ? "verified" : "unavailable or mismatched"}`),
+    "", ...entry.skills.map(s => `- ${s.repo} @ ${s.commit} · ${s.verified ? "verified" : "unavailable or mismatched. " + s.repair}`),
     "", ...Object.entries(lenses).map(([name, note]) => `- **${name}** ${note}`),
     "", ...prior.map(d => `- ${d.id} (${d.status}) ${d.evidence}`), "", "</details>", "",
   ];
@@ -312,7 +292,11 @@ export function main(args: string[], gh: GhRunner = execGh, storage = store()) {
     }
   });
   const [cmd] = positionals;
-  requireThat(positionals.length === 1, "Expected preflight, history or finalize");
+  requireThat(positionals.length === 1, "Expected install-skills, preflight, history or finalize");
+  if (cmd === "install-skills") {
+    requireThat(!Object.keys(values).length, "install-skills accepts no target or flags");
+    return { skills: installSkills() };
+  }
   if (cmd === "finalize") {
     requireThat(values.findings && Object.keys(values).length === 1, "Use finalize --findings <path>");
     return finalize(values.findings, gh, storage);

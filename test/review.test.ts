@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, mkdtempSync, renameSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { areas, checks, evaluate, inspect, main, nextStage, rustSkills } from "../scripts/review";
+import { areas, checks, evaluate, inspect, main, nextStage } from "../scripts/review";
 import type { GhRunner } from "../scripts/gh";
 
 const target = mkdtempSync(join(tmpdir(), "cx-review-"));
@@ -69,7 +69,6 @@ test("route ownership adds all relevant checks", () => {
   }
   expect(areas([".githooks/pre-push", "test/review.test.ts", "docs/pr-review.md"])).toEqual(["docs", "ci", "tests", "review"]);
   expect(areas(["rust/provider/src/lib.rs"])).toContain("rust");
-  expect(rustSkills([]).map(p => p.verified)).toEqual([false, false]);
 });
 test("pending, missing, skipped, stale or incomplete native CI cannot certify a change", () => {
   const { gh, run, jobs } = github();
@@ -114,7 +113,7 @@ test("deductions apply once, caps and verdict precedence honor missing evidence"
   expect(() => score({ findings: [issue("a"), issue("a")] })).toThrow("Duplicate");
   expect(() => score({ snapshot: "stale" })).toThrow("snapshot");
   expect(() => score({ lenses: {} })).toThrow();
-  state.skills = rustSkills([]);
+  state.skills = [{ repo: "missing", verified: false, commit: "none", repair: "install-skills" }];
   expect(score({}).verdict).toBe("UNVERIFIED");
   expect(score({ findings: [issue("a", "BLOCKING")] })).toMatchObject({ score: 4, verdict: "NOT-READY" });
 });
