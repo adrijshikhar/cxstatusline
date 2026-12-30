@@ -107,7 +107,7 @@ fn cached_command_receives_raw_fields_and_only_refreshes_matching_keys() {
     let dir = home.path().join(".config/cxstatusline");
     fs::create_dir_all(&dir).unwrap();
     let file = dir.join("settings.json");
-    fs::write(&file,r#"{"version":3,"lines":[[{"id":"0","type":"custom-command","commandPath":"/bin/cat","refreshMs":60000}]]}"#).unwrap();
+    fs::write(&file,r#"{"version":3,"lines":[[{"id":"0","type":"custom-command","commandPath":"/bin/cat","refreshMs":6e4}]]}"#).unwrap();
     let render = || {
         run(
             home.path(),

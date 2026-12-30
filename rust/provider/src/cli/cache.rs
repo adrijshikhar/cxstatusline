@@ -151,6 +151,18 @@ fn schedule(key: &str) {
             .spawn();
     }
 }
+fn refresh_due(doc: &Value, time: u64, refresh: u64) -> Option<bool> {
+    let requested = doc["requestedAt"].as_u64()?;
+    let produced = doc["producedAt"].as_u64();
+    let in_flight =
+        produced.is_none_or(|t| requested > t) && time.saturating_sub(requested) <= SKEW;
+    Some(
+        !in_flight
+            && (doc["result"].is_null()
+                || time.saturating_sub(produced.unwrap_or_default()) > refresh),
+    )
+}
+
 fn cached(command: &str, cwd: &str, input: &str, refresh: u64) -> Option<Value> {
     let name = key(command, cwd);
     let dir = folder()?;
@@ -164,14 +176,7 @@ fn cached(command: &str, cwd: &str, input: &str, refresh: u64) -> Option<Value> 
         schedule(&name);
         return Some(Value::Null);
     };
-    let requested = doc["requestedAt"].as_u64()?;
-    let produced = doc["producedAt"].as_u64();
-    let in_flight =
-        produced.is_none_or(|t| requested > t) && time.saturating_sub(requested) <= SKEW;
-    if !in_flight
-        && (doc["result"].is_null()
-            || time.saturating_sub(produced.unwrap_or_default()) > refresh.clamp(1000, 86_400_000))
-    {
+    if refresh_due(&doc, time, refresh)? {
         doc["requestedAt"] = time.into();
         doc["input"] = input.into();
         if doc["result"].is_null() {
@@ -192,18 +197,40 @@ pub(super) fn answers(settings: &Value, cwd: &str, input: &str) -> Value {
     let mut results = json!({});
     for item in crate::widgets::commands(settings) {
         let cmd = item.command;
-        let id = item.id;
+        let id = item.key();
+        if results.get(&id).is_some() {
+            continue;
+        }
         if let Some(answer) = item.refresh_ms.and_then(|ms| cached(cmd, cwd, input, ms)) {
             results[id] = answer;
         } else if budget.is_zero() {
             results[id] = json!({"errorCode":"BUDGET"});
         } else {
-            let timeout =
-                Duration::from_millis(item.timeout_ms.unwrap_or(300).clamp(50, 600)).min(budget);
+            let timeout = Duration::from_millis(item.timeout_ms.unwrap_or(300)).min(budget);
             let start = Instant::now();
             results[id] = run(cmd, cwd, input, timeout);
             budget = budget.saturating_sub(start.elapsed().min(timeout));
         }
     }
     results
+}
+
+#[test]
+fn integral_command_options_have_one_cache_policy() {
+    for (refresh, timeout) in [("60000", "120"), ("60000.0", "120.0"), ("6e4", "1.2e2")] {
+        let source = r#"{"lines":[[{"id":"a","type":"custom-command","commandPath":"echo ok","refreshMs":TTL,"timeout":LIMIT}]]}"#
+            .replace("TTL",refresh).replace("LIMIT",timeout);
+        let settings = crate::settings::parse(&source).unwrap();
+        let command = crate::widgets::commands(&settings).next().unwrap();
+        assert_eq!(command.timeout_ms, Some(120));
+        let mut doc = json!({"requestedAt":1000,"producedAt":1000,"result":{"stdout":"ok"}});
+        let mut launches = 0;
+        for time in [1000, 2000, 61000, 61001, 62000] {
+            if refresh_due(&doc, time, command.refresh_ms.unwrap()).unwrap() {
+                launches += 1;
+                doc["requestedAt"] = time.into();
+            }
+        }
+        assert_eq!(launches, 1);
+    }
 }

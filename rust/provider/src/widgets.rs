@@ -196,23 +196,32 @@ pub(crate) fn clear_command(item: &mut Value) {
 }
 
 pub(crate) struct CommandWidget<'a> {
-    pub id: &'a str,
     pub command: &'a str,
     pub refresh_ms: Option<u64>,
     pub timeout_ms: Option<u64>,
 }
 
+impl<'a> CommandWidget<'a> {
+    pub fn parse(item: &'a Value) -> Option<Self> {
+        Some(Self {
+            command: item["commandPath"].as_str().filter(|s| !s.is_empty())?,
+            refresh_ms: item["refreshMs"]
+                .as_i64()
+                .map(|ms| ms.clamp(1000, 86_400_000) as u64),
+            timeout_ms: item["timeout"].as_i64().map(|ms| ms.clamp(50, 600) as u64),
+        })
+    }
+
+    // Imported display IDs can repeat. Keep different CLI execution policies in separate slots.
+    pub fn key(&self) -> String {
+        serde_json::json!([self.command, self.refresh_ms, self.timeout_ms]).to_string()
+    }
+}
+
 pub(crate) fn commands(settings: &Value) -> impl Iterator<Item = CommandWidget<'_>> {
     raw_items(settings)
         .filter(|item| item["type"] == Kind::CustomCommand.id())
-        .filter_map(|item| {
-            Some(CommandWidget {
-                id: item["id"].as_str()?,
-                command: item["commandPath"].as_str().filter(|s| !s.is_empty())?,
-                refresh_ms: item["refreshMs"].as_u64(),
-                timeout_ms: item["timeout"].as_u64(),
-            })
-        })
+        .filter_map(CommandWidget::parse)
 }
 
 #[cfg(test)]
@@ -243,14 +252,11 @@ mod tests {
         let uses = needs(&settings);
         assert!(uses(Kind::Model) && uses(Kind::CustomCommand) && !uses(Kind::GitChanges));
         let actual: Vec<_> = commands(&settings)
-            .map(|w| (w.id, w.command, w.refresh_ms, w.timeout_ms))
+            .map(|w| (w.command, w.refresh_ms, w.timeout_ms))
             .collect();
         assert_eq!(
             actual,
-            [
-                ("b", "echo", Some(2000), None),
-                ("d", "echo", None, Some(120))
-            ]
+            [("echo", Some(2000), None), ("echo", None, Some(120))]
         );
     }
 }

@@ -121,3 +121,71 @@ fn custom_results_are_cached_within_one_thread_only() {
     );
     shutdown(child, None);
 }
+
+#[test]
+fn duplicate_widget_ids_preserve_each_answer_and_reuse_identical_commands() {
+    use std::io::{BufRead, BufReader};
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join(".config/cxstatusline");
+    fs::create_dir_all(&config).unwrap();
+    let item = |text| json!({"type":"custom-command","id":"shared","commandPath": format!("echo {text} >> invocations; echo {text}")});
+    let settings = json!({"version":3,"colorLevel":0,"lines":[[item("first")],[item("second")],[item("first")]]});
+    fs::write(config.join("settings.json"), settings.to_string()).unwrap();
+    let counts = || {
+        let calls = fs::read_to_string(home.path().join("invocations")).unwrap();
+        (
+            calls.matches("first").count(),
+            calls.matches("second").count(),
+        )
+    };
+    for round in 1..=2 {
+        let mut cli = Command::new(env!("CARGO_BIN_EXE_cxstatusline"))
+            .arg("render")
+            .env_clear()
+            .env("HOME", home.path())
+            .env("PATH", "/usr/bin:/bin")
+            .current_dir(home.path())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        cli.stdin
+            .take()
+            .unwrap()
+            .write_all(br#"{"payload_version":1}"#)
+            .unwrap();
+        let result = cli.wait_with_output().unwrap();
+        assert!(result.status.success());
+        assert_eq!(result.stdout, b"first\nsecond\nfirst\n");
+        assert_eq!(counts(), (round, round));
+    }
+
+    // The provider samples a script only once per read even with mixed policies.
+    let mut live = settings;
+    live["lines"][0][0]["refreshMs"] = json!(60000);
+    fs::write(config.join("settings.json"), live.to_string()).unwrap();
+    let mut child = start(home.path());
+    let mut stdout = BufReader::new(child.stdout.take().unwrap());
+    let request = json!({"id":1,"method":"resources/read","params":{"_meta":{"com.openai/codex-statusline-state":{"thread":{"id":"fixed","workspace":{"cwd":home.path()}}}}}});
+    let mut read = || {
+        writeln!(child.stdin.as_mut().unwrap(), "{request}").unwrap();
+        let mut reply = String::new();
+        stdout.read_line(&mut reply).unwrap();
+        reply
+    };
+    let mut initial = String::new();
+    wait_for(|| {
+        initial = read();
+        !initial.contains("[Loading]")
+    });
+    for reply in [initial, read()] {
+        assert_eq!(reply.matches("first").count(), 2, "{reply}");
+        assert_eq!(reply.matches("second").count(), 1, "{reply}");
+        assert!(
+            reply.find("first") < reply.find("second")
+                && reply.find("second") < reply.rfind("first")
+        );
+    }
+    shutdown(child, None);
+    assert_eq!(counts(), (3, 3));
+}

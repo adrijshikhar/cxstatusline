@@ -273,9 +273,9 @@ impl Widget<'_> {
     }
 
     pub(super) fn command(&self) -> Option<String> {
-        let script = self.item["commandPath"].as_str().filter(|s| !s.is_empty());
+        let widget = crate::widgets::CommandWidget::parse(self.item);
         if self.preview() {
-            let Some(script) = script else {
+            let Some(script) = widget.map(|w| w.command) else {
                 return Some("[No command]".into());
             };
             let shown: String = script
@@ -290,9 +290,8 @@ impl Widget<'_> {
             };
             return Some(format!("[cmd: {shown}{suffix}]"));
         }
-        script?;
         let result = self.ctx.facts["commands"]
-            .get(self.item["id"].as_str()?)
+            .get(widget?.key())
             .unwrap_or(&self.ctx.facts["command"]);
         Some(command(result, self.item))
     }

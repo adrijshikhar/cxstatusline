@@ -107,18 +107,18 @@ impl Live {
                 payload["terminal_width"] = facts["width"].clone();
             }
             let input = payload.to_string();
+            // As in the reference provider, the first occurrence of a script selects
+            // the refresh policy for this read. All copies see the same sample.
             let mut answers = HashMap::new();
             for item in widgets::commands(settings) {
                 let cmd = item.command;
-                let widget = item.id;
+                let widget = item.key();
                 let answer = answers.entry(cmd).or_insert_with(|| {
-                    let refresh = item.refresh_ms.map(|ms| ms.clamp(1000, 86_400_000));
-                    let ttl = Duration::from_millis(refresh.unwrap_or(60_000));
+                    let (ttl, tag) = command_policy(item.refresh_ms, revision);
                     let folder = cwd.to_owned();
                     let script = cmd.to_owned();
                     let input = input.clone();
                     let key = json!(["command", id, cwd, cmd]).to_string();
-                    let tag = if refresh.is_none() { revision } else { 0 };
                     self.bg
                         .get(key, ttl, tag, move |stop, deadline| {
                             let mut cmd = shell(&script);
@@ -140,6 +140,27 @@ impl Live {
         }
         facts
     }
+}
+
+fn command_policy(refresh: Option<u64>, revision: u64) -> (Duration, u64) {
+    match refresh {
+        Some(ms) => (Duration::from_millis(ms), 0),
+        None => (Duration::from_secs(60), revision),
+    }
+}
+
+#[test]
+fn command_refresh_ignores_snapshot_changes_for_all_integral_spellings() {
+    for value in ["60000", "60000.0", "6e4"] {
+        let source = r#"{"lines":[[{"id":"a","type":"custom-command","commandPath":"echo ok","refreshMs":TTL}]]}"#.replace("TTL", value);
+        let settings = crate::settings::parse(&source).unwrap();
+        let command = widgets::commands(&settings).next().unwrap();
+        assert_eq!(
+            command_policy(command.refresh_ms, 42),
+            (Duration::from_secs(60), 0)
+        );
+    }
+    assert_eq!(command_policy(None, 42), (Duration::from_secs(60), 42));
 }
 
 pub(crate) fn shell(script: &str) -> Command {

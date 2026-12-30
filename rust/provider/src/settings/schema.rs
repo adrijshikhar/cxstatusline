@@ -59,9 +59,16 @@ fn number(v: &Value, min: f64, max: f64) -> bool {
     v.as_f64().is_some_and(|x| (min..=max).contains(&x))
 }
 
-fn integer(v: &Value) -> bool {
-    v.as_f64()
-        .is_some_and(|n| n.fract() == 0.0 && n.abs() <= 9_007_199_254_740_991.0)
+fn integer(v: &mut Value) -> bool {
+    let Some(n) = v
+        .as_f64()
+        .filter(|n| n.fract() == 0.0 && n.abs() <= 9_007_199_254_740_991.0)
+    else {
+        return false;
+    };
+    // JSON 60000, 60000.0 and 6e4 must have the same representation downstream.
+    *v = Value::from(n as i64);
+    true
 }
 
 fn number_format(value: &mut Value) -> bool {
