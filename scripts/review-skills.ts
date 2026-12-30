@@ -15,16 +15,28 @@ const sources = z.tuple([pin("actionbook/rust-skills", "rust-router"), pin("leon
 type Pin = z.infer<typeof sources>[number];
 const pins = (base: string) => sources.parse(JSON.parse(readFileSync(join(base, "docs/review/rust-skills.json"), "utf8")));
 
-// Check every directory component before reading either local or freshly restored Markdown.
-function guide(base: string, pin: Pin, upstream = false) {
-  const catalog = pin.directory === "rust-skills";
-  const folders = upstream ? (catalog ? [] : ["skills", "rust-router"]) : [".agents", "skills", pin.directory];
-  const stat = (file: string) => lstatSync(file, { throwIfNoEntry: false });
-  let dir = base;
-  for (const part of folders) {
+const stat = (file: string) => lstatSync(file, { throwIfNoEntry: false });
+function directory(dir: string, ...parts: string[]) {
+  for (const part of parts) {
     dir = join(dir, part);
     if (stat(dir)?.isDirectory() === false) throw new Error("Unsafe guide directory " + dir);
   }
+  return dir;
+}
+
+// Older installs put reference data in skill discovery. Never load or move those files.
+const legacyRepair = "Inspect .agents/skills/rust-router and rust-skills, move old copies outside discovery, then rerun install-skills";
+function legacy(checkout: string) {
+  try {
+    return ["rust-router", "rust-skills"].some(name =>
+      stat(join(directory(checkout, ".agents", "skills", name), "SKILL.md")) !== undefined);
+  } catch { return true; }
+}
+
+function guide(base: string, pin: Pin, upstream = false) {
+  const catalog = pin.directory === "rust-skills";
+  const dir = upstream ? (catalog ? base : directory(base, "skills", "rust-router"))
+    : directory(base, ".review", "rust-guides", pin.directory);
   const rules = join(dir, "rules");
   const ruleDir = catalog ? stat(rules) : undefined;
   if (ruleDir && !ruleDir.isDirectory()) throw new Error("Unsafe rules directory " + rules);
@@ -42,7 +54,9 @@ function guide(base: string, pin: Pin, upstream = false) {
 }
 
 export function rustSkills(checkout = root) {
+  const stale = legacy(checkout);
   return pins(checkout).map(pin => {
+    if (stale) return { repo: pin.repo, commit: pin.commit, verified: false, repair: legacyRepair };
     let verified = false;
     try { verified = guide(checkout, pin).verified; } catch { /* Unsafe or unreadable guides fail closed. */ }
     return { repo: pin.repo, commit: pin.commit, verified, repair: verified ? undefined : "Run bun run scripts/review.ts install-skills" };
@@ -65,6 +79,7 @@ function download(pin: Pin, url: string) {
 }
 
 export function installSkills(checkout = root, source = (pin: Pin) => "https://github.com/" + pin.repo + ".git") {
+  if (legacy(checkout)) throw new Error(legacyRepair);
   const guides = pins(checkout).map(pin => {
     const local = guide(checkout, pin);
     const expected = local.verified ? local : download(pin, source(pin));
@@ -72,6 +87,7 @@ export function installSkills(checkout = root, source = (pin: Pin) => "https://g
     return { pin, files: expected.files };
   });
   // Local files may have changed during the fetch. Check both guides before writing either.
+  if (legacy(checkout)) throw new Error(legacyRepair);
   const missing = new Map<string, Buffer>();
   for (const { pin, files } of guides) {
     const local = guide(checkout, pin);

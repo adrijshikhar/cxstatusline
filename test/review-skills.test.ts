@@ -26,7 +26,7 @@ test("only reviewed Markdown reaches the private checkout, with offline repeat a
       { repo: "leonardomso/rust-skills", directory: "rust-skills", commit,
         digest: sha(sha("guide") + "  SKILL.md\n" + sha("example") + "  rules/example.md\n") },
     ];
-    const local = join(dir, ".agents/skills");
+    const local = join(dir, ".review/rust-guides");
     const rule = join(local, "rust-skills/rules/example.md");
     const manifest = join(dir, "docs/review/rust-skills.json");
     const fetched: string[] = [];
@@ -52,9 +52,22 @@ test("only reviewed Markdown reaches the private checkout, with offline repeat a
     expect(existsSync(rule)).toBe(false);
     rmSync(router);
     expect(install().every(p => p.verified)).toBe(true);
+    expect(existsSync(join(dir, ".agents"))).toBe(false);
     expect(readdirSync(join(local, "rust-skills/rules"))).toEqual(["example.md"]);
     expect(readdirSync(join(local, "rust-router"))).toEqual(["SKILL.md"]);
     install();
+    expect(fetched).toHaveLength(2);
+    for (const pin of pins) {
+      const legacy = join(dir, ".agents/skills", pin.directory);
+      mkdirSync(legacy, { recursive: true });
+      const entry = join(legacy, "SKILL.md");
+      writeFileSync(entry, "local edits");
+      expect(rustSkills(dir).every(s => !s.verified && s.repair?.includes("outside discovery"))).toBe(true);
+      expect(install).toThrow("outside discovery");
+      expect(readFileSync(entry, "utf8")).toBe("local edits");
+      rmSync(entry);
+    }
+    expect(install().every(p => p.verified)).toBe(true);
     expect(fetched).toHaveLength(2);
     rmSync(rule);
     writeFileSync(join(local, "rust-skills/note"), "personal");
@@ -79,9 +92,10 @@ test("only reviewed Markdown reaches the private checkout, with offline repeat a
 });
 
 test("repository ignore rules cover the two local guides", () => {
-  const files = [".agents/skills/rust-router/SKILL.md", ".agents/skills/rust-skills/SKILL.md", ".agents/skills/rust-skills/rules/example.md"];
+  const files = [".review/rust-guides/rust-router/SKILL.md", ".review/rust-guides/rust-skills/SKILL.md",
+    ".review/rust-guides/rust-skills/rules/example.md", ".agents/skills/rust-router/SKILL.md", ".agents/skills/rust-skills/SKILL.md"];
   const git = (...args: string[]) => execFileSync("git", args,
     { cwd: join(import.meta.dir, ".."), encoding: "utf8" }).trim();
   expect(git("check-ignore", "--", ...files).split("\n")).toEqual(files);
-  expect(git("ls-files", "--", ".agents/skills/rust-router", ".agents/skills/rust-skills")).toBe("");
+  expect(git("ls-files", "--", ".review", ".agents")).toBe(".agents/skills/pr-review/SKILL.md");
 });
