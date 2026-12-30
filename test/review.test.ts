@@ -1,46 +1,51 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { readFileSync, mkdtempSync, renameSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, realpathSync, mkdtempSync, renameSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { areas, checks, evaluate, inspect, main, nextStage } from "../scripts/review";
+import { areas, checks, evaluate, inspect, main, nextStage, repository } from "../scripts/review";
 import type { GhRunner } from "../scripts/gh";
 
-const target = mkdtempSync(join(tmpdir(), "cx-review-"));
-const git = (...args: string[]) => execFileSync("git", ["-C", target, "-c", "core.hooksPath=disabled",
+const sandbox = realpathSync(mkdtempSync(join(tmpdir(), "cx-review-")));
+const trusted = join(sandbox, "trusted");
+const target = join(sandbox, "linked checkout");
+let db: ReturnType<typeof repository>;
+const git = (...args: string[]) => execFileSync("git", ["-C", trusted, "-c", "core.hooksPath=disabled",
   "-c", "commit.gpgSign=false", "-c", "user.email=review@example.invalid", "-c", "user.name=Test", ...args],
   { encoding: "utf8" }).trim();
 const options = { target, pr: 7, bounded: false };
 let head: string, base: string;
 beforeAll(() => {
+  mkdirSync(trusted);
   git("init", "-q", "-b", "main");
-  mkdirSync(join(target, "docs"));
-  writeFileSync(join(target, "docs/old.md"), "before");
-  writeFileSync(join(target, "obsolete.ts"), "obsolete");
+  mkdirSync(join(trusted, "docs"));
+  writeFileSync(join(trusted, "docs/old.md"), "before");
+  writeFileSync(join(trusted, "obsolete.ts"), "obsolete");
   git("add", "."); git("commit", "-qm", "base");
   git("switch", "-qc", "feat/review");
-  mkdirSync(join(target, "website"));
-  renameSync(join(target, "docs/old.md"), join(target, "website/new.md"));
-  rmSync(join(target, "obsolete.ts"));
+  mkdirSync(join(trusted, "website"));
+  renameSync(join(trusted, "docs/old.md"), join(trusted, "website/new.md"));
+  rmSync(join(trusted, "obsolete.ts"));
   git("add", "-A"); git("commit", "-qm", "changes");
   head = git("rev-parse", "HEAD");
   git("switch", "-q", "main");
-  writeFileSync(join(target, "unrelated"), "outside review");
+  writeFileSync(join(trusted, "unrelated"), "outside review");
   git("add", "."); git("commit", "-qm", "advance base");
   base = git("rev-parse", "HEAD");
   git("update-ref", "refs/remotes/origin/main", base);
-  git("switch", "-q", "feat/review");
+  git("worktree", "add", "-q", target, "feat/review");
+  db = repository(trusted);
 });
-afterAll(() => rmSync(target, { recursive: true, force: true }));
+afterAll(() => rmSync(sandbox, { recursive: true, force: true }));
 
-function github() {
-  const pull = { number: 7, state: "open", head: { sha: head, ref: "feat/review" }, base: { sha: base, ref: "main" }, body: "A change" };
+function github(revision = head) {
+  const pull = { number: 7, state: "open", head: { sha: revision, ref: "feat/review" }, base: { sha: base, ref: "main" }, body: "A change" };
   const run = {
-    id: 42, head_sha: head, event: "pull_request", path: ".github/workflows/ci.yml",
+    id: 42, head_sha: revision, event: "pull_request", path: ".github/workflows/ci.yml",
     status: "completed", conclusion: "success", pull_requests: [structuredClone(pull)]
   };
   const jobs = ["node (22)", "node (26)", "Blood Browser editor", "check"].map(name =>
-    ({ name, status: "completed", conclusion: "success", head_sha: head }));
+    ({ name, status: "completed", conclusion: "success", head_sha: revision }));
   const gh: GhRunner = args => {
     expect(args.slice(0, 3)).toEqual(["api", "--method", "GET"]);
     const url = args[3]!;
@@ -52,16 +57,42 @@ function github() {
 }
 test("preflight pins an exact PR and reviews both rename paths and deletions since the merge base", () => {
   const { gh, pull } = github();
-  const state = inspect(options, gh);
-  expect(state.snapshot.mergeBase).toBe(git("rev-parse", "HEAD^"));
+  const state = inspect(options, gh, db);
+  expect(state.snapshot.mergeBase).toBe(git("rev-parse", "feat/review^"));
   expect([...state.files].sort()).toEqual(["docs/old.md", "obsolete.ts", "website/new.md"]);
   expect(state.snapshot.areas).toEqual(["docs", "website"]);
   expect(state.ci.status).toBe("pass");
-  expect(inspect({ target, base: "main", head, bounded: false }, gh).ci.status).toBe("pass");
-  expect(() => inspect({ target, base: "main", head: base, bounded: false }, gh)).toThrow("head");
+  expect(inspect({ target, base: "main", head, bounded: false }, gh, db).ci.status).toBe("pass");
+  expect(() => inspect({ target, base: "main", head: base, bounded: false }, gh, db)).toThrow("head");
   pull.head.sha = base;
-  expect(() => inspect(options, gh)).toThrow("mismatch");
+  expect(() => inspect(options, gh, db)).toThrow("mismatch");
   expect(git("status", "--porcelain")).toBe("");
+});
+test("Git reads only trusted configuration and rejects unknown, replaced or detached targets", () => {
+  const { gh } = github();
+  const history = (path: string) => main(["history", "--target", path, "--pr", "9"], gh, db);
+  expect(history(trusted)).toEqual([]);
+  const other = join(sandbox, "other");
+  git("init", "-q", other);
+  writeFileSync(join(other, ".git/config"), "[invalid");
+  expect(() => history(other)).toThrow("registered");
+  expect(() => inspect({ ...options, target: other }, gh, db)).toThrow("registered");
+  const detached = join(sandbox, "detached");
+  git("worktree", "add", "-q", "--detach", detached, head);
+  expect(() => history(detached)).toThrow("registered");
+
+  const marker = join(target, ".git");
+  const original = readFileSync(marker, "utf8");
+  git("config", "extensions.worktreeConfig", "true");
+  // Even a registered target can have its own invalid or unsafe Git configuration.
+  writeFileSync(join(original.slice(8).trim(), "config.worktree"), "[invalid");
+  expect(inspect(options, gh, db).snapshot.head).toBe(head);
+  try {
+    writeFileSync(marker, "gitdir: " + join(other, ".git"));
+    expect(() => history(target)).toThrow("worktree");
+  } finally {
+    writeFileSync(marker, original);
+  }
 });
 test("route ownership adds all relevant checks", () => {
   for (const file of ["src/codex/env.ts", "src/legacy/install.ts", "src/paths.ts", "src/commands/install.ts"]) {
@@ -101,7 +132,7 @@ function issue(id: string, severity = "MAJOR") {
   return { id, severity, file: "website/new.md", line: 1, evidence: "missing content", action: "restore " + id };
 }
 test("deductions apply once, caps and verdict precedence honor missing evidence", () => {
-  const state = inspect(options, github().gh);
+  const state = inspect(options, github().gh, db);
   const score = (patch: object) => evaluate({ ...draft, snapshot: state.hash, ...patch }, state);
   const findings = [issue("a")];
   expect(score({}).verdict).toBe("READY");
@@ -118,7 +149,7 @@ test("deductions apply once, caps and verdict precedence honor missing evidence"
   expect(score({ findings: [issue("a", "BLOCKING")] })).toMatchObject({ score: 4, verdict: "NOT-READY" });
 });
 test("bounded attempts require dispositions, retry identical verification, and stop on stalls or budget", () => {
-  const state = inspect(options, github().gh);
+  const state = inspect(options, github().gh, db);
   const input = { ...draft, snapshot: state.hash, findings: [issue("one")] };
   const initial = evaluate(input, state);
   const first = { ...initial, hash: state.hash, head, stage: "A1", run: "one" };
@@ -137,10 +168,10 @@ test("bounded attempts require dispositions, retry identical verification, and s
 });
 
 test("a private draft refuses drift and concurrent publication, validates history and links the old path", () => {
-  const storage = join(target, ".git", "reviews");
+  const { storage } = db;
   const { gh, pull } = github();
   const args = ["--pr", "7", "--target", target];
-  const run = (...cli: string[]) => main(cli, gh, storage);
+  const run = (...cli: string[]) => main(cli, gh, db);
   const first = run("preflight", ...args);
   const second = run("preflight", ...args);
   if (!("findings" in first && "findings" in second)) throw new Error("missing draft");
@@ -157,4 +188,33 @@ test("a private draft refuses drift and concurrent publication, validates histor
   expect(run("history", ...args, "--bounded")).toEqual([]);
   writeFileSync(join(storage, "pr-7", "R000001.json"), "{}");
   expect(() => run("history", ...args)).toThrow();
+});
+
+test("report renders untrusted text literally and links only to the finding and CI", () => {
+  const payload = "!`x`![link](https://example.org)\n</details><img src=x> @user";
+  const branch = "feat/unsafe](example)";
+  const file = "website/](a)`b`![x](y).md";
+  const path = join(sandbox, "markdown");
+  git("worktree", "add", "-q", "-b", branch, path, head);
+  writeFileSync(join(path, file), "change");
+  git("-C", path, "add", ".");
+  git("-C", path, "commit", "-qm", "odd name");
+  const { gh, jobs } = github(git("rev-parse", branch));
+  jobs.push({ ...jobs[0]!, name: payload });
+  const first = main(["preflight", "--target", path, "--base", "main"], gh, db);
+  if (!("findings" in first)) throw new Error("missing draft");
+  writeFileSync(first.findings, JSON.stringify({
+    ...draft, snapshot: first.hash, findings: [{ ...issue(payload), file, evidence: payload }],
+    G1: { ...pass, evidence: payload }, lenses: { ...draft.lenses, tests: payload },
+  }));
+  main(["finalize", "--findings", first.findings], gh, db);
+  const html = Bun.markdown.html(readFileSync(join(first.findings, "../report.md"), "utf8"));
+  expect(html.match(/<a /g)).toHaveLength(2);
+  expect(html).toContain(branch);
+  expect(html).toContain(file);
+  expect(html).toContain("/website/%5D%28a%29%60b%60!%5Bx%5D%28y%29.md#L1");
+  expect(html).toContain("/actions/runs/42");
+  expect(html).not.toContain("<img");
+  expect(html).not.toContain("<code>");
+  expect(html.match(/<\/details>/g)).toHaveLength(1);
 });

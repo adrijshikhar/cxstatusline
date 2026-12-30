@@ -2,9 +2,10 @@
 // Never source the target's scripts, load its dependencies, or write to its checkout.
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { existsSync, linkSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { installSkills, rustSkills } from "./review-skills";
 import { dirname, join, resolve } from "node:path";
+import { devNull } from "node:os";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { execGh, ghJson, type GhRunner } from "./gh";
@@ -18,11 +19,46 @@ const write = (path: string, data: unknown) => writeFileSync(path,
 function requireThat(ok: unknown, message: string): asserts ok {
   if (!ok) throw new Error(message);
 }
-function git(path: string, ...args: string[]) {
-  return execFileSync("git", ["--no-optional-locks", "--no-replace-objects", "-C", path, ...args], {
-    encoding: "utf8", maxBuffer: 32 * 1024 * 1024, timeout: 30000, env: { ...process.env, GIT_NO_LAZY_FETCH: "1" },
+// Only the tooling checkout supplies Git's working directory and configuration.
+export function repository(trusted = root) {
+  const run = (...args: string[]) => execFileSync("git", [
+    "--no-optional-locks", "--no-replace-objects", "--no-pager",
+    "-c", "core.hooksPath=" + devNull, "-c", "core.fsmonitor=false", "-c", "credential.helper=", ...args,
+  ], {
+    cwd: trusted, encoding: "utf8", maxBuffer: 32 * 1024 * 1024, timeout: 30000,
+    env: {
+      PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT,
+      GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: devNull, GIT_ATTR_NOSYSTEM: "1",
+      GIT_ALLOW_PROTOCOL: "", GIT_TERMINAL_PROMPT: "0", GIT_NO_LAZY_FETCH: "1",
+    },
   }).replace(/\n$/, "");
+  const common = realpathSync(run("rev-parse", "--path-format=absolute", "--git-common-dir"));
+  function worktree(target: string) {
+    const path = realpathSync(target);
+    const matches = run("worktree", "list", "--porcelain", "-z").split("\0\0")
+      .map(record => record.split("\0")).filter(fields => fields[0] === "worktree " + path);
+    const fields = matches[0] ?? [];
+    const head = fields.find(f => f.startsWith("HEAD "))?.slice(5);
+    const branch = fields.find(f => f.startsWith("branch refs/heads/"))?.slice("branch refs/heads/".length);
+    requireThat(matches.length === 1 && head && /^[a-f0-9]{40}$/.test(head) && !/^0+$/.test(head) && branch &&
+      !fields.some(f => f.startsWith("prunable")), "Expected a registered worktree on a local branch");
+
+    // Stale registrations can outlive the checkout or even point at a different clone.
+    const marker = join(path, ".git");
+    if (marker !== common) {
+      const stat = lstatSync(marker);
+      requireThat(stat.isFile() && stat.size < 8192, "Invalid worktree marker");
+      const pointer = /^gitdir: (.+)\r?\n?$/.exec(readFileSync(marker, "utf8"))?.[1];
+      const admin = resolve(path, pointer ?? "");
+      requireThat(pointer && dirname(admin) === join(common, "worktrees") && realpathSync(admin) === admin &&
+        resolve(admin, readFileSync(join(admin, "gitdir"), "utf8").replace(/\r?\n$/, "")) === marker,
+        "Stale worktree registration");
+    }
+    return { branch, head };
+  }
+  return { run, worktree, storage: join(common, "cxstatusline-review") };
 }
+type Repository = ReturnType<typeof repository>;
 
 const routes = {
   docs: /(^docs\/|^website\/src\/content\/|\.mdx?$|llms\.txt$)/,
@@ -73,13 +109,13 @@ export function checks(gh: GhRunner, head: string, base: string, pr: number | un
 }
 
 type Options = { target: string; pr?: number; base?: string; head?: string; bounded: boolean };
-export function inspect(options: Options, gh: GhRunner = execGh) {
+export function inspect(options: Options, gh: GhRunner = execGh, db = repository()) {
   const { target, pr } = options;
-  const run = (...args: string[]) => git(target, ...args);
-  const rev = (name: string) => run("rev-parse", "--verify", "--end-of-options", name + "^{commit}");
-  const branch = run("symbolic-ref", "--short", "HEAD");
-  const head = rev(options.head ?? "HEAD");
-  requireThat(head === rev("HEAD"), "Target checkout does not match requested head");
+  const { run, worktree } = db;
+  const { branch, head } = worktree(target);
+  const rev = (name: string) => run("rev-parse", "--verify", "--end-of-options",
+    name.replace(/^HEAD(?=$|[~^])/, head) + "^{commit}");
+  requireThat(head === rev(options.head ?? "HEAD"), "Target checkout does not match requested head");
   const pull = pr ? api<Pull & { state: string; title: string; body: string | null; draft: boolean }>(gh, "pulls/" + pr) : undefined;
   if (pull) {
     requireThat(pull.number === pr && pull.state === "open" && pull.base.ref === "main" &&
@@ -108,8 +144,8 @@ export function inspect(options: Options, gh: GhRunner = execGh) {
   let ci: ReturnType<typeof checks>;
   try { ci = checks(gh, head, base, pr, native); }
   catch { ci = { status: "unverified", missing: ["GitHub Actions evidence unavailable"] }; }
-  requireThat(rev("HEAD") === head && rev(options.base ?? "refs/remotes/origin/main") === base &&
-    run("symbolic-ref", "--short", "HEAD") === branch, "Target changed during preflight");
+  const latest = worktree(target);
+  requireThat(latest.head === head && latest.branch === branch && rev(options.base ?? "refs/remotes/origin/main") === base, "Target changed during preflight");
   const snapshot = {
     options, branch, base, mergeBase, head, policy, areas: affected, changes,
     pr: pull && { title: pull.title, bodyHash: sha(pull.body ?? ""), draft: pull.draft }
@@ -183,12 +219,9 @@ export function nextStage(history: Entry[], hash: string, bounded: boolean) {
   return last.stage === "A1" ? "A2" : "A3";
 }
 
-function store() {
-  return join(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir"), "cxstatusline-review");
-}
-function scope(options: Options, storage: string) {
-  const key = options.pr ? "pr-" + options.pr : "branch-" + sha(git(options.target, "symbolic-ref", "HEAD"));
-  return join(storage, key);
+function scope(options: Options, db: Repository, branch = db.worktree(options.target).branch) {
+  const key = options.pr ? "pr-" + options.pr : "branch-" + sha("refs/heads/" + branch);
+  return join(db.storage, key);
 }
 function history(dir: string, bounded: boolean): Entry[] {
   const prefix = bounded ? "A" : "R";
@@ -207,9 +240,9 @@ function history(dir: string, bounded: boolean): Entry[] {
 const slot = (prefix: string, index: number) => prefix + String(index + 1).padStart(6, "0") + ".json";
 const summary = ({ stage, head, verdict, score, run }: Entry) => ({ stage, head, verdict, score, run });
 
-function preflight(options: Options, gh: GhRunner, storage: string) {
-  const state = inspect(options, gh);
-  const dir = scope(options, storage);
+function preflight(options: Options, gh: GhRunner, db: Repository) {
+  const state = inspect(options, gh, db);
+  const dir = scope(options, db, state.snapshot.branch);
   const records = history(dir, options.bounded);
   const stage = nextStage(records, state.hash, options.bounded);
   const previous = options.bounded ? records.at(-1)?.result.findings ?? [] : [];
@@ -225,18 +258,26 @@ function preflight(options: Options, gh: GhRunner, storage: string) {
   return { stage, findings, previous, ...state.snapshot, hash: state.hash, ci: state.ci, skills: state.skills };
 }
 
-function finalize(path: string, gh: GhRunner, storage: string) {
+// Keep evidence on one line. Character references are literal text in Markdown,
+// including inside link labels and the HTML details block.
+function literal(value: string) {
+  return value.replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, c => "\\u{" + c.codePointAt(0)!.toString(16) + "}")
+    .replace(/[&<>\\`*_\[\]()!#|~@:$]|(?<=www)\./gi, c => "&#" + c.charCodeAt(0) + ";");
+}
+
+function finalize(path: string, gh: GhRunner, db: Repository) {
   const run = dirname(realpathSync(path));
-  requireThat(dirname(dirname(run)) === realpathSync(storage) && realpathSync(path) === join(run, "findings.json"),
+  requireThat(dirname(dirname(run)) === realpathSync(db.storage) && realpathSync(path) === join(run, "findings.json"),
     "Use the private findings.json created by preflight");
   const saved = read(join(run, "snapshot.json"));
   const options: Options = saved.options;
-  const dir = scope(options, storage);
+  requireThat(options.pr === undefined || (Number.isSafeInteger(options.pr) && options.pr > 0), "Invalid PR number");
+  const dir = scope(options, db);
   requireThat(dirname(run) === realpathSync(dir), "Review scope changed");
   const records = history(dir, options.bounded);
   requireThat(records.length === saved.index && nextStage(records, saved.hash, options.bounded) === saved.stage,
     "Review history changed. Repeat preflight.");
-  const state = inspect(options, gh);
+  const state = inspect(options, gh, db);
   requireThat(saved.hash === state.hash, "INVALID: review snapshot drifted. Repeat preflight.");
   const previous = options.bounded ? records.at(-1)?.result.findings ?? [] : [];
   const older = options.bounded ? records.slice(0, -1).flatMap(r => r.result.findings) : [];
@@ -255,26 +296,25 @@ function finalize(path: string, gh: GhRunner, storage: string) {
   const { snapshot, ci } = state;
   const { G1, G2, lenses, findings, coverage, prior } = entry.result;
   const report = [
-    `# ${options.pr ? "PR #" + options.pr : snapshot.branch} · ${entry.stage} · ${entry.verdict} · ${entry.score}/10`,
+    `# ${options.pr ? "PR #" + options.pr : literal(snapshot.branch)} · ${entry.stage} · ${entry.verdict} · ${entry.score}/10`,
     "", overview[nextAction], "", "## Findings", "",
     ...findings.map(f => {
       const removed = snapshot.changes.some(c => c.paths[0] === f.file && /^[DR]/.test(c.status));
-      const path = f.file.split("/").map(encodeURIComponent).join("/");
+      const path = f.file.split("/").map(part => encodeURIComponent(part).replace(/[()]/g, c => c === "(" ? "%28" : "%29")).join("/");
       const anchor = `${url}/blob/${removed ? snapshot.mergeBase : entry.head}/${path}#L${f.line}`;
-      return `- ${f.id} · ${f.severity} · [\`${f.file}:${f.line}\`](${anchor}) — ${f.evidence}
-  ${f.action}`;
+      return `- ${literal(f.id)} · ${f.severity} · [${literal(f.file)}:${f.line}](${anchor}) — ${literal(f.evidence)} · ${literal(f.action)}`;
     }),
     ...(!findings.length ? ["No defects recorded."] : []),
-    "", "## Verification", "", ...[G1, G2].map((g, i) => `- G${i + 1} (${g.status}) ${g.evidence}`),
+    "", "## Verification", "", ...[G1, G2].map((g, i) => `- G${i + 1} (${g.status}) ${literal(g.evidence)}`),
     "", "<details><summary>Evidence</summary>", "",
     `Base ${snapshot.base}, merge base ${snapshot.mergeBase}, head ${entry.head}.`,
     "", "Coverage " + coverage + ". Areas " + snapshot.areas.join(", ") + ".",
     "", ci.run ? `[CI run ${ci.run}](${url}/actions/runs/${ci.run}) · ${ci.status}` : "Matching CI run unavailable.",
-    ...ci.missing.map(name => "- Missing " + name),
-    ...(ci.jobs ?? []).map(job => `- ${job.name} · ${job.conclusion ?? "pending"}`),
-    "", ...entry.skills.map(s => `- ${s.repo} @ ${s.commit} · ${s.verified ? "verified" : "unavailable or mismatched. " + s.repair}`),
-    "", ...Object.entries(lenses).map(([name, note]) => `- **${name}** ${note}`),
-    "", ...prior.map(d => `- ${d.id} (${d.status}) ${d.evidence}`), "", "</details>", "",
+    ...ci.missing.map(name => "- Missing " + literal(name)),
+    ...(ci.jobs ?? []).map(job => `- ${literal(job.name)} · ${literal(job.conclusion ?? "pending")}`),
+    "", ...entry.skills.map(s => `- ${literal(s.repo)} @ ${literal(s.commit)} · ${s.verified ? "verified" : "unavailable or mismatched. " + literal(s.repair ?? "")}`),
+    "", ...Object.entries(lenses).map(([name, note]) => `- **${name}** ${literal(note)}`),
+    "", ...prior.map(d => `- ${literal(d.id)} (${d.status}) ${literal(d.evidence)}`), "", "</details>", "",
   ];
   write(join(run, "report.md"), report.join("\n"));
   const outcome = join(run, "outcome.json");
@@ -284,7 +324,7 @@ function finalize(path: string, gh: GhRunner, storage: string) {
   return { ...summary(entry), nextAction, stalled: entry.stalled, outcome, ci: entry.ci, skills: entry.skills };
 }
 
-export function main(args: string[], gh: GhRunner = execGh, storage = store()) {
+export function main(args: string[], gh: GhRunner = execGh, db = repository()) {
   const { positionals, values } = parseArgs({
     args, allowPositionals: true, options: {
       target: { type: "string" }, pr: { type: "string" }, base: { type: "string" }, head: { type: "string" },
@@ -299,7 +339,7 @@ export function main(args: string[], gh: GhRunner = execGh, storage = store()) {
   }
   if (cmd === "finalize") {
     requireThat(values.findings && Object.keys(values).length === 1, "Use finalize --findings <path>");
-    return finalize(values.findings, gh, storage);
+    return finalize(values.findings, gh, db);
   }
   requireThat((cmd === "preflight" || cmd === "history") && !values.findings &&
     (values.pr ? /^[1-9]\d*$/.test(values.pr) && Number.isSafeInteger(+values.pr) && !values.base && !values.head
@@ -308,7 +348,7 @@ export function main(args: string[], gh: GhRunner = execGh, storage = store()) {
     target: realpathSync(values.target ?? process.cwd()), pr: values.pr ? Number(values.pr) : undefined,
     base: values.base, head: values.head, bounded: values.bounded ?? false
   };
-  return cmd === "history" ? history(scope(options, storage), options.bounded).map(summary) : preflight(options, gh, storage);
+  return cmd === "history" ? history(scope(options, db), options.bounded).map(summary) : preflight(options, gh, db);
 }
 
 if (import.meta.main) {
