@@ -60,20 +60,23 @@ jobs:
           CX_NATIVE_ARTIFACTS: ${{ runner.temp }}/artifacts
           CXSTATUSLINE_RELEASE_BUILD: "1"
       - run: bun run check:package --all
-      - run: bun pm pack --destination "$RUNNER_TEMP"
-      - run: cd "$RUNNER_TEMP" && shasum -a 256 cxstatusline-*.tgz > SHA256SUMS
+      - name: Pack and verify release assets from the same native binaries
+        run: |
+          bun run scripts/release-assets.ts "$RUNNER_TEMP/release"
+          bun run test/native/release-assets.ts "$RUNNER_TEMP/release"
+          bun pm pack --destination "$RUNNER_TEMP/release"
+          cd "$RUNNER_TEMP/release"
+          shasum -a 256 "cxstatusline-${GITHUB_REF_NAME#v}.tgz" >> SHA256SUMS
 
-      - name: Save Release Tarball
+      - name: Save verified release assets
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: release-tarball
-          path: |
-            ${{ runner.temp }}/cxstatusline-*.tgz
-            ${{ runner.temp }}/SHA256SUMS
+          name: release-assets
+          path: ${{ runner.temp }}/release/
           if-no-files-found: error
 
   publish-npm:
-    name: Publish to npm
+    name: Publish GitHub assets and npm package
     runs-on: ubuntu-latest
     needs: build-and-verify
     environment: npm
@@ -81,29 +84,84 @@ jobs:
       contents: write
       id-token: write
     steps:
-      - name: Download Release Tarball
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: release-tarball
-          path: release-tarball
+          name: release-assets
+          path: release
 
-      - name: Resolve Tarball Path
-        id: tarball
-        run: |
-          TARBALL=$(ls -d "$PWD"/release-tarball/cxstatusline-*.tgz)
-          echo "path=$TARBALL" >> "$GITHUB_OUTPUT"
-
-      - name: Attach tarball to GitHub Release
+      - name: Attach verified binaries, formula and npm package
+        working-directory: release
         env:
           GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
         run: |
-          gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1 || gh release create "$TAG" --repo "$REPO" --title "cxstatusline $TAG" --notes "Source release; the packed CLI and its checksum are attached." --verify-tag
-          gh release upload "$TAG" --repo "$REPO" "${{ steps.tarball.outputs.path }}" release-tarball/SHA256SUMS --clobber
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          name="cxstatusline-${tag#v}"
+          files=("$name.tgz" "$name"-{darwin,linux}-{arm64,x64}.tar.gz "$name-win32-x64.zip" cxstatusline.rb)
+          sha256sum "${files[@]}" | sort > "$RUNNER_TEMP/expected"
+          sort SHA256SUMS | diff - "$RUNNER_TEMP/expected"
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --title "cxstatusline $tag" --notes "Standalone binaries, npm package and checksums attached." --verify-tag
+          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" "${files[@]}" SHA256SUMS --clobber
 
       - name: Upgrade npm for native OIDC Trusted Publishing
         run: npm install -g npm@latest
 
       - name: Publish to npm (OIDC Trusted Publishing)
-        run: npm publish "${{ steps.tarball.outputs.path }}" --provenance --access public
+        run: npm publish "./release/cxstatusline-${GITHUB_REF_NAME#v}.tgz" --provenance --access public
+
+  homebrew:
+    name: Update Homebrew formula
+    needs: publish-npm
+    if: "!contains(github.ref_name, '-') && !contains(github.ref_name, '+')"
+    runs-on: ubuntu-latest
+    environment: homebrew
+    concurrency: homebrew-tap
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: release-assets
+          path: release
+
+      - name: Verify the public release before updating the tap
+        id: published
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "$RUNNER_TEMP/latest.json"
+          if [[ "$(jq -er .tag_name "$RUNNER_TEMP/latest.json")" != "$GITHUB_REF_NAME" ]]; then
+            echo "Skipping an older release."
+            exit 0
+          fi
+          sha256sum --strict -c SHA256SUMS
+          jq -er '.assets[] | select(.digest != null) | (.digest | sub("^sha256:"; "")) + "  " + .name' "$RUNNER_TEMP/latest.json" |
+            sort > "$RUNNER_TEMP/uploaded"
+          sort SHA256SUMS | comm -23 - "$RUNNER_TEMP/uploaded" > "$RUNNER_TEMP/missing"
+          test ! -s "$RUNNER_TEMP/missing"
+          echo "verified=true" >> "$GITHUB_OUTPUT"
+
+      # The token needs contents:write only on adrijshikhar/homebrew-tap.
+      # Never check out tap code or run a downloaded executable with this token.
+      - name: Create or update Formula/cxstatusline.rb
+        if: steps.published.outputs.verified == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN || secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::warning::Homebrew token unavailable. Copy cxstatusline.rb from this release to adrijshikhar/homebrew-tap/Formula/cxstatusline.rb and configure HOMEBREW_TAP_TOKEN."
+            exit 0
+          fi
+          tap=repos/adrijshikhar/homebrew-tap
+          path=Formula/cxstatusline.rb
+          tree=$(gh api "$tap/git/trees/HEAD?recursive=1")
+          jq -e '.truncated == false' <<< "$tree" >/dev/null
+          old=$(jq -r --arg path "$path" '.tree[] | select(.path == $path) | .sha' <<< "$tree")
+          [[ "$old" != "$(git hash-object release/cxstatusline.rb)" ]] || exit 0
+          args=()
+          if [[ -n "$old" ]]; then args=(-f "sha=$old"); fi
+          gh api --method PUT "$tap/contents/$path" "${args[@]}" --silent \
+            -f "message=chore(cxstatusline): update to $GITHUB_REF_NAME" \
+            -f "content=$(base64 -w 0 release/cxstatusline.rb)"
