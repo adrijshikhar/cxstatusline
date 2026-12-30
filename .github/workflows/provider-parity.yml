@@ -40,6 +40,8 @@ jobs:
         run: cargo clippy --locked --manifest-path rust/provider/Cargo.toml --all-targets -- -D warnings
       - run: cargo test --locked --manifest-path rust/provider/Cargo.toml
       - run: cargo build --release --locked --manifest-path rust/provider/Cargo.toml
+      - if: runner.os != 'Windows'
+        run: bun test ./test/native/management.live.ts
       - name: Compare snapshot, settings and widget cases
         shell: bash
         env:

@@ -76,6 +76,10 @@ export function fakeRequests(userFile, save, interrupt) {
     if (state.interrupt) interrupt();
     save({ ...state, initial: state.initial ?? state.config ?? {}, config, writes: [...(state.writes ?? []), params] });
     mkdirSync(dirname(userFile), { recursive: true });
+    if (state.competingEdit !== undefined) {
+      writeFileSync(userFile, state.competingEdit);
+      throw new Error("another writer changed the config");
+    }
     writeFileSync(userFile, state.unloadable ? "[broken" : JSON.stringify(config));
     chmodSync(userFile, 0o600); // as Codex leaves it
     const overridden = Object.keys(state.managed ?? {}).length > 0;
