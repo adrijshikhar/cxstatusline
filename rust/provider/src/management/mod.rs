@@ -1,0 +1,285 @@
+//! Manage the native footer in stock Codex.
+mod client;
+mod files;
+mod legacy;
+mod registration;
+mod transaction;
+
+use crate::{process, settings, tree};
+use client::Client;
+use files::Paths;
+use semver::Version;
+use serde_json::{Value, json};
+use std::{
+    fs,
+    io::{self, IsTerminal, Write},
+    path::{Path, PathBuf},
+    process::Command,
+    sync::atomic::{AtomicBool, Ordering},
+    time::{Duration, Instant},
+};
+
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+static STOP: AtomicBool = AtomicBool::new(false);
+const TIMEOUT: Duration = Duration::from_secs(10);
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+const MIN: Version = Version::new(0, 178, 0);
+
+pub fn has_patched_setup() -> bool {
+    Paths::load().is_ok_and(|p| legacy::present(&p))
+}
+
+fn approve(question: &str) -> bool {
+    if !io::stdin().is_terminal() {
+        return false;
+    }
+    eprint!("{question} [y/N] ");
+    let _ = io::stderr().flush();
+    let mut input = String::new();
+    io::stdin().read_line(&mut input).is_ok()
+        && matches!(input.trim().to_ascii_lowercase().as_str(), "yes" | "y")
+}
+
+fn version(bin: &Path) -> Result<Version> {
+    let mut cmd = Command::new(bin);
+    cmd.arg("--version");
+    let answer = process::execute(cmd, None, &STOP, Instant::now() + TIMEOUT)
+        .map_err(|why| format!("codex --version failed ({why})"))?;
+    if answer.status == Some(0)
+        && let Some(v) = answer
+            .stdout
+            .split_whitespace()
+            .find_map(|v| Version::parse(v).ok())
+    {
+        return Ok(v);
+    }
+    Err("codex --version gave no version. Reinstall Codex".into())
+}
+
+// Probe the exact binary that Codex will start. A diagnostic must not run the
+// user's custom command widgets or pass credentials to a configured command.
+fn probe(paths: &Paths) -> Result<()> {
+    let home = tempfile::tempdir()?;
+    let root = home.path();
+    fs::create_dir(root.join("cxstatusline"))?;
+    fs::write(
+        root.join("cxstatusline/settings.json"),
+        r#"{"version":3,"lines":[[{"id":"0","type":"model"}]]}"#,
+    )?;
+    let mut cmd = Command::new(paths.staged());
+    cmd.arg("provider")
+        .current_dir(root)
+        .env_clear()
+        .env("HOME", root)
+        .env("XDG_CONFIG_HOME", root);
+    #[cfg(windows)]
+    for name in ["SYSTEMROOT", "WINDIR", "TEMP", "TMP"] {
+        if let Some(value) = std::env::var_os(name) {
+            cmd.env(name, value);
+        }
+    }
+    let mut input = String::new();
+    for (id, method) in ["initialize", "tools/list", "resources/read"]
+        .iter()
+        .enumerate()
+    {
+        let params = if id == 2 {
+            json!({"uri":"ui://cxstatusline/footer","_meta":{"com.openai/codex-statusline-state":{"thread":{"id":"probe","model":{"display_name":"NativeProbe"}}}}})
+        } else {
+            json!({})
+        };
+        input.push_str(
+            &json!({"jsonrpc":"2.0","id":id,"method":method,"params":params}).to_string(),
+        );
+        input.push('\n');
+    }
+    let response = process::execute(cmd, Some(input), &STOP, Instant::now() + TIMEOUT)
+        .map_err(|e| format!("staged footer provider probe failed ({e})"))?;
+    let messages: Vec<Value> = response
+        .stdout
+        .lines()
+        .map(serde_json::from_str)
+        .collect::<std::result::Result<_, _>>()?;
+    if response.status != Some(0)
+        || messages.len() != 3
+        || messages.iter().enumerate().any(|(id, message)| {
+            message["jsonrpc"] != "2.0" || message["id"] != id || !message["error"].is_null()
+        })
+        || messages[2]["result"]["contents"][0]["uri"] != "ui://cxstatusline/footer"
+        || messages[2]["result"]["contents"][0]["mimeType"] != "application/json"
+        || messages[1]["result"]["tools"][0]["_meta"]["openai/ui"]["entrypoints"]
+            != json!([{"type":"statusline","resourceUri":"ui://cxstatusline/footer"}])
+        || messages[0]["result"]["serverInfo"] != json!({"name":"cxstatusline","version":VERSION})
+        || messages[1]["result"]["tools"][0]["name"] != "statusline"
+    {
+        return Err("staged provider does not advertise the statusline tool".into());
+    }
+    let tree: Value = serde_json::from_str(
+        messages[2]["result"]["contents"][0]["text"]
+            .as_str()
+            .ok_or("missing footer")?,
+    )?;
+    if !tree::within_limits(&tree)
+        || tree["children"][0]["children"][0]["children"][0]["children"][0] != "Model: NativeProbe"
+    {
+        return Err("staged provider did not render the expected footer".into());
+    }
+    Ok(())
+}
+
+fn supported(paths: &Paths, mut bin: PathBuf, yes: bool) -> Result<PathBuf> {
+    let v = version(&bin)?;
+    if v < MIN {
+        if !yes && !approve(&format!("Codex {v} is older than {MIN}. Run codex update?")) {
+            return Err(format!("Codex {MIN} or later is required. Run codex update").into());
+        }
+        if !Command::new(&bin).arg("update").status()?.success() {
+            return Err("codex update failed".into());
+        }
+        bin = legacy::stock(paths, false)?;
+        if version(&bin)? < MIN {
+            return Err(format!("Codex is still older than {MIN}").into());
+        }
+    }
+    Ok(bin)
+}
+
+fn install(paths: &Paths, yes: bool) -> Result<()> {
+    transaction::preflight(paths)?;
+    let patched = legacy::present(paths);
+    let bin = supported(paths, legacy::stock(paths, patched)?, yes)?;
+    let before = registration::config(&mut Client::open(&bin)?, paths)?;
+    let selected = registration::selection(&before.user);
+    if !yes
+        && !selected.is_null()
+        && selected != "default"
+        && *selected != registration::ours()
+        && !approve("Replace the current status line provider with cxstatusline?")
+    {
+        if io::stdin().is_terminal() {
+            println!("Installation cancelled.");
+            return Ok(());
+        }
+        return Err(
+            "another status line provider is selected. Run cxstatusline install -y to replace it"
+                .into(),
+        );
+    }
+    paths.stage()?;
+    probe(paths)?;
+    let bin = if patched {
+        legacy::undo(paths)?;
+        supported(paths, legacy::stock(paths, false)?, yes)?
+    } else {
+        bin
+    };
+    transaction::change(paths, &bin, true, selected)?;
+    println!("The footer is on. Start a new Codex conversation to see it.");
+    if let Err(e) = legacy::cleanup(paths, Some(&bin)) {
+        eprintln!("Warning: {e}")
+    }
+    if let Err(e) = check_layout(paths, &before.effective) {
+        eprintln!("Warning: {e}")
+    }
+    Ok(())
+}
+
+fn check_layout(paths: &Paths, config: &Value) -> Result<()> {
+    let source = fs::read_to_string(&paths.settings).or_else(|e| {
+        if e.kind() == io::ErrorKind::NotFound {
+            Ok("{}".to_owned())
+        } else {
+            Err(e)
+        }
+    })?;
+    let settings = settings::parse(&source)
+        .ok_or("invalid settings.json. Fix the settings or restore a backup")?;
+    let count = settings["lines"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|v| v.as_array().is_some_and(|a| !a.is_empty()))
+        .count();
+    if count == 0 {
+        println!("Warning: the layout has no widgets. Add a widget with cxstatusline.")
+    }
+    if count > 1 && config["tui"]["alternate_screen"] == "never" {
+        println!("Warning: tui.alternate_screen is never. Only one of {count} rows is visible.")
+    }
+    Ok(())
+}
+
+fn doctor(paths: &Paths) -> Result<()> {
+    if legacy::present(paths) || !legacy::copies(paths)?.is_empty() {
+        return Err(
+            "a patched Codex is still installed. Run cxstatusline install to move to stock Codex"
+                .into(),
+        );
+    }
+    let bin = legacy::stock(paths, false)?;
+    let v = version(&bin)?;
+    if v < MIN {
+        return Err(format!("Codex {MIN} or later is required. Run codex update").into());
+    }
+    println!("Codex {v}");
+    let mut client = Client::open(&bin)?;
+    let config = registration::config(&mut client, paths)?;
+    registration::confirm(&mut client, &config.effective, &paths.staged())?;
+    paths.verify_stage()?;
+    probe(paths)?;
+    println!("Codex sees the footer tool. The native provider works.");
+    check_layout(paths, &config.effective)?;
+    if paths.cache.exists() && fs::read_dir(&paths.cache).is_err() {
+        eprintln!("Warning: cannot read the command cache.")
+    }
+    Ok(())
+}
+
+fn revert(paths: &Paths) -> Result<()> {
+    let config = files::read(&paths.config)?.unwrap_or_default();
+    if String::from_utf8_lossy(&config).contains("cxstatusline") {
+        let bin = legacy::stock(paths, legacy::present(paths))?;
+        let before = registration::config(&mut Client::open(&bin)?, paths)?;
+        transaction::change(paths, &bin, false, registration::selection(&before.user))?;
+        println!("Removed the cxstatusline registration. Your layout settings are kept.");
+    } else {
+        let state = paths.state_file()?;
+        if state.try_exists()? {
+            fs::remove_file(state)?
+        }
+        println!("No cxstatusline registration to remove.");
+    }
+    if legacy::present(paths) {
+        legacy::undo(paths)?
+    }
+    legacy::cleanup(paths, None)
+}
+
+fn dispatch(args: &[String]) -> Result<()> {
+    let paths = Paths::load()?;
+    ctrlc::set_handler(|| STOP.store(true, Ordering::Relaxed))?;
+    match args.first().map(String::as_str) {
+        Some("install")
+            if args[1..]
+                .iter()
+                .all(|s| matches!(s.as_str(), "-y" | "--yes")) =>
+        {
+            install(&paths, args.len() > 1)
+        }
+        Some("doctor") if args.len() == 1 => doctor(&paths).map_err(|e| {
+            format!("{e}. Check your Codex installation and run cxstatusline install").into()
+        }),
+        Some("revert") if args.len() == 1 => revert(&paths),
+        _ => Err("expected install [-y], doctor or revert".into()),
+    }
+}
+
+pub fn run(args: &[String]) -> i32 {
+    match dispatch(args) {
+        Ok(()) => 0,
+        Err(err) => {
+            eprintln!("cxstatusline: {err}");
+            if STOP.load(Ordering::Relaxed) { 130 } else { 1 }
+        }
+    }
+}

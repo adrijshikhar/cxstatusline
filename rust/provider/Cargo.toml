@@ -13,8 +13,10 @@ process-wrap = { version = "11", default-features = false, features = ["std", "p
 sysinfo = { version = "0.40.5", default-features = false, features = ["system"] }
 ctrlc = { version = "3.5.4", features = ["termination"] }
 
-[dev-dependencies]
 tempfile = "3"
+sha2 = "0.10"
+semver = "1"
+toml_edit = "0.25"
 
 [target."cfg(unix)".dependencies]
 rustix = { version = "1.1.7", features = ["process"] }
