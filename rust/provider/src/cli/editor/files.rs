@@ -255,6 +255,33 @@ mod tests {
     }
 
     #[test]
+    fn font_shortcut_offers_installation_only_on_supported_platforms() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let mut editor = Editor::load_file(&dir.path().join("settings.json"))?;
+        press(&mut editor, &[Key::Down, Key::Down, Key::Enter]);
+        let setup = editor.frame(80, 24).join("\n");
+        press(&mut editor, &[Key::Char('i')]);
+        if cfg!(any(target_os = "macos", target_os = "linux")) {
+            assert!(setup.contains("(i) install Powerline fonts"));
+            assert!(editor.confirm == Some(Confirm::Fonts));
+            press(&mut editor, &[Key::Esc]);
+            // Exercise the help screen on Unix too, without starting the installer.
+            editor.page = Page::FontHelp;
+        } else {
+            assert!(setup.contains("(i) manual Powerline font setup"));
+            assert!(editor.page == Page::FontHelp);
+            assert!(editor.confirm.is_none());
+        }
+        let help = editor.frame(80, 24).join("\n");
+        assert!(help.contains("https://github.com/powerline/fonts"));
+        assert!(help.contains("select Install"));
+        press(&mut editor, &[Key::Esc]);
+        assert!(editor.page == Page::Powerline);
+        assert!(!editor.changed());
+        Ok(())
+    }
+
+    #[test]
     fn saving_partial_separator_hex_then_opening_empty_cap_discards_input() -> Result<()> {
         use Key::{Char, Down, Enter};
         let dir = tempfile::tempdir()?;

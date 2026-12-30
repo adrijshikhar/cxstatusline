@@ -129,6 +129,7 @@ enum Page {
     ColorLines,
     Colors,
     Powerline,
+    FontHelp,
     Overrides,
     Width,
     Picker,

@@ -491,7 +491,9 @@ impl Editor {
                 step(&mut i, values.len(), key == Key::Right);
                 self.draft["numberFormat"][kind]["style"] = json!(values[i]);
             }
-            (Page::Powerline | Page::Themes | Page::Shapes, _) => self.power_key(key),
+            (Page::Powerline | Page::FontHelp | Page::Themes | Page::Shapes, _) => {
+                self.power_key(key)
+            }
             (_, Key::Esc) => self.go(Page::Main),
             (Page::Width, Key::Up | Key::Down) => step(&mut self.index, 3, key == Key::Down),
             (Page::Width, Key::Enter) if self.index == 2 => {

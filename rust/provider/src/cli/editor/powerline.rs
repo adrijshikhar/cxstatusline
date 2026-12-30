@@ -1,4 +1,8 @@
 use super::*;
+
+const CAN_INSTALL_FONTS: bool = cfg!(any(target_os = "linux", target_os = "macos"));
+const FONTS_URL: &str = "https://github.com/powerline/fonts";
+
 const THEMES: [(&str, &str, &str); 11] = [
     (
         "custom",
@@ -75,6 +79,13 @@ impl Editor {
     pub(super) fn power_frame(&self, out: &mut Vec<String>, height: u16) {
         let p = &self.draft["powerline"];
         match self.page {
+            Page::FontHelp => {
+                out.push("Manual Powerline font setup".into());
+                out.push(format!("1. Download a .ttf file from {FONTS_URL}"));
+                out.push("2. Open the file and select Install.".into());
+                out.push("3. Restart your terminal and choose the font in its settings.".into());
+                out.push("Esc back".into());
+            }
             Page::Themes => {
                 out.push("Powerline Theme Selection".into());
                 out.push(THEMES[self.index].2.into());
@@ -147,12 +158,22 @@ impl Editor {
                     labels.push(format!("Themes ({})", THEMES[self.current_theme()].1));
                     self.list(out, labels, self.index, height);
                 }
-                out.push("(i) install Powerline fonts   Esc back".into());
+                let hint = if CAN_INSTALL_FONTS {
+                    "(i) install Powerline fonts"
+                } else {
+                    "(i) manual Powerline font setup"
+                };
+                out.push(format!("{hint}   Esc back"));
             }
         }
     }
     pub(super) fn power_key(&mut self, key: Key) {
         match self.page {
+            Page::FontHelp => {
+                if key == Key::Esc {
+                    self.page = Page::Powerline;
+                }
+            }
             Page::Shapes => self.shape_key(key),
             Page::Themes => match key {
                 Key::Up | Key::Down => step(&mut self.index, THEMES.len(), key == Key::Down),
@@ -168,7 +189,8 @@ impl Editor {
             },
             _ => match key {
                 Key::Esc => self.go(Page::Main),
-                Key::Char('i') => self.ask(Confirm::Fonts),
+                Key::Char('i') if CAN_INSTALL_FONTS => self.ask(Confirm::Fonts),
+                Key::Char('i') => self.page = Page::FontHelp,
                 Key::Char('t') if self.draft["powerline"]["enabled"] == true => {
                     self.draft["powerline"]["enabled"] = json!(false);
                     self.index = 0;
@@ -344,14 +366,14 @@ impl Editor {
                     .into()
             }
             Err(e) => {
-                format!("Could not install fonts: {e}. See https://github.com/powerline/fonts")
+                format!("Could not install fonts: {e}. See {FONTS_URL}")
             }
         };
     }
 }
 fn install() -> Result<()> {
     use std::{process::Command, time::Instant};
-    if !cfg!(any(target_os = "linux", target_os = "macos")) {
+    if !CAN_INSTALL_FONTS {
         return Err("Unsupported platform".into());
     }
     let folder = tempfile::Builder::new()
