@@ -1,8 +1,7 @@
-//! Read cached Git facts without waiting for a process. Only the directory is shared
-//! between threads; the provider never stores a conversation's snapshot or rendered tree.
-use crate::git::{self, Git};
+//! Bounded stale-while-refresh cache. Reads never wait for a worker.
+use serde_json::Value;
 use std::collections::VecDeque;
-use std::path::{Path, PathBuf};
+
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
@@ -12,30 +11,16 @@ use std::time::{Duration, Instant};
 
 const CAPACITY: usize = 200;
 const MAX_JOBS: usize = 8;
-const TTL: Duration = Duration::from_secs(5);
-
-#[derive(Clone, Copy, PartialEq)]
-pub enum Query {
-    Branch,
-    Changes,
-}
-
-#[derive(Clone)]
-pub enum Fact {
-    Branch(String),
-    Changes(u64, u64),
-    Outside,
-}
 
 struct Entry {
-    cwd: PathBuf,
-    query: Query,
+    key: String,
+    ttl: Duration,
     revision: u64,
     started: Instant,
     finished: Instant,
     failures: u32,
-    job: Option<JoinHandle<(Instant, Option<Fact>)>>,
-    value: Option<Fact>,
+    job: Option<JoinHandle<(Instant, Option<Value>)>>,
+    value: Option<Value>,
 }
 
 impl Entry {
@@ -44,10 +29,10 @@ impl Entry {
             return false;
         }
         if self.failures > 0 {
-            let wait = (TTL * (1 << self.failures.min(4))).min(Duration::from_secs(60));
+            let wait = (self.ttl * (1 << self.failures.min(4))).min(Duration::from_secs(60));
             return now.duration_since(self.finished) >= wait;
         }
-        now.duration_since(self.finished) > TTL
+        now.duration_since(self.finished) > self.ttl
             || (self.revision != revision
                 && now.duration_since(self.started) >= Duration::from_secs(1))
     }
@@ -78,19 +63,26 @@ pub struct Background {
 }
 
 impl Background {
-    pub fn get(&mut self, cwd: Option<&Path>, query: Query, revision: u64) -> Option<Fact> {
-        let Some(cwd) = cwd.filter(|dir| dir.is_absolute()) else {
-            return Some(Fact::Outside);
-        };
+    pub fn sample(
+        &mut self,
+        key: String,
+        ttl: Duration,
+        task: impl FnOnce(&AtomicBool, Instant) -> Option<Value> + Send + 'static,
+    ) -> Option<Value> {
+        self.get(key, ttl, 0, task)
+    }
+    pub fn get(
+        &mut self,
+        key: String,
+        ttl: Duration,
+        revision: u64,
+        task: impl FnOnce(&AtomicBool, Instant) -> Option<Value> + Send + 'static,
+    ) -> Option<Value> {
         for entry in &mut self.entries {
             entry.poll();
         }
         let now = Instant::now();
-        let mut entry = if let Some(index) = self
-            .entries
-            .iter()
-            .position(|e| e.cwd == cwd && e.query == query)
-        {
+        let mut entry = if let Some(index) = self.entries.iter().position(|e| e.key == key) {
             self.entries.remove(index)?
         } else {
             if self.entries.len() == CAPACITY {
@@ -98,8 +90,8 @@ impl Background {
                 self.entries.remove(oldest);
             }
             Entry {
-                cwd: cwd.to_owned(),
-                query,
+                key,
+                ttl,
                 started: now,
                 finished: now,
                 revision,
@@ -108,17 +100,18 @@ impl Background {
                 value: None,
             }
         };
+        entry.ttl = ttl;
         if entry.job.is_none()
             && ((entry.value.is_none() && entry.failures == 0) || entry.due(now, revision))
             && self.entries.iter().filter(|e| e.job.is_some()).count() < MAX_JOBS
         {
             let stop = Arc::clone(&self.stop);
-            let folder = cwd.to_owned();
+
             entry.started = now;
             entry.revision = revision;
             entry.job = thread::Builder::new()
                 .spawn(move || {
-                    let result = lookup(&folder, query, &stop, now + Duration::from_secs(10));
+                    let result = task(&stop, now + Duration::from_secs(10));
                     (Instant::now(), result)
                 })
                 .ok();
@@ -126,33 +119,6 @@ impl Background {
         let value = entry.value.clone();
         self.entries.push_back(entry);
         value
-    }
-}
-
-fn lookup(cwd: &Path, query: Query, stop: &AtomicBool, deadline: Instant) -> Option<Fact> {
-    let redirected = ["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"]
-        .iter()
-        .any(|k| std::env::var_os(k).is_some());
-    if !redirected
-        && let Ok(dir) = cwd.canonicalize()
-        && !dir.ancestors().any(|dir| {
-            [".git", "HEAD"]
-                .iter()
-                .any(|m| dir.join(m).symlink_metadata().is_ok())
-        })
-    {
-        return Some(Fact::Outside);
-    }
-    let bin = git::executable()?;
-    let git = Git {
-        bin: &bin,
-        cwd,
-        stop,
-        deadline,
-    };
-    match query {
-        Query::Branch => git.branch().map(Fact::Branch),
-        Query::Changes => git.changes().map(|(a, d)| Fact::Changes(a, d)),
     }
 }
 
@@ -171,16 +137,17 @@ mod tests {
 
     #[test]
     fn revision_throttle_ttl_and_failure_backoff() {
+        const TTL: Duration = Duration::from_secs(5);
         let now = Instant::now();
         let mut entry = Entry {
-            cwd: PathBuf::new(),
-            query: Query::Branch,
+            key: String::new(),
+            ttl: TTL,
             revision: 1,
             started: now,
             finished: now,
             failures: 0,
             job: None,
-            value: Some(Fact::Branch("main".into())),
+            value: Some(Value::from("main")),
         };
         assert!(!entry.due(now + Duration::from_millis(999), 2));
         assert!(entry.due(now + Duration::from_secs(1), 2));

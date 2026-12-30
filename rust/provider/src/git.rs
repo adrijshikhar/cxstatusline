@@ -1,14 +1,7 @@
-//! Git commands for one background refresh. Never run a shell or search the working directory.
-use process_wrap::std::*;
-use std::collections::BTreeSet;
-use std::io::Read;
-use std::path::{Path, PathBuf};
-use std::process::Stdio;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
-use std::{env, thread};
-
-const LIMIT: u64 = 64 * 1024;
+use crate::process;
+use std::{
+    collections::BTreeSet, path::Path, process::Command, sync::atomic::AtomicBool, time::Instant,
+};
 const HARDEN: &[&str] = &[
     "-c",
     "core.fsmonitor=",
@@ -20,25 +13,6 @@ const HARDEN: &[&str] = &[
     "diff.autoRefreshIndex=false",
 ];
 
-pub fn executable() -> Option<PathBuf> {
-    env::split_paths(&env::var_os("PATH")?)
-        .filter(|p| p.is_absolute())
-        .map(|p| p.join(if cfg!(windows) { "git.exe" } else { "git" }))
-        .find(|file| {
-            let Ok(meta) = file.metadata() else {
-                return false;
-            };
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt;
-                if meta.permissions().mode() & 0o111 == 0 {
-                    return false;
-                }
-            }
-            meta.is_file()
-        })
-}
-
 pub struct Git<'a> {
     pub bin: &'a Path,
     pub cwd: &'a Path,
@@ -47,62 +21,19 @@ pub struct Git<'a> {
 }
 
 impl Git<'_> {
-    fn cancelled(&self) -> bool {
-        self.stop.load(Ordering::Relaxed) || Instant::now() >= self.deadline
-    }
-
     fn command(&self, overrides: &[String], args: &[&str]) -> Option<(i32, String)> {
-        if self.cancelled() {
-            return None;
-        }
-        let mut command = CommandWrap::with_new(self.bin, |cmd| {
-            cmd.args(HARDEN)
-                .args(overrides)
-                .args(args)
-                .current_dir(self.cwd)
-                .env("GIT_OPTIONAL_LOCKS", "0")
-                .env("GIT_NO_LAZY_FETCH", "1")
-                .env("GIT_ALLOW_PROTOCOL", "")
-                .env("GIT_TERMINAL_PROMPT", "0")
-                .env("LC_ALL", "C")
-                .stdin(Stdio::null())
-                .stdout(Stdio::piped())
-                .stderr(Stdio::null());
-        });
-        #[cfg(unix)]
-        command.wrap(ProcessGroup::leader());
-        #[cfg(windows)]
-        command.wrap(JobObject);
-        let mut child = command.spawn().ok()?;
-        // Drain concurrently, including when the child writes more than the OS pipe can hold.
-        let stdout = child.stdout().take()?;
-        let reader = thread::Builder::new().spawn(move || {
-            let mut out = String::new();
-            stdout.take(LIMIT + 1).read_to_string(&mut out)?;
-            Ok::<_, std::io::Error>(out)
-        });
-        if let Ok(reader) = reader {
-            while !self.cancelled() {
-                if reader.is_finished() {
-                    let Ok(Ok(out)) = reader.join() else { break };
-                    if out.len() > LIMIT as usize {
-                        break;
-                    }
-                    while !self.cancelled() {
-                        match child.try_wait() {
-                            Ok(Some(status)) => return Some((status.code()?, out)),
-                            Ok(None) => thread::sleep(Duration::from_millis(2)),
-                            Err(_) => break,
-                        }
-                    }
-                    break;
-                }
-                thread::sleep(Duration::from_millis(2));
-            }
-        }
-        let _ = child.start_kill();
-        let _ = child.wait();
-        None
+        let mut cmd = Command::new(self.bin);
+        cmd.args(HARDEN)
+            .args(overrides)
+            .args(args)
+            .current_dir(self.cwd)
+            .env("GIT_OPTIONAL_LOCKS", "0")
+            .env("GIT_NO_LAZY_FETCH", "1")
+            .env("GIT_ALLOW_PROTOCOL", "")
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .env("LC_ALL", "C");
+        let result = process::run(cmd, None, self.stop, self.deadline)?;
+        Some((result.status?, result.stdout))
     }
 
     pub fn branch(&self) -> Option<String> {
@@ -124,7 +55,7 @@ impl Git<'_> {
         Some("no git".into())
     }
 
-    fn diff(&self, cached: bool) -> Option<(u64, u64)> {
+    fn diff(&self, revisions: &[&str]) -> Option<(u64, u64)> {
         // Recheck before each worktree command. An incomplete lookup must never permit a diff.
         let overrides = match self.command(
             &[],
@@ -147,9 +78,7 @@ impl Git<'_> {
             "--no-textconv",
             "--ignore-submodules=dirty",
         ];
-        if cached {
-            args.push("--cached");
-        }
+        args.extend_from_slice(revisions);
         args.push("--shortstat");
         let (0, stat) = self.command(&overrides, &args)? else {
             return None;
@@ -169,9 +98,40 @@ impl Git<'_> {
         Some(counts)
     }
 
+    fn committed(&self) -> Option<Value> {
+        let lookup = |args: &[&str]| {
+            self.command(&[], args)
+                .map(|(code, out)| (code == 0).then(|| out.trim().to_owned()))
+        };
+        let verify = |name: &str| lookup(&["rev-parse", "--verify", "--quiet", name]);
+        if verify("HEAD")?.is_none() {
+            return Some(Value::Null);
+        }
+        let head = lookup(&["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"])?;
+        for name in head.as_deref().into_iter().chain([
+            "refs/remotes/origin/main",
+            "refs/remotes/origin/master",
+            "refs/heads/main",
+            "refs/heads/master",
+        ]) {
+            if !name.starts_with("refs/") || verify(name)?.is_none() {
+                continue;
+            }
+            let Some(base) = lookup(&["merge-base", "HEAD", name])? else {
+                return Some(Value::Null);
+            };
+            if base.is_empty() || !base.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return None;
+            }
+            let (a, d) = self.diff(&[&base, "HEAD"])?;
+            return Some(json!({"additions":a,"deletions":d}));
+        }
+        Some(Value::Null)
+    }
+
     pub fn changes(&self) -> Option<(u64, u64)> {
-        let (a, b) = self.diff(false)?;
-        let (c, d) = self.diff(true)?;
+        let (a, b) = self.diff(&[])?;
+        let (c, d) = self.diff(&["--cached"])?;
         Some((a.checked_add(c)?, b.checked_add(d)?))
     }
 }
@@ -210,6 +170,87 @@ fn filter_overrides(output: &str) -> Option<Vec<String>> {
     Some(args)
 }
 
+use serde_json::{Value, json};
+#[derive(Clone, Copy, Debug)]
+pub enum Query {
+    Branch,
+    Changes,
+    Committed,
+}
+
+pub fn lookup(cwd: &Path, query: Query, stop: &AtomicBool, deadline: Instant) -> Option<Value> {
+    let redirected = ["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"]
+        .iter()
+        .any(|k| std::env::var_os(k).is_some());
+    if !redirected
+        && let Ok(dir) = cwd.canonicalize()
+        && !dir.ancestors().any(|dir| {
+            [".git", "HEAD"]
+                .iter()
+                .any(|m| dir.join(m).symlink_metadata().is_ok())
+        })
+    {
+        return Some(Value::Null);
+    }
+    let bin = process::executable("git")?;
+    let git = Git {
+        bin: &bin,
+        cwd,
+        stop,
+        deadline,
+    };
+    match query {
+        Query::Branch => git.branch().map(Value::String),
+        Query::Changes => git
+            .changes()
+            .map(|(a, d)| json!({"additions":a,"deletions":d})),
+        Query::Committed => git.committed(),
+    }
+}
+
+pub fn pull_request(
+    cwd: &Path,
+    branch: &str,
+    stop: &AtomicBool,
+    deadline: Instant,
+) -> Option<Value> {
+    let mut cmd = Command::new(process::executable("gh")?);
+    cmd.args(["pr", "view", "--json", "number,state", "--", branch])
+        .current_dir(cwd)
+        .env("GH_PROMPT_DISABLED", "1")
+        .env("GH_NO_UPDATE_NOTIFIER", "1")
+        .env("GIT_OPTIONAL_LOCKS", "0")
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .env("GIT_ALLOW_PROTOCOL", "")
+        .env("GIT_NO_LAZY_FETCH", "1");
+    let base = std::env::var("GIT_CONFIG_COUNT")
+        .ok()
+        .and_then(|s| s.parse::<u32>().ok())
+        .unwrap_or(0);
+    for (i, pair) in HARDEN.as_chunks::<2>().0.iter().enumerate() {
+        let (key, value) = pair[1].split_once('=')?;
+        let index = base.checked_add(i as u32)?;
+        cmd.env(format!("GIT_CONFIG_KEY_{index}"), key)
+            .env(format!("GIT_CONFIG_VALUE_{index}"), value);
+    }
+    cmd.env(
+        "GIT_CONFIG_COUNT",
+        base.checked_add((HARDEN.len() / 2) as u32)?.to_string(),
+    );
+    let answer = process::run(cmd, None, stop, deadline)?;
+    match answer.status? {
+        1 if answer.stderr.contains("no pull requests found") => Some(Value::Null),
+        0 => {
+            let pr: Value = serde_json::from_str(&answer.stdout).ok()?;
+            Some(if pr["state"] == "OPEN" && pr["number"].is_number() {
+                pr["number"].clone()
+            } else {
+                Value::Null
+            })
+        }
+        _ => None,
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;

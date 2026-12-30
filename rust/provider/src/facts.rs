@@ -1,5 +1,10 @@
-use crate::background::{Background, Fact, Query};
+use crate::{
+    background::Background,
+    git::{self, Query},
+    memory, process, snapshot, width,
+};
 use serde_json::{Value, json};
+use std::{collections::HashMap, process::Command, time::Duration};
 use std::{
     collections::VecDeque,
     hash::{DefaultHasher, Hash, Hasher},
@@ -9,7 +14,7 @@ use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 #[derive(Default)]
 pub(crate) struct Live {
-    git: Background,
+    bg: Background,
     first_seen: VecDeque<(String, String)>,
 }
 
@@ -31,34 +36,125 @@ impl Live {
 
     pub fn read(&mut self, settings: &Value, snapshot: &Value, now: OffsetDateTime) -> Value {
         let thread = &snapshot["thread"];
-        let cwd = thread["workspace"]["cwd"].as_str().map(Path::new);
-        let mut hash = DefaultHasher::new();
-        snapshot.hash(&mut hash);
-        let revision = hash.finish();
+        let cwd = thread["workspace"]["cwd"]
+            .as_str()
+            .map(Path::new)
+            .filter(|p| p.is_absolute());
         let id = thread["id"].as_str().unwrap_or("unknown");
-        let mut facts = json!({"local":{"startedAt":self.started(id,now)},"git":{}});
-        let kinds = settings["lines"]
+        let mut facts = json!({"local":{"startedAt":self.started(id,now)},"git":{},"commands":{}});
+        let items = settings["lines"]
             .as_array()
             .unwrap()
             .iter()
-            .flat_map(|row| row.as_array().unwrap())
-            .filter_map(|widget| widget["type"].as_str());
-        if kinds.clone().any(|k| k == "git-branch") {
-            match self.git.get(cwd, Query::Branch, revision) {
-                Some(Fact::Branch(name)) => facts["git"]["branch"] = Value::String(name),
-                Some(Fact::Outside) => facts["git"]["branch"] = Value::Null,
-                _ => {}
-            }
+            .flat_map(|row| row.as_array().unwrap());
+        let needs = |name: &str| items.clone().any(|item| item["type"] == name);
+        let commands = needs("custom-command");
+        if needs("free-memory") {
+            facts["memory"] = memory::read(&mut self.bg).unwrap_or_default();
         }
-        if kinds.clone().any(|k| k == "git-changes") {
-            match self.git.get(cwd, Query::Changes, revision) {
-                Some(Fact::Changes(a, d)) => {
-                    facts["git"]["changes"] = json!({"additions":a,"deletions":d})
+        if needs("terminal-width") || settings["flexMode"] != "full" {
+            facts["width"] = json!(width::read(&mut self.bg, cwd));
+        }
+        let Some(cwd) = cwd else {
+            facts["git"] = json!({"branch":null,"changes":null});
+            return facts;
+        };
+        if (needs("git-root-dir") || commands)
+            && let Some(root) = cwd.ancestors().find(|p| p.join(".git").exists())
+        {
+            facts["local"]["projectRoot"] = json!(root);
+        }
+        let mut hash = DefaultHasher::new();
+        snapshot.hash(&mut hash);
+        let revision = hash.finish();
+        let mut query = |kind: Query| {
+            let folder = cwd.to_owned();
+            self.bg.get(
+                format!("{kind:?}:{}", cwd.display()),
+                Duration::from_secs(5),
+                revision,
+                move |stop, deadline| git::lookup(&folder, kind, stop, deadline),
+            )
+        };
+        if needs("git-changes")
+            && let Some(changes) = query(Query::Changes)
+        {
+            facts["git"]["changes"] = changes;
+        }
+        if commands && let Some(changes) = query(Query::Committed) {
+            facts["local"]["changes"] = changes;
+        }
+        if (commands || needs("git-branch") || needs("git-review"))
+            && let Some(branch) = query(Query::Branch)
+        {
+            if (commands || needs("git-review"))
+                && let Some(name) = branch
+                    .as_str()
+                    .filter(|s| *s != "no git" && !s.starts_with('('))
+            {
+                facts["local"]["branch"] = branch.clone();
+                let name = name.to_owned();
+                let folder = cwd.to_owned();
+                if let Some(pr) = self.bg.sample(
+                    json!(["pr", cwd, name]).to_string(),
+                    Duration::from_secs(60),
+                    move |stop, deadline| git::pull_request(&folder, &name, stop, deadline),
+                ) {
+                    facts["local"]["pr"] = pr;
                 }
-                Some(Fact::Outside) => facts["git"]["changes"] = Value::Null,
-                _ => {}
+            }
+            facts["git"]["branch"] = branch;
+        }
+        if commands {
+            facts["local"]["hostname"] = json!(sysinfo::System::host_name().ok());
+            let mut payload = snapshot::payload(snapshot, &facts["local"]);
+            if facts["width"].is_number() {
+                payload["terminal_width"] = facts["width"].clone();
+            }
+            let input = payload.to_string();
+            let mut answers = HashMap::new();
+            for item in items.filter(|item| item["type"] == "custom-command") {
+                let Some(cmd) = item["commandPath"].as_str().filter(|s| !s.is_empty()) else {
+                    continue;
+                };
+                let Some(widget) = item["id"].as_str() else {
+                    continue;
+                };
+                let answer=answers.entry(cmd).or_insert_with(||{
+                    let refresh=item["refreshMs"].as_u64().map(|ms|ms.clamp(1000,86400000));
+                    let ttl=Duration::from_millis(refresh.unwrap_or(60000));
+                    let folder=cwd.to_owned();
+                    let script=cmd.to_owned();
+                    let input=input.clone();
+                    self.bg.get(json!(["command",id,cwd,cmd]).to_string(),ttl,if refresh.is_none(){revision}else{0},move|stop,deadline|{
+                        let mut shell=shell(&script);
+                        shell.current_dir(folder);
+                        Some(match process::execute(shell,Some(input),stop,deadline){
+                            Ok(answer)=>json!({"status":answer.status,"signal":answer.signal,"stdout":answer.stdout}),
+                            Err(code)=>json!({"errorCode":code}),
+                        })
+                    }).unwrap_or_default()
+                });
+                facts["commands"][widget] = answer.clone();
             }
         }
         facts
+    }
+}
+
+fn shell(script: &str) -> Command {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let mut cmd = Command::new("cmd.exe");
+        cmd.args(["/d", "/s", "/c"])
+            .raw_arg(format!("\"{script}\""));
+        cmd
+    }
+    #[cfg(not(windows))]
+    {
+        let mut cmd = Command::new("/bin/sh");
+        cmd.arg("-c").arg(script);
+        cmd
     }
 }

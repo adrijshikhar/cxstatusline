@@ -5,11 +5,15 @@ mod background;
 mod facts;
 mod git;
 pub mod layout;
+mod memory;
+mod process;
+pub mod provider;
 pub mod render;
 pub mod settings;
 pub mod snapshot;
 mod text;
 pub mod tree;
+mod width;
 
 use serde_json::Value;
 use std::collections::{HashSet, VecDeque};
@@ -34,6 +38,9 @@ impl Footer {
         let id = snapshot["thread"]["id"]
             .as_str()
             .filter(|id| *id != "unknown");
+        if std::env::var_os("HOME").is_none_or(|p| p.is_empty()) {
+            return self.resolve(id,Err("cxstatusline provider: footer failed: HOME is not set; cannot resolve cxstatusline paths"));
+        }
         let result = catch_unwind(AssertUnwindSafe(|| {
             let settings = self.settings.read();
             let now = time::OffsetDateTime::now_utc();
@@ -66,7 +73,7 @@ impl Footer {
                     .iter()
                     .find(|(key, _)| Some(key.as_str()) == id)
                     .map(|(_, tree)| tree.clone())
-                    .unwrap_or_else(|| tree::to_tree(&[FAILED.to_owned()]).to_string())
+                    .unwrap_or_else(|| Value::from(FAILED).to_string())
             }
         }
     }
@@ -79,7 +86,7 @@ mod tests {
     #[test]
     fn recover_only_within_a_known_thread_and_only_after_a_good_render() {
         let mut f = Footer::default();
-        let fallback = tree::to_tree(&[FAILED.to_owned()]).to_string();
+        let fallback = Value::from(FAILED).to_string();
         assert_eq!(f.resolve(Some("a"), Err("one")), fallback);
         f.resolve(Some("a"), Ok("first".into()));
         assert_eq!(f.resolve(Some("b"), Err("one")), fallback);

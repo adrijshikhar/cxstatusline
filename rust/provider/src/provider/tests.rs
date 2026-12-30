@@ -1,5 +1,14 @@
 use super::*;
 use std::io::BufReader;
+fn serve(input: impl BufRead, output: &mut Vec<u8>) -> io::Result<()> {
+    let mut footer = Footer::default();
+    read_requests(input, |line| {
+        if let Some(reply) = answer(&String::from_utf8_lossy(&line), &mut footer) {
+            writeln!(output, "{reply}").unwrap();
+        }
+        true
+    })
+}
 
 #[test]
 fn ignores_non_requests_and_an_unterminated_last_line() {
