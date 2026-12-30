@@ -1,4 +1,5 @@
 //! Speed state belongs to one renderer. A single sample feeds every speed widget.
+use crate::widgets::Kind;
 use serde_json::Value;
 use std::collections::VecDeque;
 
@@ -28,7 +29,7 @@ pub(super) struct Session {
 }
 
 impl Session {
-    pub fn rate(&self, kind: &str, window: i64) -> Option<f64> {
+    pub fn rate(&self, kind: Kind, window: i64) -> Option<f64> {
         let counts = if window > 0 {
             let current = *self.samples.back()?;
             let start = *self
@@ -44,9 +45,10 @@ impl Session {
             self.active
         };
         let value = match kind {
-            "input-speed" => counts.input,
-            "output-speed" => counts.output,
-            _ => counts.input + counts.output,
+            Kind::InputSpeed => counts.input,
+            Kind::OutputSpeed => counts.output,
+            Kind::TotalSpeed => counts.input + counts.output,
+            _ => return None,
         };
         (counts.ms > 0 && value > 0.).then(|| value * 1000. / counts.ms as f64)
     }
@@ -123,8 +125,8 @@ fn isolate_threads_and_ignore_idle_gaps() {
     history.record(&sample(2, 300), 1000);
     history.record(&sample(1, 100), 20000);
     let s = history.record(&sample(1, 200), 22000).unwrap();
-    assert_eq!(s.rate("output-speed", 0), Some(50.));
-    assert_eq!(s.rate("output-speed", 1), None);
+    assert_eq!(s.rate(Kind::OutputSpeed, 0), Some(50.));
+    assert_eq!(s.rate(Kind::OutputSpeed, 1), None);
     for id in 3..250 {
         history.record(&sample(id, 0), 23000);
     }
@@ -133,7 +135,7 @@ fn isolate_threads_and_ignore_idle_gaps() {
         history
             .record(&sample(1, 300), 25000)
             .unwrap()
-            .rate("output-speed", 0),
+            .rate(Kind::OutputSpeed, 0),
         None
     );
 }

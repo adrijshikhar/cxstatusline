@@ -58,15 +58,7 @@ impl Renderer {
     ) -> Vec<Vec<layout::Rendered>> {
         let now = (clock.unix_timestamp_nanos() / 1_000_000) as i64;
         let rows = settings["lines"].as_array().expect("validated settings");
-        let track = rows
-            .iter()
-            .flat_map(|row| row.as_array().into_iter().flatten())
-            .any(|w| {
-                matches!(
-                    w["type"].as_str(),
-                    Some("input-speed" | "output-speed" | "total-speed")
-                )
-            });
+        let track = crate::widgets::items(settings).any(|(kind, _)| kind.is_speed());
         let speed = if track {
             self.history.record(payload, now)
         } else {
