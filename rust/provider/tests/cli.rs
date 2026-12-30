@@ -6,8 +6,13 @@ use std::{
 };
 
 fn run(home: &Path, args: &[&str], input: &str) -> Output {
+    run_with_env(home, args, input, &[])
+}
+
+fn run_with_env(home: &Path, args: &[&str], input: &str, vars: &[(&str, &str)]) -> Output {
     let mut child = Command::new(env!("CARGO_BIN_EXE_cxstatusline"))
         .env_clear()
+        .envs(vars.iter().copied())
         .env("HOME", home)
         .env("PATH", home)
         .current_dir(home)
@@ -232,4 +237,59 @@ fn import_drops_dormant_commands_and_still_requires_explicit_consent() {
     assert!(!result.status.success());
     assert!(String::from_utf8_lossy(&result.stderr).contains("requires confirmation"));
     assert_eq!(before, fs::read(saved).unwrap());
+}
+
+#[test]
+fn render_emits_only_generated_directory_links_and_closes_them_after_clipping() {
+    use serde_json::json;
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join(".config/cxstatusline");
+    fs::create_dir_all(&config).unwrap();
+    let render = |root: &str, cwd: &str, mode: &str, width: &str| {
+        let settings = json!({"version":3,"colorLevel":0,"lines":[[
+            {"type":"git-root-dir","id":"g","metadata":{"linkToIDE":mode}},
+            {"type":"current-working-dir","id":"c","metadata":{"linkTo":"file"}}
+        ]]});
+        fs::write(config.join("settings.json"), settings.to_string()).unwrap();
+        let input = json!({"payload_version":1,"session":{"project_root":root,"cwd":cwd}});
+        let result = run_with_env(
+            home.path(),
+            &["render"],
+            &input.to_string(),
+            &[("CXSTATUSLINE_WIDTH", width)],
+        );
+        assert!(result.status.success());
+        String::from_utf8(result.stdout).unwrap()
+    };
+    let close = "\x1b]8;;\x1b\\";
+    for mode in ["vscode", "cursor", "zed"] {
+        let row = render("/a b/c#d", "/tmp/?", mode, "120");
+        assert!(
+            row.contains(&format!(
+                "\x1b]8;;{mode}://file/a%20b/c%23d\x1b\\c#d{close}"
+            )),
+            "{row:?}"
+        );
+        assert!(row.contains("\x1b]8;;file:///tmp/%3F\x1b\\"), "{row:?}");
+        assert_eq!(row.matches(close).count(), 2);
+    }
+    let clipped = render("/repository", "/tmp", "zed", "12");
+    assert_eq!(
+        clipped,
+        format!("\x1b]8;;zed://file/repository\x1b\\rep...{close}\n")
+    );
+    for mode in ["javascript", "file", "cursor\x1b]52;c;bad\x07"] {
+        let row = render(
+            "/folder",
+            "relative\x02\x1b]8;;bad\x07text\x1b]8;;\x07\x03",
+            mode,
+            "120",
+        );
+        assert!(!row.contains(['\x1b', '\x02', '\x03']), "{row:?}");
+        assert!(!row.contains("bad"));
+    }
+    // Empty root text cannot donate its URL to a later visible directory.
+    let row = render("/", "/tmp", "cursor", "120");
+    assert!(!row.contains("cursor:"));
+    assert!(row.contains("file:///tmp"));
 }

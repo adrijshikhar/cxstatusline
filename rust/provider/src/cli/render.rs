@@ -2,7 +2,7 @@ use super::{cache, home, payload};
 use crate::{
     git::{self, Query},
     render::Renderer,
-    settings, text,
+    settings,
     widgets::{self, Kind},
 };
 use serde_json::{Value, json};
@@ -119,7 +119,7 @@ fn format(input: &str) -> Result<String, String> {
     let lines = Renderer::default().ansi(&settings, &payload, &facts, OffsetDateTime::now_utc());
     let mut out = String::new();
     for line in lines {
-        text::sanitize(&mut out, &line, true, false);
+        out.push_str(&line);
         out.push('\n');
     }
     Ok(out)

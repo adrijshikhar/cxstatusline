@@ -158,6 +158,27 @@ mod tests {
     }
 
     #[test]
+    fn provider_keeps_directory_links_plain() {
+        let settings = json!({"lines":[[
+            {"type":"git-root-dir","metadata":{"linkToIDE":"vscode"}},
+            {"type":"current-working-dir","metadata":{"linkTo":"file"}}
+        ]]});
+        let tree = Renderer::default()
+            .draw(
+                &settings,
+                &json!({"thread":{"workspace":{"cwd":"/work/dir"}}}),
+                &json!({"local":{"projectRoot":"/work/repo"}}),
+                OffsetDateTime::UNIX_EPOCH,
+            )
+            .to_string();
+        assert!(
+            tree.contains("repo") && tree.contains("/work/dir"),
+            "{tree}"
+        );
+        assert!(!tree.contains("://") && !tree.contains("\\u001b"), "{tree}");
+    }
+
+    #[test]
     fn drops_terminal_commands_and_never_inserts_a_spacer() {
         let name = "A\x1b]52;c;secret\x07B\u{9d}title\u{9c}C\x1b[2J\tD\x01\n\x1b[31mE\x1b[0m";
         assert_eq!(

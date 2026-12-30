@@ -36,19 +36,25 @@ impl Context<'_> {
         Rendered {
             text: w.text().unwrap_or_default(),
             default_color: kind.color(),
-            link: if kind == Kind::CurrentWorkingDir {
-                w.meta["linkTo"].as_str().and_then(|mode| {
-                    super::directory::link(self.payload["session"]["cwd"].as_str()?, mode)
-                })
-            } else {
-                None
-            },
+            link: w.link(),
             styled: kind == Kind::CustomCommand && item["preserveColors"] == true,
         }
     }
 }
 
 impl Widget<'_> {
+    fn link(&self) -> Option<String> {
+        let (field, mode) = match self.kind {
+            Kind::CurrentWorkingDir => ("cwd", self.meta["linkTo"].as_str()?),
+            Kind::GitRootDir => ("project_root", self.meta["linkToIDE"].as_str()?),
+            _ => return None,
+        };
+        if self.kind == Kind::GitRootDir && mode == "file" {
+            return None;
+        }
+        super::directory::link(self.ctx.payload["session"][field].as_str()?, mode)
+    }
+
     fn text(&self) -> Option<String> {
         use Kind::*;
         match self.kind {

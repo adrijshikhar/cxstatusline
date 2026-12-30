@@ -56,6 +56,7 @@ struct Element<'a> {
     item: &'a Value,
     text: String,
     color: &'a str,
+    link: Option<&'a str>,
     styled: bool,
     merge: bool,
 }
@@ -149,6 +150,7 @@ fn prepare<'a>(
                     item,
                     text,
                     color,
+                    link: widget.link.as_deref(),
                     styled: widget.styled,
                     merge: item["merge"] == true || item["merge"] == "no-padding",
                 });
@@ -161,32 +163,28 @@ fn prepare<'a>(
         .collect()
 }
 
-// Only markers inserted after sanitization survive to this point. Expand them after
-// clipping and gradients so a truncated link cannot leak into the next prompt.
-fn links(text: &str, row: &[Rendered]) -> String {
-    let mut urls = row.iter().filter_map(|w| w.link.as_deref());
+// Sanitize the finished row before inserting trusted directory URLs. Widget input
+// was stripped of markers before layout. Only visible elements have link slots.
+fn terminal_line(text: &str, row: &[Element]) -> String {
+    let mut urls = row.iter().filter_map(|e| e.link);
     let mut out = String::new();
     let close = "\x1b]8;;\x1b\\";
     let mut open = false;
-    for ch in text.chars() {
-        match ch {
-            '\x02' => {
-                if let Some(url) = urls.next()
-                    && !url.chars().any(char::is_control)
-                {
-                    out.push_str(&format!("\x1b]8;;{url}\x1b\\"));
-                    open = true;
-                }
+    for chunk in text.split_inclusive(['\x02', '\x03']) {
+        text::sanitize(&mut out, chunk, true, false);
+        if chunk.ends_with('\x02') {
+            if let Some(url) = urls.next()
+                && !url.chars().any(char::is_control)
+            {
+                out.push_str(&format!("\x1b]8;;{url}\x1b\\"));
+                open = true;
             }
-            '\x03' => {
-                if open {
-                    out.push_str(close);
-                    open = false;
-                }
-            }
-            _ => out.push(ch),
+        } else if chunk.ends_with('\x03') && open {
+            out.push_str(close);
+            open = false;
         }
     }
+    // A clipped row can lose its closing marker.
     if open {
         out.push_str(close);
     }
@@ -440,7 +438,7 @@ pub(crate) fn ansi(
         || (mode == "full-until-compact"
             && context_used.unwrap_or(0.0)
                 >= settings["compactThreshold"].as_f64().unwrap_or(60.0) / 100.0);
-    for (mut text, row) in output.into_iter().zip(lines) {
+    for (mut text, row) in output.into_iter().zip(&elements) {
         if let Some(cols) = width.filter(|cols| *cols > 0) {
             text = fit(
                 text,
@@ -461,10 +459,11 @@ pub(crate) fn ansi(
             if level > 0 {
                 text.insert_str(0, "\x1b[0m");
             }
-            if !provider && text.contains('\x02') {
-                text = links(&text, row);
-            }
-            rows.push(text)
+            rows.push(if provider {
+                text
+            } else {
+                terminal_line(&text, row)
+            })
         }
     }
     if rows.is_empty() {
