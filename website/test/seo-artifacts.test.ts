@@ -111,7 +111,7 @@ describe("SEO Artifacts and Discovery Verification", () => {
     expect(html).toContain('<script type="application/ld+json"');
     expect(html).toContain('"@type":"SoftwareApplication"');
     expect(html).toContain('"name":"cxstatusline"');
-    expect(html).toContain('"operatingSystem":"macOS, Linux"');
+    expect(html).toContain('"operatingSystem":"macOS, Linux, Windows"');
     expect(html).toContain('"@type":"WebSite"');
 
     // Refined H1
