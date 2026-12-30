@@ -4,7 +4,7 @@ Use the [review skill](../.agents/skills/pr-review/SKILL.md) from a trusted chec
 
 ## Run a review
 
-Run from the trusted root after `bun install --frozen-lockfile`. Point `target` at the exact candidate branch and commit. Preflight examines committed changes only. Choose one preflight command.
+Run from the trusted root after `bun install --frozen-lockfile`. For Rust changes, [install the pinned skills](#rust-guidance-and-refresh) in this checkout first. Point `target` at the exact candidate branch and commit. Preflight examines committed changes only. Choose one preflight command.
 
 ```sh
 target=/path/to/candidate
@@ -100,9 +100,20 @@ Apply the first matching verdict.
 
 ## Rust guidance and refresh
 
-The [pins](review/rust-skills.json) cover [actionbook](https://github.com/actionbook/rust-skills) `skills/rust-router/SKILL.md` and [leonardomso](https://github.com/leonardomso/rust-skills) `SKILL.md` with `rules/*.md`. Use the pinned files under `~/.agents/skills/{rust-router,rust-skills}` or `~/.codex/skills/`. Trace ownership and lifetime constraints through the router, then cite relevant rule IDs from the catalogue. Explain the effect on this implementation. A missing or mismatched set makes Rust coverage partial.
+From each trusted checkout, run this setup command before the first Rust review and again after a [pin change](review/rust-skills.json).
 
-The [read-only drift check](../.github/workflows/rust-skills-drift.yml) compares both public branch tips each Monday or on manual dispatch. On drift, inspect both revisions and changes to referenced rules before trusting new instructions. Review updates separately. Copy the approved router directory and catalogue into the skill root without running upstream installers. From each approved skill directory, compute the digest with the following command. Update the commit and digest together, re-run preflight, test a missing rule and replay calibration before accepting a refresh.
+```sh
+bun run scripts/review.ts install-skills
+```
+
+The installer verifies both digests and fetches missing files from the pinned revisions. Matching installs need no network access. Git ignores both destinations under this checkout’s `.agents/skills/` directory.
+
+- [actionbook](https://github.com/actionbook/rust-skills) supplies `rust-router/SKILL.md`.
+- [leonardomso](https://github.com/leonardomso/rust-skills) supplies `rust-skills/SKILL.md` and `rust-skills/rules/*.md`.
+
+Reviews never download skills or use global copies. If either set is missing or mismatched, Rust coverage is partial. The installer refuses to overwrite conflicting files, unexpected rules or symlinks. Inspect and move the stale directory or conflicting entry aside, rerun `install-skills` and repeat preflight. Trace ownership and lifetime constraints through the router, then cite relevant rule IDs from the catalogue and explain their effect on the change.
+
+The [read-only drift check](../.github/workflows/rust-skills-drift.yml) compares both public branch tips each Monday or on manual dispatch. On drift, inspect both revisions and changes to referenced rules before trusting new instructions. Review updates separately. Compute the digest below from `skills/rust-router/` in the reviewed actionbook revision and the root of the reviewed leonardomso revision. Update each commit and digest together, reinstall, repeat preflight, test a missing rule and replay calibration.
 
 ```sh
 bun -e 'const fs=require("node:fs"), sha=x=>new Bun.CryptoHasher("sha256").update(x).digest("hex")
