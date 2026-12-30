@@ -1,6 +1,7 @@
 //! A renderer only consumes supplied values. All process and filesystem access lives outside.
 mod format;
 mod speed;
+mod timestamp;
 mod widgets;
 
 use crate::{layout, snapshot};

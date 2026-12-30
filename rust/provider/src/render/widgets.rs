@@ -325,7 +325,12 @@ impl Context<'_> {
                     _ => "Ctx Used: ",
                 };
                 let pct = if inverse { 1. - used } else { used }.clamp(0., 1.) * 100.;
-                label(prefix, &percent(pct, 1))
+                let value = match mode {
+                    "slider" => format!("{} {}", bar(mode, pct, None), percent(pct, 1)),
+                    "slider-only" => bar(mode, pct, None),
+                    _ => percent(pct, 1),
+                };
+                label(prefix, &value)
             }
             "tokens-input" | "tokens-output" | "tokens-cached" | "tokens-total" => {
                 let (prefix, count) = match kind {
@@ -391,10 +396,12 @@ impl Context<'_> {
                         "progress" | "progress-short" | "line" | "slider" | "slider-only"
                     )
                 {
-                    return Some(label(
-                        &format!("{title} Reset: "),
-                        &duration(left?, flag("compact"), weekly && !flag("hours")),
-                    ));
+                    let value = if flag("absolute") {
+                        super::timestamp::absolute(timestamp(&limit["resets_at"])?, meta)?
+                    } else {
+                        duration(left?, flag("compact"), weekly && !flag("hours"))
+                    };
+                    return Some(label(&format!("{title} Reset: "), &value));
                 }
                 let elapsed = left.map(|ms| 100. - ms as f64 / span * 100.);
                 let value = if reset {
@@ -403,10 +410,14 @@ impl Context<'_> {
                     limit["used"].as_f64()? * 100.
                 };
                 let pct = if flag("invert") { 100. - value } else { value }.clamp(0., 100.);
-                let graphic = bar(mode, pct, if flag("cursor") { elapsed } else { None });
+                let cursor = elapsed
+                    .filter(|_| flag("cursor"))
+                    .map(|p| if flag("invert") { 100. - p } else { p });
+                let graphic = bar(mode, pct, cursor);
                 let text = match mode {
                     "slider-only" => graphic,
-                    "progress" | "progress-short" | "line" | "slider" => {
+                    "progress" | "progress-short" => format!("[{graphic}] {}", percent(pct, 1)),
+                    "line" | "slider" => {
                         format!("{graphic} {}", percent(pct, 1))
                     }
                     _ => percent(pct, 1),
