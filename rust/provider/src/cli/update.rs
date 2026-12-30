@@ -44,6 +44,10 @@ fn install(cmd: &str, args: &[&str], error: &str) -> bool {
         eprintln!("{error}. {cmd} was not found on PATH.");
         return false;
     };
+    execute(&program, args, error)
+}
+
+fn execute(program: &Path, args: &[&str], error: &str) -> bool {
     let answer = Command::new(program).args(args).output();
     let message = match answer {
         Ok(out) if out.status.success() => return true,
@@ -129,6 +133,60 @@ fn verify(binary: &Path, tag: &str, active: bool) -> bool {
             .is_ok_and(|status| status.success())
 }
 
+// Resolve the real cellar even when invoked through a Homebrew symlink.
+// The stable opt link must point at this installation before the upgrade.
+#[cfg(unix)]
+fn native(binary: &Path, tag: &str, active: bool) -> Option<bool> {
+    let parent = binary.parent()?;
+    let cellar = parent.parent()?.parent()?;
+    if cellar.ends_with("Cellar/cxstatusline") && binary.ends_with("bin/cxstatusline") {
+        let prefix = cellar.parent()?.parent()?;
+        let entry = prefix.join("opt/cxstatusline/bin/cxstatusline");
+        if entry.canonicalize().as_deref().ok() != Some(binary) {
+            eprintln!(
+                "Homebrew's active cxstatusline differs from this copy. Check brew info adrijshikhar/tap/cxstatusline."
+            );
+            return Some(false);
+        }
+        let brew = prefix.join("bin/brew");
+        if process::executable("brew")
+            .and_then(|file| file.canonicalize().ok())
+            .is_none_or(|found| brew.canonicalize().ok() != Some(found))
+        {
+            eprintln!("Place this installation's Homebrew on PATH before updating.");
+            return Some(false);
+        }
+        println!("Updating cxstatusline via Homebrew...");
+        return Some(
+            execute(
+                &brew,
+                &["upgrade", "adrijshikhar/tap/cxstatusline"],
+                "Failed to update with Homebrew",
+            ) && verify(&entry, tag, active),
+        );
+    }
+    if crate::home()?
+        .join(".local/bin/cxstatusline")
+        .canonicalize()
+        .as_deref()
+        .ok()
+        != Some(binary)
+        || !parent.join(".cxstatusline.sha256").is_file()
+    {
+        return None;
+    }
+    println!("Updating cxstatusline from the verified release archive...");
+    // Execute our bundled installer, never a newly downloaded shell script.
+    let installer = include_str!("../../../../website/public/install.sh");
+    Some(
+        execute(
+            Path::new("/bin/sh"),
+            &["-c", installer, "install.sh", &format!("v{tag}")],
+            "Failed to install standalone release",
+        ) && verify(binary, tag, active),
+    )
+}
+
 pub(super) fn run(flags: &[String]) -> i32 {
     if flags
         .iter()
@@ -169,7 +227,10 @@ pub(super) fn run(flags: &[String]) -> i32 {
         );
         return 0;
     }
-    let binary = env::current_exe().unwrap_or_default();
+    let Ok(binary) = env::current_exe().and_then(fs::canonicalize) else {
+        eprintln!("Could not locate this installation.");
+        return 1;
+    };
     let active = match crate::management::active() {
         Ok(active) => active,
         Err(e) => {
@@ -179,12 +240,30 @@ pub(super) fn run(flags: &[String]) -> i32 {
             return 1;
         }
     };
+    #[cfg(unix)]
+    if let Some(updated) = native(&binary, &tag, active) {
+        if !updated {
+            return 1;
+        }
+        println!("Successfully updated cxstatusline to {tag}.");
+        return 0;
+    }
     if let Some(dir) = project(&binary) {
         if checkout(dir) != 0 || !verify(&binary, &tag, active) {
             return 1;
         }
         println!("Successfully updated cxstatusline from git checkout.");
         return 0;
+    }
+    if !binary
+        .ancestors()
+        .nth(4)
+        .is_some_and(|dir| dir.ends_with("node_modules/cxstatusline"))
+    {
+        eprintln!(
+            "Unmanaged copy. Download and verify the standalone archive at https://github.com/adrijshikhar/cxstatusline/releases/tag/v{tag}, replace this executable, then run cxstatusline install if your footer was active."
+        );
+        return 1;
     }
     let path = binary.to_string_lossy();
     let (cmd, action) = if path.contains(".bun") {

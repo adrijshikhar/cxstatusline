@@ -151,8 +151,11 @@ fn update_verifies_the_requested_binary_after_running_the_installer() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join(format!(".{manager}"));
         fs::create_dir(&root).unwrap();
-        let exe = root.join("cxstatusline");
+        let path = "node_modules/cxstatusline/dist/bin/platform/cxstatusline";
+        let exe = root.join(path);
+        fs::create_dir_all(exe.parent().unwrap()).unwrap();
         fs::copy(env!("CARGO_BIN_EXE_cxstatusline"), &exe).unwrap();
+        std::os::unix::fs::symlink(path, root.join("cxstatusline")).unwrap();
         let script = |name: &str, body: &str| {
             let path = root.join(name);
             fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
@@ -175,7 +178,12 @@ fn update_verifies_the_requested_binary_after_running_the_installer() {
         let stale = update();
         assert!(!stale.status.success());
         assert!(String::from_utf8_lossy(&stale.stderr).contains("Could not verify"));
-        script(manager, r#"echo "$@" > args; /bin/mv new cxstatusline"#);
+        let dest = if manager == "pnpm" {
+            "cxstatusline"
+        } else {
+            path
+        };
+        script(manager, &format!(r#"echo "$@" > args; /bin/mv new {dest}"#));
         script("new", "echo cxstatusline 99.0.0");
         let result = update();
         assert!(result.status.success(), "{result:?}");

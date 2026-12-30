@@ -56,7 +56,14 @@ fn update_via_a_stable_pnpm_launcher_preserves_the_old_executable() {
     let root = dir.path().join("pnpm global");
     fs::create_dir(&root).unwrap();
     tools(&root, "pnpm");
-    let old = root.join(if cfg!(windows) { "old.exe" } else { "old" });
+    let old = root
+        .join("node_modules/cxstatusline/dist/bin/platform")
+        .join(if cfg!(windows) {
+            "cxstatusline.exe"
+        } else {
+            "cxstatusline"
+        });
+    fs::create_dir_all(old.parent().unwrap()).unwrap();
     fs::copy(env!("CARGO_BIN_EXE_cxstatusline"), &old).unwrap();
     let run = || {
         let mut cmd = Command::new(&old);

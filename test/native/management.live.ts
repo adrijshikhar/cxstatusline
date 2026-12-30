@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { version } from "../../package.json";
+import { digest, host } from "../../scripts/native-package";
 import { resolvePaths } from "../../src/paths";
 import { tmpEnv } from "../helpers";
 import { linkFakeCodex } from "./fake-launcher";
@@ -147,22 +148,91 @@ test("an interrupted import retains the previous layout and its recovery copy", 
   expect(readFileSync(previous + ".recovery", "utf8")).toBe("older");
 });
 
+function mockUpdates({ env, root }: ReturnType<typeof fixture>) {
+  writeFileSync(join(env.PATH!, "npm"), '#!/bin/sh\necho npm > "$HOME/npm-ran"\nexit 1', { mode: 0o755 });
+  writeFileSync(join(env.PATH!, "curl"), `#!/bin/sh
+set -eu
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -o) shift; output=$1 ;;
+    https://registry.npmjs.org/cxstatusline/latest) echo '{"version":"999.0.0"}'; exit ;;
+    https://github.com/adrijshikhar/cxstatusline/releases/download/v999.0.0/*)
+      /bin/cp "$HOME/\${1##*/}" "$output"; exit ;;
+  esac
+  shift
+done
+exit 1`, { mode: 0o755 });
+  return () => expect(existsSync(join(root, "npm-ran"))).toBe(false);
+}
+
+test("Homebrew uses its stable opt link and never sends standalone copies to npm", () => {
+  const machine = fixture();
+  const check = mockUpdates(machine);
+  const { invoke, root } = machine;
+  const cellar = join(root, "Cellar/cxstatusline");
+  const installed = join(cellar, version, "bin/cxstatusline");
+  const opt = join(root, "opt/cxstatusline");
+  const next = join(cellar, "999.0.0/bin/cxstatusline");
+  mkdirSync(dirname(installed), { recursive: true });
+  mkdirSync(dirname(next), { recursive: true });
+  mkdirSync(dirname(opt));
+  mkdirSync(join(root, "bin"));
+  cpSync(binary, installed);
+  cpSync(binary, join(root, "unmanaged"));
+  expect(invoke(join(root, "unmanaged"), "update").stderr).toContain("Unmanaged copy");
+  expect(invoke(installed, "update").status).toBe(1);
+  symlinkSync(join(cellar, version), opt);
+  writeFileSync(next, '#!/bin/sh\necho "cxstatusline 999.0.0"', { mode: 0o755 });
+  writeFileSync(join(root, "bin/brew"), `#!/bin/sh
+[ "$*" = "upgrade adrijshikhar/tap/cxstatusline" ] || exit 1
+/bin/rm "$HOME/opt/cxstatusline"
+/bin/ln -s "$HOME/Cellar/cxstatusline/999.0.0" "$HOME/opt/cxstatusline"`, { mode: 0o755 });
+  expect(invoke(installed, "update").status).toBe(1);
+  symlinkSync(join(root, "bin/brew"), join(machine.env.PATH!, "brew"));
+  expect(invoke(join(opt, "bin/cxstatusline"), "update").status).toBe(0);
+  expect(statSync(join(opt, "bin/cxstatusline")).ino).toBe(statSync(next).ino);
+  check();
+});
+
+function standaloneUpdate(machine: ReturnType<typeof fixture>, future: string) {
+  const { root, invoke, env } = machine;
+  const check = mockUpdates(machine);
+  for (const name of ["uname", "grep", "mkdir", "mktemp", "rm", "awk", "tar", "gzip", "od", "tr", "chmod", "cat", "mv", "shasum"]) {
+    symlinkSync(Bun.which(name, { PATH: "/usr/bin:/bin" })!, join(env.PATH!, name));
+  }
+  const archive = `cxstatusline-999.0.0-${host}.tar.gz`;
+  const packed = spawnSync("tar", ["-czf", join(root, archive), "cxstatusline"], { cwd: dirname(future) });
+  expect(packed.status).toBe(0);
+  writeFileSync(join(root, "SHA256SUMS"), digest(join(root, archive)) + "  " + archive + "\n");
+  const cli = join(root, ".local/bin/cxstatusline");
+  mkdirSync(dirname(cli), { recursive: true });
+  cpSync(binary, cli);
+  writeFileSync(join(dirname(cli), ".cxstatusline.sha256"), digest(cli) + "\n");
+  expect(invoke(cli, "update", "--check").status).toBe(0);
+  expect(digest(cli)).toBe(digest(binary));
+  const updated = invoke(cli, "update");
+  if (updated.status !== 0) throw new Error(updated.stderr);
+  expect(digest(cli)).toBe(digest(future));
+  check();
+}
+
 test("a native downgrade reuses the original executable and preserves the pre-install selection", () => {
-  const { run, invoke, root, staged, load } = fixture({ config: { tui: { status_line_provider: other } } });
+  const machine = fixture({ config: { tui: { status_line_provider: other } } });
+  const { run, invoke, root, staged, load } = machine;
   const dir = join(root, "build");
-  for (const path of ["rust/provider/src", "rust/provider/build.rs", "rust/provider/Cargo.toml", "rust/provider/Cargo.lock", "src/default-settings.json"]) {
+  for (const path of ["rust/provider/src", "rust/provider/build.rs", "rust/provider/Cargo.toml", "rust/provider/Cargo.lock", "src/default-settings.json", "website/public/install.sh"]) {
     cpSync(join(import.meta.dir, "../..", path), join(dir, path), { recursive: true });
   }
   // Compile the same sources at a synthetic future version. Keep the two Cargo
   // target folders independent so neither build can replace the other's binary.
   writeFileSync(join(dir, "package.json"), '{"version":"999.0.0"}');
   const target = join(dir, "target");
-  const built = spawnSync("cargo", ["build", "--offline", "--locked", "--manifest-path", "rust/provider/Cargo.toml", "--target-dir", target],
+  const built = spawnSync("cargo", ["build", "--offline", "--locked", "--config", "profile.dev.debug=0", "--manifest-path", "rust/provider/Cargo.toml", "--target-dir", target],
     { cwd: dir, encoding: "utf8", timeout: 180_000 });
   if (built.status !== 0) throw new Error(built.stderr || built.error?.message);
   expect(run("install", "--yes").status).toBe(0);
   const original = statSync(staged).ino;
-  expect(invoke(join(target, "debug/cxstatusline"), "--internal-update-if-active").status).toBe(0);
+  standaloneUpdate(machine, join(target, "debug/cxstatusline"));
   const newer = load().config.mcp_servers.cxstatusline.command;
   expect(newer).toContain("/999.0.0/");
   expect(run("install").status).toBe(0);
