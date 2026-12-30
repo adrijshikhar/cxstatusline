@@ -127,17 +127,62 @@ pub(super) fn copies(paths: &Paths) -> Result<Vec<PathBuf>> {
     Ok(found)
 }
 
-fn running(copies: &[PathBuf]) -> Result<bool> {
-    use sysinfo::{ProcessesToUpdate, System};
+// Restrict any signals to processes whose executable is inside a release
+// positively identified by installation.json, never to names or arguments.
+fn running(copies: &[PathBuf], signal: Option<sysinfo::Signal>) -> Result<bool> {
+    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
     let mut system = System::new().map_err(|_| "cannot inspect running programs")?;
-    if system.refresh_processes(ProcessesToUpdate::All, true) == 0 {
+    let query = ProcessRefreshKind::nothing()
+        .with_exe(UpdateKind::Always)
+        .without_tasks();
+    if system.refresh_processes_specifics(ProcessesToUpdate::All, true, query) == 0 {
         return Err("cannot inspect running programs".into());
     }
-    Ok(system
-        .processes()
-        .values()
-        .filter_map(|p| p.exe())
-        .any(|exe| copies.iter().any(|dir| exe.starts_with(dir))))
+    let mut any = false;
+    for proc in system.processes().values() {
+        let Some(exe) = proc.exe() else { continue };
+        if proc.pid().as_u32() != std::process::id()
+            && copies.iter().any(|dir| exe.starts_with(dir))
+        {
+            any = true;
+            if let Some(signal) = signal {
+                proc.kill_with(signal);
+            }
+        }
+    }
+    Ok(any)
+}
+
+// A stopped daemon can leave its updater behind. Only an explicit exit code
+// of one for daemon version identifies that case without asking for consent.
+fn stop(paths: &Paths, bin: &Path, old: &[PathBuf]) -> Result<bool> {
+    let daemon = |action: &str| {
+        let mut cmd = Command::new(bin);
+        cmd.args(["app-server", "daemon", action]);
+        process::run(cmd, None, &STOP, Instant::now() + Duration::from_secs(60))
+            .and_then(|a| a.status)
+    };
+    if daemon("version") != Some(1)
+        && !approve("Stop the patched Codex background server? This can interrupt running work.")
+    {
+        return Ok(false);
+    }
+    daemon("stop");
+    for signal in [sysinfo::Signal::Term, sysinfo::Signal::Kill] {
+        if STOP.load(std::sync::atomic::Ordering::Relaxed) || copies(paths)? != old {
+            return Ok(false);
+        }
+        if !running(old, Some(signal))? {
+            return Ok(true);
+        }
+        for _ in 0..30 {
+            std::thread::sleep(Duration::from_millis(100));
+            if !running(old, None)? {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
 }
 
 // Never infer permission to interrupt an ongoing conversation from install -y.
@@ -146,19 +191,12 @@ pub(super) fn cleanup(paths: &Paths, bin: Option<&Path>) -> Result<()> {
     if old.is_empty() {
         return Ok(());
     }
-    let leave = "old patched background server retained. Stop it with codex app-server daemon stop and retry";
-    if running(&old)? {
+    if running(&old, None)? {
         let Some(bin) = bin else {
-            return Err(leave.into());
+            return Err("Patched background server retained. Run `codex app-server daemon stop`, then `cxstatusline revert`.".into());
         };
-        if !approve("Stop the patched Codex background server? This can interrupt running work.") {
-            return Err(leave.into());
-        }
-        let mut cmd = Command::new(bin);
-        cmd.args(["app-server", "daemon", "stop"]);
-        process::execute(cmd, None, &STOP, Instant::now() + Duration::from_secs(60))?;
-        if running(&old)? {
-            return Err(leave.into());
+        if !stop(paths, bin, &old)? {
+            return Err("Patched background server retained. Once your work is finished, run `codex app-server daemon stop`, then `cxstatusline install`.".into());
         }
     }
     if old != copies(paths)? {
@@ -171,6 +209,6 @@ pub(super) fn cleanup(paths: &Paths, bin: Option<&Path>) -> Result<()> {
     for copy in old {
         fs::remove_dir_all(copy)?
     }
-    println!("Removed the old patched background server copy.");
+    println!("Successfully removed the copy of the patched Codex used by the background server.");
     Ok(())
 }

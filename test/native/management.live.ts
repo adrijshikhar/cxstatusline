@@ -165,3 +165,22 @@ test("a native downgrade reuses the original executable and preserves the pre-in
   expect(run("revert").status).toBe(0);
   expect(load().config.tui.status_line_provider).toEqual(other);
 }, 240_000);
+
+test("a stock daemon selected before retry protects both its installation and the old releases", () => {
+  const { run, paths } = fixture();
+  const daemon = join(paths.codexHome, "packages/app-server-daemon");
+  const patched = join(daemon, "releases/old");
+  const stock = join(daemon, "releases/stock");
+  const current = join(daemon, "current");
+  mkdirSync(patched, { recursive: true });
+  mkdirSync(stock);
+  writeFileSync(join(patched, "installation.json"), '{"provenance":{"cxVersion":"0.26.0"}}');
+  writeFileSync(join(stock, "installation.json"), '{"provenance":{}}');
+  symlinkSync(patched, current);
+  rmSync(current);
+  symlinkSync(stock, current);
+  expect(run("install").status).toBe(0);
+  expect(statSync(current).ino).toBe(statSync(stock).ino);
+  expect(existsSync(join(patched, "installation.json"))).toBe(true);
+  expect(existsSync(join(stock, "installation.json"))).toBe(true);
+});

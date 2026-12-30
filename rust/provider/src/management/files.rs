@@ -11,6 +11,7 @@ use std::{
 use tempfile::NamedTempFile;
 
 pub(super) struct Paths {
+    backed_up: std::cell::Cell<bool>,
     pub home: PathBuf,
     pub codex: PathBuf,
     pub config: PathBuf,
@@ -35,6 +36,7 @@ impl Paths {
         #[cfg(windows)]
         let data = location("LOCALAPPDATA", data);
         Ok(Self {
+            backed_up: std::cell::Cell::new(false),
             config: codex.join("config.toml"),
             settings: location("XDG_CONFIG_HOME", home.join(".config"))
                 .join("cxstatusline/settings.json"),
@@ -112,6 +114,9 @@ impl Paths {
     }
 
     pub fn backup(&self) -> Result<()> {
+        if self.backed_up.get() {
+            return Ok(());
+        }
         let mut folder = None;
         for file in [&self.config, &self.settings, &self.codex.join("hooks.json")] {
             let Some(bytes) = read(file)? else { continue };
@@ -128,7 +133,6 @@ impl Paths {
                     .keep();
                 #[cfg(unix)]
                 fs::set_permissions(&dir, fs::Permissions::from_mode(0o700))?;
-                println!("Backup saved in {}", dir.display());
                 folder = Some(dir);
             }
             atomic(
@@ -136,6 +140,10 @@ impl Paths {
                 &bytes,
                 None,
             )?;
+        }
+        if let Some(dir) = folder {
+            println!("Your files from before are copied to {}.", dir.display());
+            self.backed_up.set(true);
         }
         Ok(())
     }

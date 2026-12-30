@@ -1,7 +1,7 @@
 //! Manage the native footer in stock Codex.
 mod client;
-mod files;
-mod import;
+pub(crate) mod files;
+pub(crate) mod import;
 pub use import::preview;
 mod legacy;
 mod registration;
@@ -129,11 +129,20 @@ fn probe(paths: &Paths) -> Result<()> {
     Ok(())
 }
 
-fn supported(paths: &Paths, mut bin: PathBuf, yes: bool) -> Result<PathBuf> {
+fn permit_update(v: &Version, yes: bool) -> Result<()> {
+    if !yes && !approve(&format!("Codex {v} is older than {MIN}. Run codex update?")) {
+        return Err(format!("Codex {MIN} or later is required. Run `codex update`, then run `cxstatusline install` again.").into());
+    }
+    Ok(())
+}
+
+fn supported(paths: &Paths, yes: bool) -> Result<PathBuf> {
+    let mut bin = legacy::stock(paths, false)?;
     let v = version(&bin)?;
     if v < MIN {
-        if !yes && !approve(&format!("Codex {v} is older than {MIN}. Run codex update?")) {
-            return Err(format!("Codex {MIN} or later is required. Run codex update").into());
+        permit_update(&v, yes)?;
+        if STOP.load(Ordering::Relaxed) {
+            return Err("interrupted".into());
         }
         if !Command::new(&bin).arg("update").status()?.success() {
             return Err("codex update failed".into());
@@ -146,37 +155,63 @@ fn supported(paths: &Paths, mut bin: PathBuf, yes: bool) -> Result<PathBuf> {
     Ok(bin)
 }
 
-fn install(paths: &Paths, yes: bool) -> Result<()> {
-    transaction::preflight(paths)?;
-    let patched = legacy::present(paths);
-    let bin = supported(paths, legacy::stock(paths, patched)?, yes)?;
-    let before = registration::config(&mut Client::open(&bin)?, paths)?;
-    let selected = registration::selection(&before.user);
-    if !yes
-        && !selected.is_null()
-        && selected != "default"
-        && *selected != registration::ours()
-        && !approve("Replace the current status line provider with cxstatusline?")
-    {
-        if io::stdin().is_terminal() {
-            println!("Installation cancelled.");
-            return Ok(());
-        }
+fn may_replace(selected: &Value, yes: bool) -> Result<bool> {
+    if yes || selected.is_null() || selected == "default" || *selected == registration::ours() {
+        return Ok(true);
+    }
+    if !io::stdin().is_terminal() {
         return Err(
             "another status line provider is selected. Run cxstatusline install -y to replace it"
                 .into(),
         );
     }
+    if approve("Replace the current status line provider with cxstatusline?") {
+        return Ok(true);
+    }
+    println!("Installation cancelled.");
+    Ok(false)
+}
+
+fn install(paths: &Paths, yes: bool) -> Result<()> {
+    transaction::preflight(paths)?;
+    let mut agreed = None;
+    let mut update = false;
+    if legacy::present(paths) {
+        // Ask while the patched launcher still works. Codex update can replace
+        // that launcher, so only start it after restoring the stock installation.
+        let own = legacy::stock(paths, true)?;
+        let v = version(&own)?;
+        if v < MIN {
+            permit_update(&v, yes)?;
+            update = true;
+        }
+        if !yes
+            && let Ok(before) =
+                Client::open(&own).and_then(|mut c| registration::config(&mut c, paths))
+        {
+            let selected = registration::selection(&before.user);
+            if !may_replace(selected, false)? {
+                return Ok(());
+            }
+            agreed = Some(selected.clone());
+        }
+        paths.stage()?;
+        probe(paths)?;
+        legacy::undo(paths)?;
+    }
+    let bin = supported(paths, yes || update)?;
+    let before = registration::config(&mut Client::open(&bin)?, paths)?;
+    let selected = registration::selection(&before.user);
+    if !may_replace(selected, yes || agreed.as_ref() == Some(selected))? {
+        return Ok(());
+    }
     paths.stage()?;
     probe(paths)?;
-    let bin = if patched {
-        legacy::undo(paths)?;
-        supported(paths, legacy::stock(paths, false)?, yes)?
-    } else {
-        bin
-    };
     transaction::change(paths, &bin, true, selected)?;
-    println!("The footer is on. Start a new Codex conversation to see it.");
+    println!(
+        "The footer is on in {}. Start a new Codex conversation to see it.",
+        paths.config.display()
+    );
     if let Err(e) = legacy::cleanup(paths, Some(&bin)) {
         eprintln!("Warning: {e}")
     }

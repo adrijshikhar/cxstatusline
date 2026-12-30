@@ -178,7 +178,7 @@ describe.skipIf(process.platform !== "darwin" || process.arch !== "arm64")("movi
       expect(copies, "the patched Codex left no copy of its own to clean").not.toEqual([]);
       // A server that runs is never stopped unasked, and the way to do it is named.
       const asked = await install(home, "-y");
-      expect(asked).toContain("app-server daemon stop`, then `rm -rf ");
+      expect(asked).toContain("app-server daemon stop`, then `cxstatusline install`");
       expect(daemonCopies(paths)).toEqual(copies);
       await sh(home, ["codex", "app-server", "daemon", "stop"]);
       const out = await install(home, "-y");

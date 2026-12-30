@@ -9,6 +9,15 @@ use std::{
 use time::OffsetDateTime;
 
 pub fn preview(settings: &Value) -> Vec<String> {
+    preview_width(
+        settings,
+        std::env::var("COLUMNS")
+            .ok()
+            .and_then(|s| s.parse::<u16>().ok())
+            .unwrap_or(100),
+    )
+}
+pub(crate) fn preview_width(settings: &Value, width: u16) -> Vec<String> {
     let payload = json!({
         "model":{"name":"GPT-5.6","reasoning":"high"},
         "session":{"id":"01234567","thread_title":"Example","project_root":"/home/user/project","cwd":"/home/user/project/src","permissions":"workspace-write","codex_version":"0.180.0","started_at":"2026-01-01T00:00:00Z"},
@@ -16,7 +25,7 @@ pub fn preview(settings: &Value) -> Vec<String> {
         "usage":{"context_window":200000,"context_used":0.35,"input_tokens":60000,"output_tokens":10000,"cached_input_tokens":25000,
         "five_hour":{"used":0.42,"resets_at":"2026-01-01T04:00:00Z"},"weekly":{"used":0.19,"resets_at":"2026-01-06T00:00:00Z"}}
     });
-    let facts = json!({"git":{"branch":"main","changes":{"additions":12,"deletions":3}},"command":{"status":0,"stdout":"sample"},"memory":{"total":17179869184u64,"used":8589934592u64},"width":std::env::var("COLUMNS").ok().and_then(|s|s.parse::<u16>().ok()).unwrap_or(100)});
+    let facts = json!({"git":{"branch":"main","changes":{"additions":12,"deletions":3}},"command":{"status":0,"stdout":"sample"},"memory":{"total":17179869184u64,"used":8589934592u64},"width":width});
     crate::render::Renderer::default().ansi(
         settings,
         &payload,
@@ -46,7 +55,7 @@ fn text(source: &str) -> Result<String> {
     Ok(text)
 }
 
-fn parse(source: &str) -> Result<Value> {
+pub(crate) fn parse(source: &str) -> Result<Value> {
     let mut raw: Value =
         serde_json::from_str(&text(source)?).map_err(|_| "layout is not valid JSON")?;
     if raw["version"].as_f64().is_some_and(|n| n > 3.) {
