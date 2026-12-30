@@ -3,6 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync } 
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 
+import { windowsProfile } from "./home";
+
 export const stockCache = join(tmpdir(), "cxstatusline-stock-codex");
 const installs = new Map<string, Promise<string>>();
 
@@ -20,9 +22,12 @@ export async function stockCodex(version: string): Promise<string> {
 }
 
 async function npm(args: readonly string[], home: string): Promise<string> {
-  const proc = Bun.spawn(["npm", ...args], {
+  // Launch npm through Node on Windows, without a cmd.exe shim or shell quoting.
+  const node = Bun.which("node")!;
+  const npm = process.platform === "win32" ? [node, join(dirname(node), "node_modules", "npm", "bin", "npm-cli.js")] : ["npm"];
+  const proc = Bun.spawn([...npm, ...args], {
     cwd: home,
-    env: { HOME: home, PATH: process.env.PATH!, npm_config_cache: join(home, "..", "npm-cache") },
+    env: { ...windowsProfile(home), HOME: home, PATH: process.env.PATH!, npm_config_cache: join(home, "..", "npm-cache") },
     stdout: "pipe",
     stderr: "pipe",
   });
@@ -33,9 +38,15 @@ async function npm(args: readonly string[], home: string): Promise<string> {
 
 /** A broken download that reached the cache would be used by every later run. */
 async function checkRuns(binary: string, version: string, home: string): Promise<void> {
-  const proc = Bun.spawn([binary, "--version"], { cwd: home, env: { HOME: home, CODEX_HOME: home, PATH: process.env.PATH! }, stdout: "pipe", stderr: "pipe" });
+  const proc = Bun.spawn([binary, "--version"], { cwd: home, env: { ...windowsProfile(home), HOME: home, CODEX_HOME: home, PATH: process.env.PATH! }, stdout: "pipe", stderr: "pipe" });
   const [out, errors, status] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
   if (status !== 0 || out.trim() !== `codex-cli ${version}`) throw new Error(`the installed Codex ${version} does not run: ${(errors || out).trim()}`);
+}
+
+function installedBinary(root: string): string {
+  if (process.platform !== "win32") return join(root, "node_modules", ".bin", "codex");
+  const arch = process.arch === "arm64" ? "aarch64" : "x86_64";
+  return join(root, "node_modules", "@openai", `codex-win32-${process.arch}`, "vendor", `${arch}-pc-windows-msvc`, "bin", "codex.exe");
 }
 
 /** Installs beside the final folder and renames, so another process never sees half an install. */
@@ -46,10 +57,10 @@ async function install(wanted: string): Promise<string> {
     const version = wanted === "latest" ? await npm(["view", "@openai/codex", "version"], staging) : wanted;
     if (!/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(version)) throw new Error(`not a Codex version: ${version}`);
     const target = join(stockCache, version);
-    const binary = join(target, "node_modules", ".bin", "codex");
+    const binary = installedBinary(target);
     if (existsSync(binary)) return binary;
     await npm(["install", "--prefix", join(staging, "package"), "--ignore-scripts", "--no-audit", "--no-fund", `@openai/codex@${version}`], staging);
-    await checkRuns(join(staging, "package", "node_modules", ".bin", "codex"), version, staging);
+    await checkRuns(installedBinary(join(staging, "package")), version, staging);
     try {
       renameSync(join(staging, "package"), target);
     } catch (error) {

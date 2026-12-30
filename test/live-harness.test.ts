@@ -33,7 +33,7 @@ const homes = () => readdirSync(sandbox).filter((name) => name.startsWith("cxh-"
 const run = { codex: "/nonexistent/codex", columns: 80, rows: 24, steps: [] };
 
 describe("the run's environment", () => {
-  test.each(["HOME", "CODEX_HOME", "XDG_ANYTHING"])("cannot replace %s", async (name) => {
+  test.each(["HOME", "CODEX_HOME", "XDG_ANYTHING", "UserProfile", "appdata", "LOCALAPPDATA", "TEMP", "Tmp"])("cannot replace %s", async (name) => {
     await expect(runCodex({ ...run, env: { [name]: "/elsewhere" } })).rejects.toThrow(`env may not set ${name}`);
     expect(homes()).toEqual([]);
   });

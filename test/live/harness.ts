@@ -4,10 +4,11 @@
  */
 import { Terminal } from "@xterm/headless";
 import { writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { createHome, type Home } from "./home";
 import { mockModel, type ModelRequest } from "./mock-model";
 import { ended, stopRun, type Stopped } from "./processes";
+import { windowsJob } from "./windows-job";
 import { readView, type View } from "./screen";
 
 export { createHome, type Home } from "./home";
@@ -92,6 +93,7 @@ trust_level = "trusted"
 }
 
 interface Session {
+  readonly job?: ReturnType<typeof windowsJob>;
   readonly codex: Bun.Subprocess;
   readonly screen: () => string;
   readonly view: () => View;
@@ -103,16 +105,23 @@ function startCodex(options: RunOptions, home: Home): Session {
   const { columns: cols, rows } = options;
   const term = new Terminal({ cols, rows, allowProposedApi: true, scrollback: 0 });
   const args = [...(options.daemon ? [] : ["--no-daemon"]), ...(options.args ?? [])];
-  const codex = Bun.spawn([options.codex, ...args], {
-    cwd: home.project,
-    // The stock folder leads PATH so that a `codex` looked up by name is this one.
-    env: { ...home.env, PATH: `${dirname(options.codex)}:${home.env.PATH}`, MOCK_KEY: "mock", ...options.env },
-    terminal: {
-      cols,
-      rows,
-      data: (_terminal, data) => term.write(data),
-    },
-  });
+  const job = process.platform === "win32" ? windowsJob() : undefined;
+  let codex: Bun.Subprocess;
+  try {
+    codex = Bun.spawn([...(job?.launcher ?? []), options.codex, ...args], {
+      cwd: home.project,
+      // The stock folder leads PATH so that a `codex` looked up by name is this one.
+      env: { ...home.env, PATH: `${dirname(options.codex)}${delimiter}${home.env.PATH}`, MOCK_KEY: "mock", ...options.env },
+      terminal: {
+        cols,
+        rows,
+        data: (_terminal, data) => term.write(data),
+      },
+    });
+  } catch (error) {
+    job?.close();
+    throw error;
+  }
   // Codex asks the terminal questions, such as where the cursor is, and waits for the answers.
   term.onData((reply) => codex.terminal!.write(reply));
   const screen = (): string => {
@@ -120,7 +129,7 @@ function startCodex(options: RunOptions, home: Home): Session {
     return Array.from({ length: rows }, (_, i) => buffer.getLine(buffer.viewportY + i)?.translateToString(true) ?? "").join("\n");
   };
   const view = (): View => readView(term);
-  return { codex, screen, view, drawn: () => new Promise((resolve) => term.write("", resolve)) };
+  return { job, codex, screen, view, drawn: () => new Promise((resolve) => term.write("", resolve)) };
 }
 
 /** The reason the text did not appear or go away, or undefined when it did. */
@@ -169,7 +178,7 @@ async function play(session: Session, steps: readonly Step[]): Promise<Played> {
 
 /** The run's isolation rests on these, so a caller may not point them anywhere else. */
 function refuseHomeVariables(env: Readonly<Record<string, string>>): void {
-  const name = Object.keys(env).find((key) => key === "HOME" || key === "CODEX_HOME" || key.startsWith("XDG_"));
+  const name = Object.keys(env).find((key) => /^(HOME|CODEX_HOME|USERPROFILE|APPDATA|LOCALAPPDATA|TEMP|TMP|TMPDIR|XDG_.*)$/i.test(key));
   if (name) throw new Error(`env may not set ${name}: the run's home decides it`);
 }
 
@@ -194,7 +203,7 @@ async function session(options: RunOptions, home: Home): Promise<Observed> {
     view = running.view();
   } finally {
     try {
-      stopped = await stopRun({ root: home.root, codex: running.codex, stopServer: () => stopServer(options, home) });
+      stopped = await stopRun({ job: running.job, root: home.root, codex: running.codex, stopServer: () => stopServer(options, home) });
     } finally {
       running.codex.terminal!.close();
     }
