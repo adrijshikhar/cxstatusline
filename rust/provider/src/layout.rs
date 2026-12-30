@@ -151,7 +151,18 @@ fn paint(text: &str, style: &Value, fg: &str, bg: &str, level: u64, settings: &V
     } else {
         let fg_code = color_code(fg, level);
         out.push_str(&fg_code);
-        out.push_str(text);
+        if style["dim"] == "parens"
+            && let Some(start) = text.find('(')
+            && let Some(end) = text.rfind(')').filter(|end| *end > start)
+        {
+            out.push_str(&text[..start]);
+            out.push_str("\x1b[2m");
+            out.push_str(&text[start..=end]);
+            out.push_str("\x1b[22m");
+            out.push_str(&text[end + 1..]);
+        } else {
+            out.push_str(text);
+        }
         if !fg_code.is_empty() {
             out.push_str("\x1b[39m");
         }

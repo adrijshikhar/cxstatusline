@@ -198,6 +198,9 @@ pub fn lines(settings: &Value, rows: &[Vec<Element>], level: u64) -> Vec<String>
                         pair => pair,
                     };
                     edge(sep, fg, bg);
+                    if level > 0 && (prev.item["bold"] == true || settings["globalBold"] == true) {
+                        out.push_str("\x1b[22m");
+                    }
                     position.separator += 1;
                 }
             } else {
@@ -231,7 +234,14 @@ pub fn lines(settings: &Value, rows: &[Vec<Element>], level: u64) -> Vec<String>
             }
             if level > 0 {
                 out.push_str("\x1b[49m\x1b[39m");
-                if bold || dim {
+                let boundary = if b.flex > 0 || i + 1 == row.len() {
+                    cycle(&config["endCaps"], position.cap).as_str().is_some()
+                } else {
+                    !b.merge
+                };
+                if bold && dim && boundary {
+                    out.push_str("\x1b[22;1m");
+                } else if dim || (bold && !boundary) {
                     out.push_str("\x1b[22m");
                 }
             }
@@ -243,6 +253,9 @@ pub fn lines(settings: &Value, rows: &[Vec<Element>], level: u64) -> Vec<String>
                     if level > 0 {
                         out.push_str("\x1b[39m");
                     }
+                }
+                if level > 0 && bold && cycle(&config["endCaps"], position.cap).as_str().is_some() {
+                    out.push_str("\x1b[22m");
                 }
                 position.cap += 1;
                 out.extend(std::iter::repeat_n(FLEX, b.flex));

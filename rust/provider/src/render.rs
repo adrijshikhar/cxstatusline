@@ -80,16 +80,56 @@ impl Renderer {
         };
         rows.iter()
             .map(|row| {
-                row.as_array()
-                    .expect("validated row")
-                    .iter()
-                    .map(|w| context.widget(w))
-                    .collect()
+                let items = row.as_array().expect("validated row");
+                let mut line: Vec<_> = items.iter().map(|w| context.widget(w)).collect();
+                hide_decorations(items, &mut line);
+                line
             })
             .collect()
     }
 }
 
+// Within a merged chain the nearest real widget on the right owns an icon.
+// Trailing icons follow the last real widget on the left.
+fn hide_decorations(items: &[Value], rendered: &mut [layout::Rendered]) {
+    let separator = |w: &Value| matches!(w["type"].as_str(), Some("separator" | "flex-separator"));
+    let mut start = 0;
+    for (i, item) in items.iter().enumerate() {
+        if !separator(item)
+            && (item["merge"] == true || item["merge"] == "no-padding")
+            && items.get(i + 1).is_some_and(|next| !separator(next))
+        {
+            continue;
+        }
+        let mut target = None;
+        let mut last_target = None;
+        for j in (start..=i).rev() {
+            let w = &items[j];
+            if !matches!(w["type"].as_str(), Some("custom-text" | "custom-symbol")) {
+                target = Some(rendered[j].text.is_empty());
+                if last_target.is_none() {
+                    last_target = Some(j);
+                    if target == Some(true) {
+                        for k in j + 1..=i {
+                            hide_if_opted_in(&items[k], &mut rendered[k]);
+                        }
+                    }
+                }
+            } else if target == Some(true) {
+                hide_if_opted_in(w, &mut rendered[j]);
+            }
+        }
+        start = i + 1;
+    }
+}
+fn hide_if_opted_in(item: &Value, rendered: &mut layout::Rendered) {
+    if item["metadata"]["hide"]
+        .as_str()
+        .is_some_and(|states| states.split(',').any(|s| s.trim() == "merge-target-hidden"))
+    {
+        rendered.text.clear();
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
