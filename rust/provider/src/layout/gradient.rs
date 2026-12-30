@@ -110,11 +110,14 @@ impl Gradient {
     }
 
     pub fn widget(&self, text: &str) -> String {
-        let width = text.chars().filter(|c| !c.is_whitespace()).count();
+        let width = text
+            .chars()
+            .filter(|c| !c.is_whitespace() && !c.is_control())
+            .count();
         let mut out = String::new();
         let mut col = 0;
         for ch in text.chars() {
-            if !ch.is_whitespace() {
+            if !ch.is_whitespace() && !ch.is_control() {
                 self.code(&mut out, col, width, false);
                 col += 1;
             }
@@ -140,7 +143,7 @@ impl Gradient {
                 continue;
             };
             for glyph in visible.graphemes(true) {
-                if glyph != "\x01" {
+                if !matches!(glyph, "\x01" | "\x02" | "\x03") {
                     self.code(&mut out, *column, width, false);
                     *column += glyph.width()
                 }

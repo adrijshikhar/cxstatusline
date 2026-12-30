@@ -4,7 +4,7 @@ mod gradient;
 mod powerline;
 use crate::{
     text,
-    tree::{self, FLEX, sgr::parse_sgr},
+    tree::{self, FLEX},
 };
 use gradient::Gradient;
 use serde_json::Value;
@@ -15,6 +15,7 @@ pub struct Rendered {
     pub text: String,
     pub default_color: &'static str,
     pub styled: bool,
+    pub link: Option<String>,
 }
 
 pub fn color_code(color: &str, level: u64) -> String {
@@ -22,7 +23,20 @@ pub fn color_code(color: &str, level: u64) -> String {
 }
 
 fn visible(text: &str) -> String {
-    parse_sgr(text).into_iter().map(|run| run.text).collect()
+    // All text here is already sanitized. Remove SGR only, preserving internal
+    // layout markers so byte offsets in fit() still match the source.
+    let mut parts = text.split("\x1b[");
+    let mut result = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        if let Some((_, suffix)) = part.split_once('m') {
+            result.push_str(suffix);
+        }
+    }
+    result
+}
+
+fn columns(text: &str) -> usize {
+    visible(text).replace(['\x02', '\x03'], "").width()
 }
 
 fn option(value: &Value) -> Option<&str> {
@@ -58,7 +72,11 @@ impl Element<'_> {
     }
 }
 
-fn prepare<'a>(settings: &'a Value, lines: &'a [Vec<Rendered>]) -> Vec<Vec<Element<'a>>> {
+fn prepare<'a>(
+    settings: &'a Value,
+    lines: &'a [Vec<Rendered>],
+    provider: bool,
+) -> Vec<Vec<Element<'a>>> {
     lines
         .iter()
         .enumerate()
@@ -101,7 +119,18 @@ fn prepare<'a>(settings: &'a Value, lines: &'a [Vec<Rendered>]) -> Vec<Vec<Eleme
                     }
                     Some("flex-separator") => text.push(FLEX),
                     _ => {
-                        text::sanitize(&mut text, &widget.text, widget.styled, false);
+                        let effort = item["type"] == "thinking-effort";
+                        text::sanitize(&mut text, &widget.text, widget.styled || effort, false);
+                        if effort
+                            && (option(&settings["overrideForegroundColor"]).is_some()
+                                || color.starts_with("gradient:"))
+                        {
+                            text = visible(&text);
+                        }
+                        if !provider && widget.link.is_some() && !text.is_empty() {
+                            text.insert(0, '\x02');
+                            text.push('\x03');
+                        }
                         if text.is_empty() {
                             skipped = true;
                             if item["merge"] != true
@@ -130,6 +159,53 @@ fn prepare<'a>(settings: &'a Value, lines: &'a [Vec<Rendered>]) -> Vec<Vec<Eleme
             elements
         })
         .collect()
+}
+
+// Only markers inserted after sanitization survive to this point. Expand them after
+// clipping and gradients so a truncated link cannot leak into the next prompt.
+fn links(text: &str, row: &[Rendered]) -> String {
+    let mut urls = row.iter().filter_map(|w| w.link.as_deref());
+    let mut out = String::new();
+    let close = "\x1b]8;;\x1b\\";
+    let mut open = false;
+    for ch in text.chars() {
+        match ch {
+            '\x02' => {
+                if let Some(url) = urls.next()
+                    && !url.chars().any(char::is_control)
+                {
+                    out.push_str(&format!("\x1b]8;;{url}\x1b\\"));
+                    open = true;
+                }
+            }
+            '\x03' => {
+                if open {
+                    out.push_str(close);
+                    open = false;
+                }
+            }
+            _ => out.push(ch),
+        }
+    }
+    if open {
+        out.push_str(close);
+    }
+    out
+}
+
+fn restore_color<'a>(
+    text: &'a str,
+    item: &Value,
+    fg: &str,
+    level: u64,
+) -> std::borrow::Cow<'a, str> {
+    if item["type"] == "thinking-effort" && text.contains("\x1b[39m") {
+        let code = color_code(fg, level);
+        if !code.is_empty() {
+            return text.replace("\x1b[39m", &code).into();
+        }
+    }
+    text.into()
 }
 
 fn paint(text: &str, style: &Value, fg: &str, bg: &str, level: u64, settings: &Value) -> String {
@@ -249,7 +325,14 @@ fn standard(settings: &Value, row: &[Element], level: u64) -> String {
         } else {
             &e.text
         };
-        out.push_str(&paint(text, style.item, fg, bg, level, settings));
+        out.push_str(&paint(
+            &restore_color(text, e.item, fg, level),
+            style.item,
+            fg,
+            bg,
+            level,
+            settings,
+        ));
         if styled && level > 0 {
             out.push_str("\x1b[0m");
         }
@@ -263,7 +346,7 @@ fn standard(settings: &Value, row: &[Element], level: u64) -> String {
 /// Measure graphemes before walking the ANSI bytes so a color change cannot split a cluster.
 fn fit(input: String, width: usize, expand: bool) -> String {
     let plain = visible(&input);
-    let columns = plain.replace(FLEX, "").width();
+    let columns = plain.replace([FLEX, '\x02', '\x03'], "").width();
     if columns <= width {
         let gaps = plain.matches(FLEX).count();
         if expand && gaps > 0 {
@@ -285,7 +368,11 @@ fn fit(input: String, width: usize, expand: bool) -> String {
     let mut budget = width - 3;
     let mut keep = 0;
     for g in plain.graphemes(true) {
-        let size = if g == "\x01" { 0 } else { g.width() };
+        let size = if matches!(g, "\x01" | "\x02" | "\x03") {
+            0
+        } else {
+            g.width()
+        };
         if size > budget {
             break;
         }
@@ -333,7 +420,7 @@ pub(crate) fn ansi(
     provider: bool,
 ) -> Vec<String> {
     let level = settings["colorLevel"].as_u64().unwrap_or(2);
-    let elements = prepare(settings, lines);
+    let elements = prepare(settings, lines, provider);
     let mut rows = vec![];
     let powerline = settings["powerline"]["enabled"] == true;
     let output = if powerline {
@@ -353,7 +440,7 @@ pub(crate) fn ansi(
         || (mode == "full-until-compact"
             && context_used.unwrap_or(0.0)
                 >= settings["compactThreshold"].as_f64().unwrap_or(60.0) / 100.0);
-    for mut text in output {
+    for (mut text, row) in output.into_iter().zip(lines) {
         if let Some(cols) = width.filter(|cols| *cols > 0) {
             text = fit(
                 text,
@@ -362,13 +449,20 @@ pub(crate) fn ansi(
             );
         }
         if !powerline && let Some(gradient) = &gradient {
-            let width = visible(&text).width();
+            let width = columns(&text);
             text = gradient.line(&text, &mut 0, width);
             text.push_str("\x1b[39m");
         }
-        if !visible(&text).replace(FLEX, "").trim().is_empty() {
+        if !visible(&text)
+            .replace([FLEX, '\x02', '\x03'], "")
+            .trim()
+            .is_empty()
+        {
             if level > 0 {
                 text.insert_str(0, "\x1b[0m");
+            }
+            if !provider && text.contains('\x02') {
+                text = links(&text, row);
             }
             rows.push(text)
         }
@@ -384,6 +478,25 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    #[test]
+    fn terminal_links_are_balanced_after_clipping_and_absent_in_provider() {
+        let lines = vec![vec![Rendered {
+            text: "🤝abcdefgh".to_owned(),
+            default_color: "blue",
+            styled: false,
+            link: Some("file:///dir".to_owned()),
+        }]];
+        for level in [0, 2] {
+            let settings = json!({"colorLevel":level,"lines":[[{"type":"current-working-dir"}]]});
+            let cli = ansi(&settings, &lines, Some(11), None, false);
+            assert!(cli[0].contains("\x1b]8;;file:///dir\x1b\\🤝..."));
+            assert!(cli[0].ends_with("\x1b]8;;\x1b\\"));
+            let provider = ansi(&settings, &lines, Some(11), None, true);
+            assert!(!provider[0].contains("\x1b]"));
+            assert_eq!(visible(&provider[0]), "🤝...");
+        }
+    }
+
     fn draw(chars: &[&str]) -> String {
         let mut items = vec![];
         let mut line = vec![];
@@ -398,10 +511,15 @@ mod tests {
                 text: if separator { "".into() } else { ch.into() },
                 default_color: "cyan",
                 styled: false,
+                link: None,
             });
         }
         let settings = json!({"lines":[items]});
-        visible(&standard(&settings, &prepare(&settings, &[line])[0], 2))
+        visible(&standard(
+            &settings,
+            &prepare(&settings, &[line], true)[0],
+            2,
+        ))
     }
 
     #[test]

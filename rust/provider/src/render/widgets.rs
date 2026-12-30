@@ -32,43 +32,54 @@ fn color(kind: &str) -> &'static str {
     }
 }
 
-fn short_path(path: &str, branch: bool, meta: &Value) -> String {
-    let fish = meta["fishStyle"] == "true";
-    let separator = if !path.contains('/') && path.contains('\\') {
-        "\\"
-    } else {
-        "/"
-    };
-    let mut parts = path
-        .split(separator)
-        .filter(|s| !s.is_empty())
-        .collect::<Vec<_>>();
-    if fish {
-        let len = parts.len();
-        for (i, part) in parts.iter_mut().enumerate() {
-            if (branch || i != 0) && (i + 1 < len || (branch && len == 1)) {
-                let count = if !branch && part.starts_with('.') {
-                    2
-                } else {
-                    1
-                };
-                if let Some((end, _)) = part.grapheme_indices(true).nth(count) {
-                    *part = &part[..end];
-                }
-            }
-        }
-        let root = &path[..path.len() - path.trim_start_matches(separator).len()];
-        format!("{root}{}", parts.join(separator))
-    } else if !branch
-        && let Some(n) = meta["segments"]
-            .as_str()
-            .and_then(|s| s.parse::<usize>().ok())
-            .filter(|n| *n > 0 && *n < parts.len())
-    {
-        parts[parts.len() - n..].join(separator)
-    } else {
-        path.into()
+fn short_branch(path: &str) -> String {
+    let mut parts: Vec<_> = path.split('/').filter(|s| !s.is_empty()).collect();
+    let n = parts.len().saturating_sub(1).max(1);
+    for part in parts.iter_mut().take(n) {
+        *part = part.graphemes(true).next().unwrap_or("");
     }
+    parts.join("/")
+}
+
+fn effort(meta: &Value, label: &str, value: &str, level: u64) -> String {
+    let clean = |s: &str| {
+        let mut safe = String::new();
+        crate::text::sanitize(&mut safe, s, true, false);
+        clip(&safe, &Value::Null, false)
+    };
+    let brackets = meta["brackets"]
+        .as_str()
+        .filter(|s| matches!(*s, "()" | "[]" | "{}" | "<>"))
+        .unwrap_or("");
+    let (open, close) = brackets.split_at(brackets.len() / 2);
+    let key = value.to_ascii_lowercase();
+    let default = match key.as_str() {
+        "low" => "brightBlack",
+        "medium" => "green",
+        "high" => "yellow",
+        "xhigh" if level == 1 => "brightMagenta",
+        "xhigh" => "ansi256:208",
+        "max" => "red",
+        _ => "",
+    };
+    let code = if meta["levelColors"] == "true" && !default.is_empty() {
+        let color = meta[format!("levelColor.{key}")]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .unwrap_or(default);
+        crate::layout::color_code(color, level)
+    } else {
+        String::new()
+    };
+    let paint = |s: &str, active: bool| {
+        if active && !s.is_empty() && !code.is_empty() {
+            format!("{code}{s}\x1b[39m")
+        } else {
+            s.to_owned()
+        }
+    };
+    let brackets = meta["bracketColor"] != "widget";
+    paint(open, brackets) + &clean(label) + &paint(&clean(value), true) + &paint(close, brackets)
 }
 
 // Only sanitized SGR may occur in a styled command. Measure whole graphemes
@@ -164,6 +175,13 @@ impl Context<'_> {
         Rendered {
             text: self.text(kind, item).unwrap_or_default(),
             default_color: color(kind),
+            link: if kind == "current-working-dir" {
+                item["metadata"]["linkTo"].as_str().and_then(|mode| {
+                    super::directory::link(self.payload["session"]["cwd"].as_str()?, mode)
+                })
+            } else {
+                None
+            },
             styled: kind == "custom-command" && item["preserveColors"] == true,
         }
     }
@@ -223,9 +241,11 @@ impl Context<'_> {
                     name.split_once(" (").map_or(name, |(short, _)| short),
                 )
             }
-            "thinking-effort" => label(
-                "Thinking: ",
+            "thinking-effort" => effort(
+                meta,
+                &label("Thinking: ", ""),
                 model["reasoning"].as_str().filter(|s| !s.is_empty())?,
+                self.settings["colorLevel"].as_u64().unwrap_or(2),
             ),
             "git-branch" => {
                 let value = git.get("branch")?;
@@ -246,10 +266,10 @@ impl Context<'_> {
                 }
                 clip(
                     &(prefix
-                        + &if detached.is_some() {
+                        + &if detached.is_some() || !flag("fishStyle") {
                             value.to_owned()
                         } else {
-                            short_path(value, true, meta)
+                            short_branch(value)
                         }),
                     item,
                     false,
@@ -443,7 +463,21 @@ impl Context<'_> {
             "claude-session-id" | "codex-session-id" => session_text("id", "Session ID: ")?,
             "version" => session_text("codex_version", "v")?,
             "current-working-dir" => {
-                symbol("") + &label("cwd: ", &short_path(session["cwd"].as_str()?, false, meta))
+                let path = session["cwd"].as_str().filter(|s| !s.is_empty())?;
+                let home = if self.facts["preview"] == true {
+                    Some(std::path::PathBuf::from("/Users/example"))
+                } else {
+                    crate::home()
+                };
+                symbol("")
+                    + &label(
+                        "cwd: ",
+                        &super::directory::display(
+                            path,
+                            home.as_ref().and_then(|p| p.to_str()),
+                            meta,
+                        ),
+                    )
             }
             "sandbox-status" => {
                 let active = match session["permissions"].as_str()? {
@@ -500,6 +534,17 @@ impl Context<'_> {
 mod tests {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn effort_strips_injected_escapes_and_honors_overrides() {
+        let meta = json!({"levelColors":"true","brackets":"<>","bracketColor":"widget","levelColor.high":"green"});
+        assert_eq!(
+            effort(&meta, "\x1b[31mT: ", "HIGH", 1),
+            "<T: \x1b[32mHIGH\x1b[39m>"
+        );
+        assert_eq!(effort(&meta, "", "\x1b[31mcustom", 2), "<custom>");
+        assert_eq!(effort(&meta, "", "low", 0), "<low>");
+        assert_eq!(effort(&json!({"brackets":"🙂"}), "", "low", 2), "low");
+    }
     #[test]
     fn only_successful_commands_are_clipped_and_styles_can_be_removed() {
         let item = json!({"maxWidth":5,"commandPath":"example"});

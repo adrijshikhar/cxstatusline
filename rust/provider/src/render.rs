@@ -1,4 +1,5 @@
 //! A renderer only consumes supplied values. All process and filesystem access lives outside.
+mod directory;
 mod format;
 mod speed;
 mod timestamp;

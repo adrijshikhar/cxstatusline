@@ -1,9 +1,8 @@
 //! Theme and separator positions advance across rendered rows. Flex starts a new segment.
-use super::{Element, colors, gradient::Gradient, option, visible};
+use super::{Element, colors, columns, gradient::Gradient, option};
 use crate::tree::FLEX;
 use serde_json::Value;
 use std::sync::LazyLock;
-use unicode_width::UnicodeWidthStr;
 
 static THEMES: LazyLock<Value> =
     LazyLock::new(|| serde_json::from_str(include_str!("themes.json")).unwrap());
@@ -82,7 +81,7 @@ fn blocks<'a>(
         {
             text.push_str(&padding)
         }
-        text.push_str(&e.text);
+        text.push_str(&super::restore_color(&e.text, e.item, fg, level));
         if side != "left" && !(merge && e.item["merge"] == "no-padding") {
             text.push_str(&padding)
         }
@@ -111,7 +110,7 @@ fn align(rows: &mut [(usize, Vec<Block>)]) {
             if b.item["excludeFromAutoAlign"] == true {
                 break;
             }
-            size += visible(&b.text).width();
+            size += columns(&b.text);
             if b.merge {
                 continue;
             }
@@ -129,7 +128,7 @@ fn align(rows: &mut [(usize, Vec<Block>)]) {
             if b.item["excludeFromAutoAlign"] == true {
                 break;
             }
-            size += visible(&b.text).width();
+            size += columns(&b.text);
             if b.merge {
                 continue;
             }
@@ -157,7 +156,7 @@ pub fn lines(settings: &Value, rows: &[Vec<Element>], level: u64) -> Vec<String>
     let mut result = vec![];
     for (leading, row) in prepared {
         let mut out = FLEX.to_string().repeat(leading);
-        let width = row.iter().map(|b| visible(&b.text).width()).sum();
+        let width = row.iter().map(|b| columns(&b.text)).sum();
         let mut column = 0;
         for (i, b) in row.iter().enumerate() {
             let mut edge = |value: &str, fg: &str, bg: &str| {
