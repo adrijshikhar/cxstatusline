@@ -7,3 +7,7 @@ publish = false
 [dependencies]
 serde_json = { version = "1", features = ["preserve_order", "raw_value"] }
 unicode-segmentation = "1"
+process-wrap = { version = "11", default-features = false, features = ["std", "process-group", "job-object"] }
+
+[dev-dependencies]
+tempfile = "3"

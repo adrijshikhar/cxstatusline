@@ -41,7 +41,11 @@ fn skips_deep_ids_and_recovers_after_errors_and_split_utf8() {
 }
 
 fn run(model: Value) -> Value {
-    let tree = model::tree(&json!({"thread":{"model":model}}));
+    let tree = render::tree(
+        &json!({"thread":{"model":model}}),
+        &[settings::Widget::Model],
+        &mut background::Background::default(),
+    );
     tree["children"][0]["children"][0]["children"][0].clone()
 }
 
@@ -72,4 +76,26 @@ fn oversized_model_is_cut_between_graphemes_and_loses_color() {
     let model = run(json!({"id":format!("{prefix}👩‍🚀")}));
     assert_eq!(model["children"][0], format!("Model: {prefix}…"));
     assert!(model["props"].get("color").is_none());
+}
+
+#[test]
+fn context_and_model_are_fresh_across_threads() {
+    use settings::Widget::*;
+    let mut facts = background::Background::default();
+    let draw = |id: usize, facts: &mut background::Background| {
+        let name = format!("thread-{id}");
+        let snapshot = json!({"thread":{"id":id.to_string(), "model":{"id":name},
+            "usage":{"context":{"context_window_size":258400}}}});
+        let tree = render::tree(&snapshot, &[Model, Window], facts);
+        let runs = &tree["children"][0]["children"][0]["children"];
+        assert_eq!(runs[0]["children"][0], format!("Model: {name}"));
+        assert_eq!(
+            runs[1],
+            json!({"type":"text","props":{"preserveWhitespace":true,"color":"#5f5f5f"},"children":["Win: 258.4k"]})
+        );
+    };
+    for i in 0..300 {
+        draw(i, &mut facts);
+    }
+    draw(0, &mut facts);
 }

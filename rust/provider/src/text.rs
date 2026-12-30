@@ -1,46 +1,6 @@
-//! The fixed model-only layout used in the comparison. No user settings are read.
-
-use serde_json::{Value, json};
-use unicode_segmentation::UnicodeSegmentation;
-
-const TEXT_BYTES: usize = 16_384;
-
-pub fn tree(snapshot: &Value) -> Value {
-    let model = &snapshot["thread"]["model"];
-    let name = model["display_name"]
-        .as_str()
-        .or_else(|| model["id"].as_str());
-    let mut props = json!({"preserveWhitespace": true});
-    let text = match name {
-        Some(name) if !name.is_empty() => {
-            let short = name.split_once(" (").map_or(name, |(prefix, _)| prefix);
-            let mut label = String::from("Model: ");
-            append_plain(&mut label, short);
-            if label.len() > TEXT_BYTES {
-                // As in native/tree.ts, drop style and cut only between graphemes.
-                let end = label
-                    .grapheme_indices(true)
-                    .take_while(|(i, _)| *i <= TEXT_BYTES - '…'.len_utf8())
-                    .last()
-                    .map_or(0, |(i, _)| i);
-                label.truncate(end);
-                label.push('…');
-            } else {
-                props["color"] = json!("#008787");
-            }
-            label
-        }
-        _ => "codex".to_owned(),
-    };
-    let run = json!({"type": "text", "props": props, "children": [text]});
-    let block = json!({"type": "text", "props": {"maxLines": 1}, "children": [run]});
-    let row = json!({"type": "row", "props": {"gap": 0}, "children": [block]});
-    json!({"type": "col", "props": {"gap": 0}, "children": [row]})
-}
-
 // Model text is untrusted. Match terminal-sanitize followed by the plain widget
 // renderer: tabs become spaces and even allowed SGR loses its ESC byte.
-fn append_plain(out: &mut String, text: &str) {
+pub fn append_plain(out: &mut String, text: &str) {
     let mut chars = text.char_indices().peekable();
     while let Some((_, ch)) = chars.next() {
         let intro = match ch {
