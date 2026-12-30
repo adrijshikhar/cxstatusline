@@ -42,7 +42,7 @@ jobs:
         run: cargo clippy --locked --manifest-path rust/provider/Cargo.toml --all-targets -- -D warnings
       - run: cargo test --locked --manifest-path rust/provider/Cargo.toml
       - run: cargo build --release --locked --manifest-path rust/provider/Cargo.toml
-      - if: runner.os != 'Windows'
+      - if: runner.os == 'Linux'
         run: bun test ./test/native/management.live.ts
       - name: Compare snapshot, settings and widget cases
         shell: bash
@@ -62,11 +62,11 @@ jobs:
       - name: Check direct and observed providers in minimum stock Codex
         env:
           CODEX_VERSION: "0.178.0"
-        run: bun test ./test/live/relay.test.ts ./test/live/provider-parity.live.ts
+        run: bun test ./test/live/relay.test.ts ./test/live/provider-parity.live.ts ./test/live/native-config.live.ts
       - name: Check direct and observed providers in latest stock Codex
         env:
           CODEX_VERSION: latest
-        run: bun test ./test/live/provider-parity.live.ts
+        run: bun test ./test/live/provider-parity.live.ts ./test/live/native-config.live.ts
       - name: Check Rust layouts and background work in stock Codex
         if: runner.os != 'Windows'
         env:

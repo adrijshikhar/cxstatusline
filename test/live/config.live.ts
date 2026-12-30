@@ -15,6 +15,7 @@ import { readSelection, type Selection, unregistrationEdits } from "../../src/na
 import { resolvePaths } from "../../src/paths";
 import { createHome, type Home, stockCodex } from "./harness";
 
+delete process.env.CODEX_BIN;
 const CLI = resolve(import.meta.dir, "../../src/cli.ts");
 const KILLED = resolve(import.meta.dir, "fixtures/killed-install.ts");
 const OURS = { server: "cxstatusline", tool: "statusline" };

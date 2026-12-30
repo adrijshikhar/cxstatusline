@@ -29,7 +29,7 @@
     "test:reference": "bun run test/native/build-reference.ts",
     "test:live": "bun run build && CX_TEST_PROVIDER=rust bun test --max-concurrency=3 ./test/live/footer.live.ts",
     "test:live:harness": "bun test ./test/live/harness.live.ts",
-    "test:live:config": "bun test --max-concurrency=6 ./test/live/config.live.ts",
+    "test:live:config": "bun test --max-concurrency=6 ./test/live/config.live.ts && cargo build --release --locked --manifest-path rust/provider/Cargo.toml && bun test ./test/live/native-config.live.ts",
     "test:move-over": "bun run build && bun test --max-concurrency=4 ./test/live/move-over.live.ts",
     "typecheck": "tsc --noEmit",
     "test:website": "cd website && bun run test",
