@@ -1,5 +1,6 @@
 //! Command routing shared by npm and direct native installs.
 mod cache;
+mod editor;
 mod moved;
 mod payload;
 mod render;
@@ -30,7 +31,12 @@ pub fn run() -> i32 {
         .map(|arg| arg.to_string_lossy().into_owned())
         .collect::<Vec<_>>();
     let Some((name, flags)) = args.split_first() else {
-        return usage();
+        use std::io::IsTerminal;
+        return if io::stdin().is_terminal() && io::stdout().is_terminal() {
+            editor::run()
+        } else {
+            usage()
+        };
     };
     if let Some(message) = moved::removed(name, flags) {
         eprintln!("{message}");

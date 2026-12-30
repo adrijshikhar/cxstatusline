@@ -19,19 +19,14 @@ pub fn preview(settings: &Value) -> Vec<String> {
 }
 pub(crate) fn preview_width(settings: &Value, width: u16) -> Vec<String> {
     let payload = json!({
-        "model":{"name":"GPT-5.6","reasoning":"high"},
-        "session":{"id":"01234567","thread_title":"Example","project_root":"/home/user/project","cwd":"/home/user/project/src","permissions":"workspace-write","codex_version":"0.180.0","started_at":"2026-01-01T00:00:00Z"},
+        "model":{"name":"Codex","reasoning":"high"},
+        "session":{"id":"preview-session-id","thread_title":"my-session","project_root":"/Users/example/Documents/Projects/my-repo","cwd":"/Users/example/Documents/Projects/my-project","permissions":"workspace-write","codex_version":"0.180.0","started_at":"2026-01-01T00:00:00Z"},
         "git":{"pr":42},
-        "usage":{"context_window":200000,"context_used":0.35,"input_tokens":60000,"output_tokens":10000,"cached_input_tokens":25000,
-        "five_hour":{"used":0.42,"resets_at":"2026-01-01T04:00:00Z"},"weekly":{"used":0.19,"resets_at":"2026-01-06T00:00:00Z"}}
+        "usage":{"context_window":200000,"context_used":0.093,"context_tokens":18560,"input_tokens":15200,"output_tokens":3400,"cached_input_tokens":12000,
+        "five_hour":{"used":0.31,"resets_at":"2026-03-15T08:30:00Z"},"weekly":{"used":0.12,"resets_at":"2026-03-15T08:30:00Z"}}
     });
-    let facts = json!({"git":{"branch":"main","changes":{"additions":12,"deletions":3}},"command":{"status":0,"stdout":"sample"},"memory":{"total":17179869184u64,"used":8589934592u64},"width":width});
-    crate::render::Renderer::default().ansi(
-        settings,
-        &payload,
-        &facts,
-        OffsetDateTime::from_unix_timestamp(1767229200).unwrap(),
-    )
+    let facts = json!({"preview":true,"git":{"branch":"main","changes":{"additions":42,"deletions":10}},"command":{"status":0,"stdout":"sample"},"memory":{"total":17179869184u64,"used":12.4*1024_f64.powi(3)},"width":width});
+    crate::render::Renderer::default().ansi(settings, &payload, &facts, OffsetDateTime::UNIX_EPOCH)
 }
 
 fn text(source: &str) -> Result<String> {
@@ -56,8 +51,14 @@ fn text(source: &str) -> Result<String> {
 }
 
 pub(crate) fn parse(source: &str) -> Result<Value> {
-    let mut raw: Value =
+    let raw: Value =
         serde_json::from_str(&text(source)?).map_err(|_| "layout is not valid JSON")?;
+    normalize(raw, |kind| {
+        println!("Left out unsupported widget {}", json!(kind))
+    })
+}
+
+pub(crate) fn normalize(mut raw: Value, mut omitted: impl FnMut(&str)) -> Result<Value> {
     if raw["version"].as_f64().is_some_and(|n| n > 3.) {
         return Err("this layout needs a newer cxstatusline".into());
     }
@@ -81,7 +82,7 @@ pub(crate) fn parse(source: &str) -> Result<Value> {
                 item["id"] = json!(format!("import-{row}-{index}"))
             }
             if !settings::normalized_widget(&mut item) {
-                println!("Left out unsupported widget {}", json!(kind));
+                omitted(&kind);
                 continue;
             }
             if kind == "separator" && accepted.last().is_none_or(|w| w["type"] == "separator") {

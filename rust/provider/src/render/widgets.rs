@@ -187,6 +187,7 @@ impl Context<'_> {
     }
 
     fn text(&self, kind: &str, item: &Value) -> Option<String> {
+        let preview = self.facts["preview"] == true;
         let meta = &item["metadata"];
         let session = &self.payload["session"];
         let model = &self.payload["model"];
@@ -254,7 +255,11 @@ impl Context<'_> {
                 if branch.is_none() && hide("no-git") {
                     return None;
                 }
-                let value = branch.unwrap_or("no git");
+                let value = if preview && !item["maxWidth"].is_null() {
+                    "feature/long-branch-name"
+                } else {
+                    branch.unwrap_or("no git")
+                };
                 let value = value.strip_prefix("refs/heads/").unwrap_or(value);
                 let prefix = if raw && branch.is_some() {
                     String::new()
@@ -296,6 +301,9 @@ impl Context<'_> {
                     label("PR #", &pr.to_string())
                 }
             }
+            "git-root-dir" if preview && !item["maxWidth"].is_null() => {
+                clip("my-long-repository-name", item, false)
+            }
             "git-root-dir" => match session["project_root"].as_str() {
                 Some(s) => clip(
                     s.trim_end_matches(['/', '\\']).rsplit(['/', '\\']).next()?,
@@ -308,7 +316,7 @@ impl Context<'_> {
             "context-window" => label("Win: ", &tokens.tokens(size, 1)),
             "context-length" => label("Ctx: ", &tokens.tokens(context_length?, 1)),
             "context-bar" => {
-                let used = context_length?;
+                let used = if preview { 50000. } else { context_length? };
                 let pct = (used / size * 100.).clamp(0., 100.);
                 let graphic = bar(mode, pct, None);
                 let wrapped = if matches!(mode, "line" | "slider" | "slider-only") {
@@ -357,6 +365,7 @@ impl Context<'_> {
                     "tokens-input" => ("In: ", usage["input_tokens"].as_f64()?),
                     "tokens-output" => ("Out: ", usage["output_tokens"].as_f64()?),
                     "tokens-cached" => ("Cached: ", usage["cached_input_tokens"].as_f64()?),
+                    _ if preview => ("Total: ", 30600.),
                     _ => (
                         "Total: ",
                         usage["input_tokens"].as_f64()? + usage["output_tokens"].as_f64()?,
@@ -365,8 +374,12 @@ impl Context<'_> {
                 if count == 0. && hide("zero") {
                     return None;
                 }
-                label(prefix, &tokens.tokens(count, 1))
+                label(
+                    prefix,
+                    &tokens.tokens(count, usize::from(!preview || kind != "tokens-cached")),
+                )
             }
+            "cache-hit-rate" if preview => label("Cache Hit: ", &percent(87., 1)),
             "cache-hit-rate" => {
                 let input = usage["input_tokens"].as_f64();
                 let cached = usage["cached_input_tokens"].as_f64();
@@ -393,7 +406,16 @@ impl Context<'_> {
                     "output-speed" => "Out: ",
                     _ => "Total: ",
                 };
-                let value = match self.speed?.rate(kind, window) {
+                let rate = if preview {
+                    Some(match kind {
+                        "input-speed" => 85.2,
+                        "output-speed" => 42.5,
+                        _ => 127.7,
+                    })
+                } else {
+                    self.speed?.rate(kind, window)
+                };
+                let value = match rate {
                     Some(rate) if rate >= 1000. => {
                         format!("{}k t/s", fmt("speed").magnitude(rate / 1000., 1))
                     }
@@ -408,7 +430,11 @@ impl Context<'_> {
                 let reset = kind.ends_with("timer");
                 let limit = &usage[if weekly { "weekly" } else { "five_hour" }];
                 let span = if weekly { 604_800_000. } else { 18_000_000. };
-                let left = timestamp(&limit["resets_at"]).map(|t| t - self.now);
+                let left = if preview {
+                    Some(if weekly { 131_400_000 } else { 9_000_000 })
+                } else {
+                    timestamp(&limit["resets_at"]).map(|t| t - self.now)
+                };
                 let title = if weekly { "Weekly" } else { "5h" };
                 if reset
                     && !matches!(
@@ -423,7 +449,11 @@ impl Context<'_> {
                     };
                     return Some(label(&format!("{title} Reset: "), &value));
                 }
-                let elapsed = left.map(|ms| 100. - ms as f64 / span * 100.);
+                let elapsed = if preview {
+                    Some(if reset { 10. } else { 50. })
+                } else {
+                    left.map(|ms| 100. - ms as f64 / span * 100.)
+                };
                 let value = if reset {
                     elapsed?
                 } else {
@@ -516,6 +546,24 @@ impl Context<'_> {
             }
             "custom-text" => item["customText"].as_str()?.into(),
             "custom-symbol" => item["customSymbol"].as_str()?.into(),
+            "custom-command" if preview => {
+                match item["commandPath"].as_str().filter(|s| !s.is_empty()) {
+                    Some(command) => {
+                        let shown: String = command
+                            .chars()
+                            .take(20)
+                            .filter(|c| !c.is_control())
+                            .collect();
+                        let suffix = if command.chars().count() > 20 {
+                            "..."
+                        } else {
+                            ""
+                        };
+                        format!("[cmd: {shown}{suffix}]")
+                    }
+                    None => "[No command]".into(),
+                }
+            }
             "custom-command" => {
                 item["commandPath"].as_str().filter(|s| !s.is_empty())?;
                 command(

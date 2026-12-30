@@ -1,0 +1,318 @@
+{
+  "separator": {
+    "name": "Separator",
+    "category": "Layout",
+    "keys": ""
+  },
+  "flex-separator": {
+    "name": "Flex Separator",
+    "category": "Layout",
+    "keys": ""
+  },
+  "model": {
+    "name": "Model",
+    "category": "Core",
+    "keys": "(e)dit label…",
+    "label": "Model: "
+  },
+  "thinking-effort": {
+    "name": "Thinking Effort",
+    "category": "Core",
+    "keys": "(b)rackets, (l)evel colors, (e)dit label…",
+    "label": "Thinking: "
+  },
+  "git-branch": {
+    "name": "Git Branch",
+    "category": "Git",
+    "keys": "(f)ish style, (w)idth, (g)lyph, (h)ide…",
+    "hide": [
+      {
+        "key": "no-git",
+        "label": "when not in a git repo"
+      }
+    ]
+  },
+  "git-changes": {
+    "name": "Git Changes",
+    "category": "Git",
+    "keys": "(g)lyph, (h)ide…",
+    "hide": [
+      {
+        "key": "no-git",
+        "label": "when not in a git repo"
+      }
+    ]
+  },
+  "git-review": {
+    "name": "Git PR/MR",
+    "category": "Git",
+    "keys": "(e)dit label…",
+    "label": "PR #"
+  },
+  "git-root-dir": {
+    "name": "Git Root Dir",
+    "category": "Git",
+    "keys": "IDE (l)ink, (w)idth, (h)ide…",
+    "hide": [
+      {
+        "key": "no-git",
+        "label": "when not in a git repo"
+      }
+    ]
+  },
+  "context-bar": {
+    "name": "Context Bar",
+    "category": "Context",
+    "keys": "(p)rogress toggle, (.) precision"
+  },
+  "context-length": {
+    "name": "Context Length",
+    "category": "Context",
+    "keys": "(.) precision, (e)dit label…",
+    "label": "Ctx: "
+  },
+  "context-window": {
+    "name": "Context Window",
+    "category": "Context",
+    "keys": "(.) precision, (e)dit label…",
+    "label": "Win: "
+  },
+  "context-percentage": {
+    "name": "Context %",
+    "category": "Context",
+    "keys": "(u)sed/remaining, (p)rogress toggle, (.) precision, (e)dit label…",
+    "label": "Ctx Used: "
+  },
+  "context-percentage-usable": {
+    "name": "Context % (usable)",
+    "category": "Context",
+    "keys": "(u)sed/remaining, (p)rogress toggle, (.) precision, (e)dit label…",
+    "label": "Ctx(u) Used: "
+  },
+  "tokens-input": {
+    "name": "Tokens Input",
+    "category": "Tokens",
+    "keys": "(.) precision, (h)ide…, (e)dit label…",
+    "label": "In: ",
+    "hide": [
+      {
+        "key": "zero",
+        "label": "when value is zero"
+      }
+    ]
+  },
+  "tokens-output": {
+    "name": "Tokens Output",
+    "category": "Tokens",
+    "keys": "(.) precision, (h)ide…, (e)dit label…",
+    "label": "Out: ",
+    "hide": [
+      {
+        "key": "zero",
+        "label": "when value is zero"
+      }
+    ]
+  },
+  "tokens-cached": {
+    "name": "Tokens Cached",
+    "category": "Tokens",
+    "keys": "(.) precision, (h)ide…, (e)dit label…",
+    "label": "Cached: ",
+    "hide": [
+      {
+        "key": "zero",
+        "label": "when value is zero"
+      }
+    ]
+  },
+  "tokens-total": {
+    "name": "Tokens Total",
+    "category": "Tokens",
+    "keys": "(.) precision, (h)ide…, (e)dit label…",
+    "label": "Total: ",
+    "hide": [
+      {
+        "key": "zero",
+        "label": "when value is zero"
+      }
+    ]
+  },
+  "cache-hit-rate": {
+    "name": "Cache Hit Rate",
+    "category": "Cache",
+    "keys": "(t)urn/session, (.) precision, (h)ide…, (e)dit label…",
+    "label": "Cache Hit: ",
+    "hide": [
+      {
+        "key": "zero",
+        "label": "when value is zero"
+      }
+    ]
+  },
+  "input-speed": {
+    "name": "Input Speed",
+    "category": "Token Speed",
+    "keys": "(w)indow, (.) precision, (h)ide…, (e)dit label…",
+    "label": "In: ",
+    "hide": [
+      {
+        "key": "no-data",
+        "label": "when there is no speed data (—)"
+      }
+    ]
+  },
+  "output-speed": {
+    "name": "Output Speed",
+    "category": "Token Speed",
+    "keys": "(w)indow, (.) precision, (h)ide…, (e)dit label…",
+    "label": "Out: ",
+    "hide": [
+      {
+        "key": "no-data",
+        "label": "when there is no speed data (—)"
+      }
+    ]
+  },
+  "total-speed": {
+    "name": "Total Speed",
+    "category": "Token Speed",
+    "keys": "(w)indow, (.) precision, (h)ide…, (e)dit label…",
+    "label": "Total: ",
+    "hide": [
+      {
+        "key": "no-data",
+        "label": "when there is no speed data (—)"
+      }
+    ]
+  },
+  "five-hour-usage": {
+    "name": "5h Usage",
+    "category": "Usage",
+    "keys": "(p)rogress toggle, (u) show remaining, (.) precision, (h)ide…",
+    "hide": [
+      {
+        "key": "no-data",
+        "label": "when usage data is unavailable"
+      }
+    ]
+  },
+  "five-hour-reset-timer": {
+    "name": "5h Reset Timer",
+    "category": "Usage",
+    "keys": "(p)rogress toggle, (s)hort time, (t)imestamp, (o)nly hours, (.) precision, (h)ide…",
+    "hide": [
+      {
+        "key": "no-data",
+        "label": "when usage data is unavailable"
+      }
+    ]
+  },
+  "weekly-usage": {
+    "name": "Weekly Usage",
+    "category": "Usage",
+    "keys": "(p)rogress toggle, (u) show remaining, (.) precision, (h)ide…",
+    "hide": [
+      {
+        "key": "no-data",
+        "label": "when usage data is unavailable"
+      }
+    ]
+  },
+  "weekly-reset-timer": {
+    "name": "Weekly Reset Timer",
+    "category": "Usage",
+    "keys": "(p)rogress toggle, (s)hort time, (t)imestamp, (o)nly hours, (.) precision, (h)ide…",
+    "hide": [
+      {
+        "key": "no-data",
+        "label": "when usage data is unavailable"
+      }
+    ]
+  },
+  "session-clock": {
+    "name": "Session Clock",
+    "category": "Session",
+    "keys": "(h)ide…, (e)dit label…",
+    "label": "Session: ",
+    "hide": [
+      {
+        "key": "zero",
+        "label": "when under 1 minute"
+      }
+    ]
+  },
+  "session-name": {
+    "name": "Session Name",
+    "category": "Session",
+    "keys": "(e)dit label…",
+    "label": "Session: "
+  },
+  "claude-session-id": {
+    "name": "Codex Session ID",
+    "category": "Core",
+    "keys": "(e)dit label…",
+    "label": "Session ID: "
+  },
+  "codex-session-id": {
+    "name": "Codex Session ID",
+    "category": "Core",
+    "keys": "(e)dit label…",
+    "label": "Session ID: "
+  },
+  "version": {
+    "name": "Version",
+    "category": "Core",
+    "keys": "(e)dit label…",
+    "label": "v"
+  },
+  "current-working-dir": {
+    "name": "Current Working Dir",
+    "category": "Environment",
+    "keys": "(h)ome ~, (s)egments, (f)ish style, (l)ink mode, (g)lyph, (e)dit label…",
+    "label": "cwd: "
+  },
+  "sandbox-status": {
+    "name": "Sandbox Status",
+    "category": "Core",
+    "keys": "(f)ormat, (n)erd font"
+  },
+  "terminal-width": {
+    "name": "Terminal Width",
+    "category": "Environment",
+    "keys": "(e)dit label…",
+    "label": "Term: "
+  },
+  "free-memory": {
+    "name": "Memory Usage",
+    "category": "Environment",
+    "keys": "(.) precision, (e)dit label…",
+    "label": "Mem: "
+  },
+  "custom-text": {
+    "name": "Custom Text",
+    "category": "Custom",
+    "keys": "(e)dit text, (h)ide…",
+    "hide": [
+      {
+        "key": "merge-target-hidden",
+        "label": "when merge target is hidden"
+      }
+    ]
+  },
+  "custom-symbol": {
+    "name": "Custom Symbol",
+    "category": "Custom",
+    "keys": "(e)dit symbol, (h)ide…",
+    "hide": [
+      {
+        "key": "merge-target-hidden",
+        "label": "when merge target is hidden"
+      }
+    ]
+  },
+  "custom-command": {
+    "name": "Custom Command",
+    "category": "Custom",
+    "keys": "(e)dit cmd, (w)idth, re(f)resh, (p)reserve colors"
+  }
+}
