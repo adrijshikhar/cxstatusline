@@ -8,6 +8,7 @@ import { buildRegistration, nodePath, type Registration } from "../../src/native
 import type { Settings } from "../../src/types/Settings";
 import type { UiNode } from "../../src/native/tree";
 import type { Home } from "./harness";
+import { windowsProfile } from "./home";
 
 const BUNDLE = resolve(import.meta.dir, "../../dist/cxstatusline.js");
 const TAP = join(import.meta.dir, "fixtures", "tap.cjs");
@@ -72,7 +73,7 @@ env_vars = ${toml(entry.env_vars)}
 
 /** Start either provider directly or through the same test-only relay. */
 export function comparisonProvider(home: Home, runtime: "Node" | "Rust", observe: boolean) {
-  const node = Bun.which("node")!;
+  const node = Bun.which(process.platform === "win32" ? "node.exe" : "node")!;
   // Keep the run's root in every provider command line for process ownership checks.
   const windows = process.platform === "win32";
   const binary = windows ? "cxstatusline-provider.exe" : "cxstatusline-provider";
@@ -91,9 +92,12 @@ export function comparisonProvider(home: Home, runtime: "Node" | "Rust", observe
   const file = join(home.root, "footer.json");
   const command = runtime === "Node" ? node : script;
   const args = runtime === "Node" ? registration.args : [];
-  const relay = join(import.meta.dir, "fixtures", "relay.cjs");
+  const relay = join(home.root, "relay.cjs");
+  if (observe) copyFileSync(join(import.meta.dir, "fixtures", "relay.cjs"), relay);
   const config = providerConfig({
     ...registration,
+    // Stock Codex on Windows does not pass HOME to all MCP servers.
+    env: { ...registration.env, HOME: home.root, ...windowsProfile(home.root) },
     command: observe ? node : command,
     args: observe ? [relay, file, command, ...args] : args,
   });

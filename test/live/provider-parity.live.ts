@@ -35,8 +35,19 @@ for (const runtime of ["Node", "Rust"] as const) {
             { waitFor: "Mock reply 1" }, { waitGone: "esc to interrupt" }, visible,
           ],
         });
-        expect(result.failed).toBeUndefined();
-        expect(result.processes.some(command => command.includes(provider.script))).toBe(true);
+        const running = result.processes.some(command => command.includes(provider.script));
+        if (result.failed) {
+          // Only fixed diagnostic categories. Never print a session, request or command line.
+          const tree = provider.tree();
+          const diagnostics = {
+            running, observed: tree !== undefined, matched: tree && !textProblem(result.screen, tree, columns),
+            footerRows: footerLines(result.screen).length, label: result.screen.includes("Model: GPT"),
+            failedFooter: result.screen.includes("footer failed"), reply: result.screen.includes("Mock reply 1"),
+            mcpError: /MCP.*fail/i.test(result.screen),
+          };
+          throw new Error(`${result.failed}: ${JSON.stringify(diagnostics)}`);
+        }
+        expect(running).toBe(true);
         expect(result.leftovers).toEqual([]);
         if (observe) expect(colorProblems(result.view, result.screen, provider.tree()!, columns)).toEqual([]);
       } finally {
