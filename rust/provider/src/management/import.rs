@@ -3,7 +3,7 @@ use super::{Paths, Result, approve, files, settings};
 use serde_json::{Value, json};
 use std::{
     fs,
-    io::{self, IsTerminal, Read, Write},
+    io::{self, IsTerminal, Read},
     path::Path,
 };
 use time::OffsetDateTime;
@@ -171,16 +171,35 @@ pub(super) fn run(paths: &Paths, source: &str, yes: bool) -> Result<()> {
     if files::read(&original.path)? != original.bytes || files::resolve(file)? != original.path {
         return Err("settings changed while importing".into());
     }
-    let mut temp = tempfile::NamedTempFile::new_in(file.parent().unwrap())?;
-    temp.write_all(&before)?;
-    temp.as_file().sync_all()?;
-    files::atomic(&original.path, &next, None)?;
-    if let Err(e) = temp.persist(previous) {
-        if files::read(&original.path)?.as_ref() == Some(&next) {
-            original.restore()?
+    // Publish a private backup before replacing the current settings. Preserve
+    // the older undo target independently until the replacement has committed.
+    let recovery = file.with_extension("json.previous.recovery");
+    let prior = files::Original::load(&previous)?;
+    if let Some(bytes) = &prior.bytes {
+        if recovery.symlink_metadata().is_ok() {
+            return Err("inspect settings.json.previous.recovery from an interrupted import before continuing".into());
         }
-        return Err(e.error.into());
+        files::atomic(&recovery, bytes, None)?;
     }
+    let save = (|| -> Result<()> {
+        files::atomic(&previous, &before, None)?;
+        #[cfg(unix)]
+        fs::File::open(file.parent().unwrap())?.sync_all()?;
+        if super::STOP.load(std::sync::atomic::Ordering::Relaxed)
+            || files::read(&original.path)? != original.bytes
+            || files::resolve(file)? != original.path
+        {
+            return Err("settings changed or import interrupted".into());
+        }
+        files::atomic(&original.path, &next, None)
+    })();
+    if save.is_err() && files::read(&previous)?.as_ref() == Some(&before) {
+        prior.restore()?
+    }
+    if prior.bytes.is_some() {
+        fs::remove_file(recovery)?
+    }
+    save?;
     println!("Footer saved. To go back, run cxstatusline import --undo.");
     Ok(())
 }

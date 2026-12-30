@@ -125,3 +125,16 @@ test("imports compact layouts, refuses commands without terminal consent and pre
   expect(lstatSync(paths.settingsFile).isSymbolicLink()).toBe(true);
   expect(readFileSync(target, "utf8")).toBe(result);
 });
+
+test("an interrupted import retains the previous layout and its recovery copy", () => {
+  const { run, paths } = fixture();
+  mkdirSync(paths.configDir, { recursive: true });
+  const previous = paths.settingsFile + ".previous";
+  writeFileSync(paths.settingsFile, "current");
+  writeFileSync(previous, "old");
+  writeFileSync(previous + ".recovery", "older");
+  expect(run("import", "--undo").status).toBe(1);
+  expect(readFileSync(paths.settingsFile, "utf8")).toBe("current");
+  expect(readFileSync(previous, "utf8")).toBe("old");
+  expect(readFileSync(previous + ".recovery", "utf8")).toBe("older");
+});
