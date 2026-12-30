@@ -14,7 +14,8 @@ const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
 
 function fixture(state: object = {}) {
-  const { env, root } = tmpEnv("native cli ");
+  const { env: initial, root } = tmpEnv("native cli ");
+  const env = { ...initial };
   roots.push(root);
   const paths = resolvePaths(env);
   mkdirSync(paths.codexHome);
@@ -55,6 +56,70 @@ test("asks before replacement, stages once, registers only a native command, and
   expect(existsSync(paths.nativeStateFile)).toBe(false);
   expect(run("revert").status).toBe(0);
 });
+
+test("revert and active update check structural ownership before starting Codex", () => {
+  const { env, root, run, config } = fixture();
+  const codex = join(env.PATH!, "codex");
+  rmSync(codex); // The usual fixture launcher is a shared hard link.
+  writeFileSync(codex, '#!/bin/sh\necho seen >> "$HOME/started"\nexit 1', { mode: 0o700 });
+  const marker = join(root, "started");
+  for (const source of ['[projects."/src/cxstatusline"]\ntrust_level = "trusted"', '# cxstatusline', '[broken']) {
+    writeFileSync(config, source);
+    expect(run("revert").status).toBe(source === "[broken" ? 1 : 0);
+    expect(run("--internal-update-if-active").status).toBe(1);
+    expect(readFileSync(config, "utf8")).toBe(source);
+    expect(existsSync(marker)).toBe(false);
+  }
+  for (const source of ['[mcp_servers.cxstatusline]\ncommand="old"', '[tui]\nstatus_line_provider={server="cxstatusline",tool="statusline"}']) {
+    writeFileSync(config, source);
+    expect(run("revert").status).toBe(1);
+    expect(existsSync(marker)).toBe(true);
+    rmSync(marker);
+  }
+});
+
+for (const registered of [false, true]) {
+  test(`doctor and active update retain ${registered ? "explicit" : "default"} provider paths`, () => {
+    const { env, root, run, config, load } = fixture();
+    const layout = registered ? join(root, "profile") : join(root, ".config");
+    const cache = registered ? join(root, "profile-cache") : join(root, ".cache");
+    if (registered) Object.assign(env, { XDG_CONFIG_HOME: layout, XDG_CACHE_HOME: cache });
+    else {
+      delete env.XDG_CONFIG_HOME;
+      delete env.XDG_CACHE_HOME;
+    }
+    expect(run("install").status).toBe(0);
+    const before = load().config.mcp_servers.cxstatusline.env;
+    const settings = join(layout, "cxstatusline/settings.json");
+    const commands = join(cache, "cxstatusline/commands");
+    mkdirSync(dirname(settings), { recursive: true });
+    writeFileSync(settings, "{broken");
+    mkdirSync(commands, { recursive: true });
+    writeFileSync(join(commands, "a.json"), "{}");
+    const shell = join(root, "caller");
+    mkdirSync(join(shell, "cxstatusline"), { recursive: true });
+    writeFileSync(join(shell, "cxstatusline/settings.json"), "{}");
+    for (const value of [undefined, shell]) {
+      if (value) Object.assign(env, { XDG_CONFIG_HOME: value, XDG_CACHE_HOME: value });
+      else {
+        delete env.XDG_CONFIG_HOME;
+        delete env.XDG_CACHE_HOME;
+      }
+      const doctor = run("doctor");
+      expect(doctor.stdout).toContain("Cannot read valid settings.json");
+      expect(doctor.stdout).toContain("writable (1 entries)");
+      writeFileSync(config, readFileSync(config, "utf8").replace("/bin/" + version + "/", "/bin/old/"));
+      expect(run("--internal-update-if-active").status).toBe(0);
+      expect(load().config.mcp_servers.cxstatusline.env).toEqual(before);
+      expect(load().config.mcp_servers.cxstatusline.command).toContain("/bin/" + version + "/");
+    }
+    const saved = readFileSync(config, "utf8");
+    env.CODEX_HOME = join(root, "second");
+    mkdirSync(env.CODEX_HOME);
+    expect(run("--internal-update-if-active").status).toBe(1);
+    expect(readFileSync(config, "utf8")).toBe(saved);
+  });
+}
 
 test("registration ignores empty and relative XDG directories", () => {
   const { env, run, load } = fixture();

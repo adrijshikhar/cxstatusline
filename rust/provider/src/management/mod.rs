@@ -22,6 +22,7 @@ use std::{
     sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
 };
+use transaction::Change;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 static STOP: AtomicBool = AtomicBool::new(false);
@@ -209,7 +210,7 @@ fn install(paths: &Paths, yes: bool) -> Result<()> {
     }
     paths.stage()?;
     probe(paths)?;
-    transaction::change(paths, &bin, true, selected)?;
+    transaction::change(paths, &bin, Change::Install, selected)?;
     println!(
         "The footer is on in {}. Start a new Codex conversation to see it.",
         paths.config.display()
@@ -255,11 +256,15 @@ fn check_layout(paths: &Paths, config: &Value) -> Result<Option<String>> {
 }
 
 fn revert(paths: &Paths) -> Result<()> {
-    let config = files::read(&paths.config)?.unwrap_or_default();
-    if String::from_utf8_lossy(&config).contains("cxstatusline") {
+    if registration::present(paths)? {
         let bin = legacy::stock(paths, legacy::present(paths))?;
         let before = registration::config(&mut Client::open(&bin)?, paths)?;
-        transaction::change(paths, &bin, false, registration::selection(&before.user))?;
+        transaction::change(
+            paths,
+            &bin,
+            Change::Revert,
+            registration::selection(&before.user),
+        )?;
         println!("Removed the cxstatusline registration. Your layout settings are kept.");
     } else {
         let state = paths.state_file()?;
@@ -274,11 +279,8 @@ fn revert(paths: &Paths) -> Result<()> {
     legacy::cleanup(paths, None)
 }
 
-fn active_install(paths: &Paths) -> Result<Option<PathBuf>> {
-    if legacy::present(paths)
-        || !files::read(&paths.config)?
-            .is_some_and(|bytes| String::from_utf8_lossy(&bytes).contains("cxstatusline"))
-    {
+fn active_install(paths: &mut Paths) -> Result<Option<PathBuf>> {
+    if legacy::present(paths) || !registration::present(paths)? {
         return Ok(None);
     }
     let bin = legacy::stock(paths, false)?;
@@ -291,22 +293,23 @@ fn active_install(paths: &Paths) -> Result<Option<PathBuf>> {
     if active(&before.user) != active(&before.effective) {
         return Err("the effective footer differs from the user configuration. Check managed settings before updating".into());
     }
+    registration::use_provider_paths(paths, &before.effective);
     Ok(active(&before.user).then_some(bin))
 }
 
 pub(crate) fn active() -> Result<bool> {
-    Ok(active_install(&Paths::load()?)?.is_some())
+    Ok(active_install(&mut Paths::load()?)?.is_some())
 }
 
 fn dispatch(args: &[String]) -> Result<()> {
-    let paths = Paths::load()?;
+    let mut paths = Paths::load()?;
     ctrlc::set_handler(|| STOP.store(true, Ordering::Relaxed))?;
     match args.first().map(String::as_str) {
         Some("--internal-update-if-active") if args.len() == 1 => {
-            let bin=active_install(&paths)?.ok_or("the selected footer changed during update. Check Codex and run cxstatusline install if needed")?;
+            let bin=active_install(&mut paths)?.ok_or("the selected footer changed during update. Check Codex and run cxstatusline install if needed")?;
             paths.stage()?;
             probe(&paths)?;
-            transaction::change(&paths, &bin, true, &registration::ours())
+            transaction::change(&paths, &bin, Change::Update, &registration::ours())
         }
         Some("import") => {
             let args = &args[1..];
@@ -323,7 +326,7 @@ fn dispatch(args: &[String]) -> Result<()> {
         {
             install(&paths, args.len() > 1)
         }
-        Some("doctor") if args.len() == 1 => doctor::run(&paths),
+        Some("doctor") if args.len() == 1 => doctor::run(&mut paths),
         Some("revert") if args.len() == 1 => revert(&paths),
         _ => Err("expected install [-y], doctor or revert".into()),
     }

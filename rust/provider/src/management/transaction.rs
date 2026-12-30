@@ -63,7 +63,15 @@ fn edits(original: &Original, user: &Value, changes: &[(&str, Value)]) -> Result
     Ok(edits)
 }
 
-pub(super) fn change(paths: &Paths, bin: &Path, install: bool, agreed: &Value) -> Result<()> {
+#[derive(PartialEq)]
+pub(super) enum Change {
+    Install,
+    Update,
+    Revert,
+}
+
+pub(super) fn change(paths: &Paths, bin: &Path, change: Change, agreed: &Value) -> Result<()> {
+    let install = change != Change::Revert;
     let mut writer = Client::open(bin)?;
     let original = Original::load(&paths.config)?;
     let before = config(&mut writer, paths)?;
@@ -77,7 +85,10 @@ pub(super) fn change(paths: &Paths, bin: &Path, install: bool, agreed: &Value) -
     let mut changes = vec![];
     let mut old = stored.clone().unwrap_or_default();
     if install {
-        let entry = entry(existing, &paths.staged())?;
+        if change == Change::Update && (!existing.is_object() || existing["enabled"] == false) {
+            return Err("the registered provider changed during update".into());
+        }
+        let entry = entry(existing, &paths.staged(), change == Change::Update)?;
         if selected != &ours() {
             if !valid_selection(selected) {
                 return Err("unrecognized status line selection".into());

@@ -127,7 +127,7 @@ fn cache(folder: &Path) -> Result<usize> {
     Ok(entries)
 }
 
-pub(super) fn run(paths: &Paths) -> Result<()> {
+pub(super) fn run(paths: &mut Paths) -> Result<()> {
     let mut report = Report::default();
     println!("cxstatusline doctor v{VERSION}\n\nCodex and footer");
     let patched = legacy::present(paths);
@@ -175,6 +175,7 @@ pub(super) fn run(paths: &Paths) -> Result<()> {
         }
     }
     println!("\nLayout and command cache");
+    registration::use_provider_paths(paths, &config);
     match check_layout(paths, &config) {
         Ok(Some(warning)) => report.warn(&warning),
         Ok(None) if paths.settings.exists() => println!("  ✓ Layout settings are valid."),
