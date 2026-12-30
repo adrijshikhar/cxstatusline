@@ -42,6 +42,8 @@ function layouts(): Record<string, Settings> {
   return {
     ...single,
     default: DEFAULT_SETTINGS,
+    "default without limits": DEFAULT_SETTINGS,
+    "default without model": DEFAULT_SETTINGS,
     "flex and merge": of([[
       item("model", { rawValue: true }), item("custom-text", { merge: "no-padding", customText: " • 🦉" }),
       item("flex-separator"), item("tokens-output", { numberFormat: { style: "compact" } }),
@@ -71,16 +73,18 @@ export function draw(home: string, snapshot: any) {
         now: () => now,
         onError: (error) => failures.push(error),
       });
-      const thread = { ...snapshot.thread, id: name };
+      const input = name === "default without limits" ? { ...snapshot, account: { rate_limits: [] } } : snapshot;
+      const thread = { ...input.thread, id: name };
+      if (name === "default without model") delete thread.model;
       const read = (value: unknown) => ({ now: now.toISOString(), snapshot: value, expected: footer.render(value) });
-      const first = read({ ...snapshot, thread });
+      const first = read({ ...input, thread });
       now = new Date(START.getTime() + 10_000);
       const total = thread.usage.total;
       const usage = {
         ...thread.usage,
         total: { ...total, total_input_tokens: total.total_input_tokens + 2_000, output_tokens: total.output_tokens + 500 },
       };
-      const second = read({ ...snapshot, thread: { ...thread, usage } });
+      const second = read({ ...input, thread: { ...thread, usage } });
       if (failures.length > 0) throw failures[0];
       return [name, { kind: "render", name, settings, facts: FACTS, reads: [first, second] }] as const;
     }),

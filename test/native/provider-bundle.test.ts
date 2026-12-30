@@ -59,7 +59,7 @@ describe("dist/provider.js", () => {
       expect(built).toHaveProperty([type]);
       expect(built[type].reads).toHaveLength(2);
     }
-    expect(Object.keys(built)).toHaveLength(WIDGET_MANIFEST.length + 6);
+    expect(Object.keys(built)).toHaveLength(WIDGET_MANIFEST.length + 8);
     expect(built).toEqual(source);
   });
 

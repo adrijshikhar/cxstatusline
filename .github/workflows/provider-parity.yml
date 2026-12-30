@@ -40,6 +40,15 @@ jobs:
         run: cargo clippy --locked --manifest-path rust/provider/Cargo.toml --all-targets -- -D warnings
       - run: cargo test --locked --manifest-path rust/provider/Cargo.toml
       - run: cargo build --release --locked --manifest-path rust/provider/Cargo.toml
+      - name: Compare snapshot, settings and widget cases
+        shell: bash
+        env:
+          TZ: UTC
+          LC_ALL: en_US.UTF-8
+        run: |
+          set -eo pipefail
+          bun run test/native/provider-oracle.ts | cargo run --locked --manifest-path rust/provider/Cargo.toml --example parity
+          bun run test/native/render-oracle.ts | cargo run --locked --manifest-path rust/provider/Cargo.toml --example parity
       - run: bun run test/native/compare-providers.ts
       - if: runner.os == 'Windows'
         run: bun test ./test/live/windows-job.live.ts
