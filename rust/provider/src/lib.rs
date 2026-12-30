@@ -1,0 +1,104 @@
+//! Input boundaries and state for the native provider.
+#![forbid(unsafe_code)]
+
+mod background;
+mod git;
+mod render;
+pub mod settings;
+pub mod snapshot;
+mod text;
+
+use serde_json::Value;
+use std::collections::{HashSet, VecDeque};
+use std::io::{self, Write};
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
+const HISTORY: usize = 50;
+const FAILED: &str = "cxstatusline: footer failed, run cxstatusline doctor";
+
+#[derive(Default)]
+pub struct Footer {
+    settings: settings::Settings,
+    facts: background::Background,
+    trees: VecDeque<(String, String)>,
+    reported: HashSet<String>,
+}
+
+impl Footer {
+    /// The resource carries the tree as nested JSON text.
+    pub fn render(&mut self, snapshot: &Value) -> String {
+        let id = snapshot["thread"]["id"]
+            .as_str()
+            .filter(|id| *id != "unknown");
+        let result = catch_unwind(AssertUnwindSafe(|| {
+            let widgets = settings::prototype_line(self.settings.read());
+            render::tree(snapshot, widgets, &mut self.facts).to_string()
+        }))
+        .map_err(|_| "footer rendering failed");
+        self.resolve(id, result)
+    }
+
+    fn resolve(&mut self, id: Option<&str>, result: Result<String, &str>) -> String {
+        match result {
+            Ok(tree) => {
+                if let Some(id) = id {
+                    self.trees.retain(|(key, _)| key != id);
+                    self.trees.push_back((id.to_owned(), tree.clone()));
+                    if self.trees.len() > HISTORY {
+                        self.trees.pop_front();
+                    }
+                }
+                tree
+            }
+            Err(message) => {
+                if self.reported.len() < HISTORY && self.reported.insert(message.to_owned()) {
+                    let _ = writeln!(io::stderr(), "{message}");
+                }
+                self.trees
+                    .iter()
+                    .find(|(key, _)| Some(key.as_str()) == id)
+                    .map(|(_, tree)| tree.clone())
+                    .unwrap_or_else(|| render::plain_tree(FAILED).to_string())
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn recover_only_within_a_known_thread_and_only_after_a_good_render() {
+        let mut f = Footer::default();
+        let fallback = render::plain_tree(FAILED).to_string();
+        assert_eq!(f.resolve(Some("a"), Err("one")), fallback);
+        f.resolve(Some("a"), Ok("first".into()));
+        assert_eq!(f.resolve(Some("b"), Err("one")), fallback);
+        f.resolve(None, Ok("anonymous".into()));
+        assert_eq!(f.resolve(None, Err("one")), fallback);
+        assert_eq!(f.resolve(Some("a"), Err("one")), "first");
+        f.resolve(Some("a"), Ok("second".into()));
+        assert_eq!(f.resolve(Some("a"), Err("one")), "second");
+        assert_eq!(f.reported.len(), 1);
+    }
+
+    #[test]
+    fn evict_least_recently_rendered_and_bound_reports() {
+        let mut f = Footer::default();
+        for i in 0..50 {
+            f.resolve(Some(&i.to_string()), Ok(i.to_string()));
+        }
+        f.resolve(Some("0"), Ok("redrawn".into()));
+        f.resolve(Some("50"), Ok("new".into()));
+        assert_eq!(f.resolve(Some("0"), Err("oops")), "redrawn");
+        assert!(f.resolve(Some("1"), Err("oops")).contains(FAILED));
+        assert_eq!(f.trees.len(), 50);
+        for i in 0..49 {
+            f.reported.insert(i.to_string());
+        }
+        f.resolve(None, Err("overflow"));
+        assert_eq!(f.reported.len(), 50);
+        assert!(!f.reported.contains("overflow"));
+    }
+}

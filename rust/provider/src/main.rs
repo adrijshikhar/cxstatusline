@@ -1,12 +1,7 @@
 //! Standalone comparison with the Node provider for the prototype layouts.
 #![forbid(unsafe_code)]
 
-mod background;
-mod git;
-mod render;
-mod settings;
-mod text;
-
+use cxstatusline_provider::Footer;
 use serde_json::{Value, json, value::RawValue};
 use std::collections::BTreeMap;
 use std::io::{self, BufRead, Write};
@@ -18,11 +13,7 @@ fn error(id: &Value, code: i32, message: &str) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}})
 }
 
-fn answer(
-    line: &str,
-    settings: &mut settings::Settings,
-    facts: &mut background::Background,
-) -> Option<Value> {
+fn answer(line: &str, footer: &mut Footer) -> Option<Value> {
     if line.trim().is_empty() {
         return None;
     }
@@ -61,7 +52,7 @@ fn answer(
                 .unwrap_or_default();
             let snapshot = &params["_meta"]["com.openai/codex-statusline-state"];
             json!({"contents": [{
-                "uri": URI, "mimeType": "application/json", "text": render::tree(snapshot, settings.read(), facts).to_string()
+                "uri": URI, "mimeType": "application/json", "text": footer.render(snapshot)
             }]})
         }
         "resources/list" => json!({"resources": []}),
@@ -77,8 +68,7 @@ fn answer(
 
 fn serve(mut input: impl BufRead, mut output: impl Write) -> io::Result<()> {
     let mut line = Vec::new();
-    let mut settings = settings::Settings::new();
-    let mut facts = background::Background::default();
+    let mut footer = Footer::default();
     loop {
         line.clear();
         input.read_until(b'\n', &mut line)?;
@@ -86,7 +76,7 @@ fn serve(mut input: impl BufRead, mut output: impl Write) -> io::Result<()> {
         if line.last() != Some(&b'\n') {
             return Ok(());
         }
-        if let Some(reply) = answer(&String::from_utf8_lossy(&line), &mut settings, &mut facts) {
+        if let Some(reply) = answer(&String::from_utf8_lossy(&line), &mut footer) {
             writeln!(output, "{reply}")?;
             output.flush()?;
         }
