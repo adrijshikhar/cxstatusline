@@ -15,7 +15,9 @@ To push widgets to the right edge, put a [flex separator](/docs/editor/lines/#se
 
 ## How it knows the width
 
-Codex does not tell the footer how wide it is. cxstatusline looks it up when your layout needs it: with one of the two
+On Windows, the Terminal Width widget stays hidden and the footer leaves row shortening to Codex. The two settings that reserve columns have no effect.
+
+Codex does not tell the footer how wide it is. On macOS and Linux, cxstatusline looks it up when your layout needs it: with one of the two
 choices that leave 40 columns free, or with the [Terminal Width](/docs/widgets/environment/#terminal-width) widget. It
 finds your own `codex` process that works in the same folder, and reads the size of its terminal.
 

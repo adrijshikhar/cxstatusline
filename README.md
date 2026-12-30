@@ -166,7 +166,7 @@ Start with `cxstatusline doctor`.
 
 ## ⚠️ Known Limits
 
-- Codex does not tell the footer how wide it is. The Terminal Width widget and the `full-until-compact` and `full-minus-40` layouts look it up from your own `codex` process. It is too large while a side panel is open. See [terminal width](https://cxstatusline.adrijshikhar.dev/docs/editor/terminal-width/).
+- Codex does not tell the footer how wide it is. On macOS and Linux the Terminal Width widget and the `full-until-compact` and `full-minus-40` layouts look it up from your own `codex` process. On Windows the widget stays hidden and Codex shortens rows to fit. It is too large while a side panel is open. See [terminal width](https://cxstatusline.adrijshikhar.dev/docs/editor/terminal-width/).
 - Custom commands see only the variables Codex passes on. See [environment variables](https://cxstatusline.adrijshikhar.dev/docs/reference/environment-variables/).
 - Git change counts need Git 2.26 or later.
 - Dim text shows as a muted colour.
