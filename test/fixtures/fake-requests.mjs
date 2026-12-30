@@ -16,7 +16,7 @@ export function fakeProbe(args, load) {
 }
 
 export function fakeRequests(userFile, save, interrupt) {
-  const revision = (text) => createHash("sha256").update(text).digest("hex");
+  const revision = (text) => createHash("sha256").update(text.toString().replace(/^#.*\n/gm, "")).digest("hex");
   // Once something was written, a missing file means the write was taken back.
   function userConfig(state) {
     if (!existsSync(userFile)) return state.writes ? (state.initial ?? {}) : (state.config ?? {});
@@ -83,7 +83,9 @@ export function fakeRequests(userFile, save, interrupt) {
       writeFileSync(userFile, state.competingEdit);
       throw new Error("another writer changed the config");
     }
-    const written = state.toml ? Bun.TOML.stringify(config) : JSON.stringify(config);
+    const comments = state.toml && existsSync(userFile)
+      ? (readFileSync(userFile, "utf8").match(/^#.*\n/gm) ?? []).join("") : "";
+    const written = state.toml ? comments + Bun.TOML.stringify(config) : JSON.stringify(config);
     writeFileSync(userFile, state.unloadable ? "[broken" : written);
     if (state.afterWrite) writeFileSync(userFile, state.afterWrite + written);
     chmodSync(userFile, 0o600); // as Codex leaves it

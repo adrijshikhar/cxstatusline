@@ -13,6 +13,16 @@ use std::{
     sync::atomic::Ordering,
 };
 
+// Codex versions describe parsed values and omit comments. Treat every line
+// containing '#' conservatively, including inline comments and quoted hashes.
+fn comments(bytes: &Option<Vec<u8>>) -> impl Iterator<Item = &[u8]> {
+    bytes
+        .as_deref()
+        .unwrap_or_default()
+        .split(|&b| b == b'\n')
+        .filter(|line| line.contains(&b'#'))
+}
+
 fn valid_selection(value: &Value) -> bool {
     value.is_null()
         || value == "default"
@@ -170,7 +180,9 @@ pub(super) fn change(paths: &Paths, bin: &Path, change: Change, agreed: &Value) 
     if let Err(problem) = outcome {
         let current = files::read(&original.path)?;
         if current != original.bytes {
-            if written.as_ref() != Some(&current) {
+            if written.as_ref() != Some(&current)
+                || comments(&current).ne(comments(&original.bytes))
+            {
                 return Err(format!("{problem}. Could not verify ownership of the current revision. Configuration left intact; inspect the backup and configuration").into());
             }
             if files::read(&original.path)? != current

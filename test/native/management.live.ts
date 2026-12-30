@@ -143,8 +143,8 @@ for (const state of [{ interrupt: true }, { managed: { status_line_provider: "de
   });
 }
 
-for (const state of [{ afterWrite: 'model = "later"\n' }, { noRevision: true }, { unloadable: true }]) {
-  test(`preserves unverified changes through a symlink on ${Object.keys(state)[0]}`, () => {
+for (const state of [{ afterWrite: 'model = "later"\n' }, { afterWrite: "# later\n" }, { noRevision: true }, { unloadable: true }]) {
+  test(`preserves unverified changes through a symlink on ${state.afterWrite?.trim() ?? Object.keys(state)[0]}`, () => {
     const { run, root, config, paths } = fixture({ ...state, status: [] });
     const target = join(root, "real.toml");
     const original = '# comment\nunrelated = "PRIVATE_TEST_VALUE"\n';
