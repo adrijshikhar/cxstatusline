@@ -1,7 +1,7 @@
 /** Built providers in disposable stock Codex sessions. No developer binary or credentials. */
 import { expect, test } from "bun:test";
 import { createHome, runCodex, type Step } from "./harness";
-import { colorProblems, footerLines, textOf, textProblem } from "./footer-screen";
+import { colorProblems, footerCells, footerLines, textOf, textProblem } from "./footer-screen";
 import { comparisonProvider, writeSettings } from "./footer-setup";
 import { stockCodex } from "./stock";
 
@@ -39,7 +39,13 @@ for (const runtime of ["Node", "Rust"] as const) {
         if (result.failed) {
           // Only fixed diagnostic categories. Never print a session, request or command line.
           const tree = provider.tree();
+          const line = footerLines(result.screen)[0] ?? "";
+          const model = /^Model: GPT-5\.6[ -]Terra$/.test(line.trim());
+          const prefix = line.length - line.trimStart().length;
           const diagnostics = {
+            prefix, suffix: line.length - line.trimEnd().length,
+            trimmedMatch: model && tree && line.trim() === textOf(tree),
+            modelColor: model && footerCells(result.view, result.screen)[0]?.[prefix]?.fg,
             running, observed: tree !== undefined, matched: tree && !textProblem(result.screen, tree, columns),
             footerRows: footerLines(result.screen).length, label: result.screen.includes("Model: GPT"),
             failedFooter: result.screen.includes("footer failed"), reply: result.screen.includes("Mock reply 1"),
