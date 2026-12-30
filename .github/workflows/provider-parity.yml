@@ -61,3 +61,9 @@ jobs:
         env:
           CODEX_VERSION: latest
         run: bun test ./test/live/provider-parity.live.ts
+      - name: Check Rust layouts and background work in stock Codex
+        if: runner.os != 'Windows'
+        env:
+          CX_TEST_PROVIDER: rust
+          CODEX_VERSION: latest
+        run: bun test --max-concurrency=3 ./test/live/footer.live.ts

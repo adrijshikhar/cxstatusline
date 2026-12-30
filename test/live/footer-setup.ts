@@ -77,7 +77,7 @@ export function comparisonProvider(home: Home, runtime: "Node" | "Rust", observe
   // Keep the run's root in every provider command line for process ownership checks.
   const windows = process.platform === "win32";
   const binary = windows ? "cxstatusline-provider.exe" : "cxstatusline-provider";
-  const script = join(home.root, runtime === "Node" ? "cxstatusline.js" : binary);
+  const script = join(home.root, runtime === "Node" ? "cxstatusline.js" : windows ? "footer.exe" : "footer");
   const rust = resolve(import.meta.dir, "../../rust/provider/target/release", binary);
   if (windows && runtime === "Node") {
     for (const name of ["cxstatusline.js", "provider.js"]) {
@@ -86,10 +86,11 @@ export function comparisonProvider(home: Home, runtime: "Node" | "Rust", observe
     writeFileSync(join(home.root, "package.json"), '{"type":"module"}');
   } else {
     const place = windows ? copyFileSync : symlinkSync;
-    place(runtime === "Node" ? BUNDLE : rust, script);
+    if (!existsSync(script)) place(runtime === "Node" ? BUNDLE : rust, script);
   }
   const registration = buildRegistration({ node, script, env: home.env });
   const file = join(home.root, "footer.json");
+  rmSync(file, { force: true });
   const command = runtime === "Node" ? node : script;
   const args = runtime === "Node" ? registration.args : [];
   const relay = join(home.root, "relay.cjs");
