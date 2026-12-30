@@ -19,7 +19,7 @@ semver = "1"
 toml_edit = "0.25"
 crossterm = "0.29"
 uuid = { version = "1.30.0", features = ["v4"] }
-chrono = { version = "0.4.46", features = ["unstable-locales"] }
+chrono = { version = "0.4.46", default-features = false, features = ["clock", "std"] }
 chrono-tz = "0.10.4"
 
 [target."cfg(unix)".dependencies]
