@@ -10,3 +10,8 @@ dependency versions listed. Recheck licensing when those versions change.
   The v0.1.3 package declares MIT but its tag/tarball has no standalone license.
   This preserves the author's later upstream MIT text and attribution; it is not
   presented as a license file shipped in the original v0.1.3 tarball.
+
+The objc2 family omits the repository-level license from its crate archives.
+The [upstream license](https://github.com/madsmtm/objc2/blob/d7d2fa23ceaa5e6096c923b081040e5d81b3b9df/LICENSE.md)
+is identical at the five git revisions recorded by the six pinned crates in
+`scripts/licenses.ts`. Recheck their `.cargo_vcs_info.json` before upgrading.

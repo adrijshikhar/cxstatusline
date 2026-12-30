@@ -10,7 +10,7 @@ import type { UiNode } from "../../src/native/tree";
 import type { Home } from "./harness";
 import { windowsProfile } from "./home";
 
-const BUNDLE = resolve(import.meta.dir, "../../dist/cxstatusline.js");
+const BUNDLE = resolve(import.meta.dir, "../../node_modules/.cache/cx-reference/cxstatusline.js");
 const TAP = join(import.meta.dir, "fixtures", "tap.cjs");
 
 export interface Provider {
@@ -81,7 +81,7 @@ export function comparisonProvider(home: Home, runtime: "Node" | "Rust", observe
   const rust = resolve(import.meta.dir, "../../rust/provider/target/release", binary);
   if (windows && runtime === "Node") {
     for (const name of ["cxstatusline.js", "provider.js"]) {
-      copyFileSync(resolve(import.meta.dir, "../../dist", name), join(home.root, name));
+      copyFileSync(resolve(import.meta.dir, "../../node_modules/.cache/cx-reference", name), join(home.root, name));
     }
     writeFileSync(join(home.root, "package.json"), '{"type":"module"}');
   } else {

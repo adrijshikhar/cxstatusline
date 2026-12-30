@@ -19,44 +19,54 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  binaries:
+    if: github.repository == 'adrijshikhar/cxstatusline'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/native-package.yml
+    with:
+      ref: ${{ inputs.tag || github.ref_name }}
   build-and-verify:
+    needs: binaries
+    permissions:
+      contents: read
     name: Build & Verify Release
     runs-on: macos-15
     if: github.repository == 'adrijshikhar/cxstatusline'
     outputs:
       tag_name: ${{ steps.tag.outputs.tag }}
     steps:
-      - name: Determine Target Git Ref
-        id: target
-        run: |
-          if [ -n "${{ github.event.inputs.tag }}" ]; then
-            echo "ref=${{ github.event.inputs.tag }}" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
-          fi
-
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ steps.target.outputs.ref }}
+          ref: ${{ inputs.tag || github.ref_name }}
+          persist-credentials: false
           fetch-depth: 0
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: "1.4.0"
 
-      - name: Resolve Release Tag
+      - name: Verify the tag matches the package and source
         id: tag
+        env:
+          TAG: ${{ inputs.tag }}
         run: |
-          if [ -n "${{ github.event.inputs.tag }}" ]; then
-            echo "tag=${{ github.event.inputs.tag }}" >> "$GITHUB_OUTPUT"
-          else
-            echo "tag=v$(bun -e 'console.log(require("./package.json").version)')" >> "$GITHUB_OUTPUT"
-          fi
-
+          version="v$(bun -e 'console.log(require("./package.json").version)')"
+          TAG=${TAG:-$version}
+          test "$TAG" = "$version"
+          test "$(git rev-parse HEAD)" = "$(git rev-parse "refs/tags/$TAG^{commit}")"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
       - run: bun install --frozen-lockfile
       - run: bun run typecheck && bun test ./test ./src
-      - run: CXSTATUSLINE_RELEASE_BUILD=1 bun run build
-      - run: bun run check:package
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: native-*
+          path: ${{ runner.temp }}/artifacts
+      - run: bun run build
+        env:
+          CX_NATIVE_ARTIFACTS: ${{ runner.temp }}/artifacts
+          CXSTATUSLINE_RELEASE_BUILD: "1"
+      - run: bun run check:package --all
       - run: bun pm pack --destination "$RUNNER_TEMP"
       - run: cd "$RUNNER_TEMP" && shasum -a 256 cxstatusline-*.tgz > SHA256SUMS
 

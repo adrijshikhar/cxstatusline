@@ -29,3 +29,24 @@ export function bundledLicenses(inputs: string[], root: string): string {
         + (supplement ? `\n${readFileSync(join(root, "licenses", supplement), "utf8")}\n` : "");
     }).join("\n");
 }
+
+import { execFileSync } from "node:child_process";
+import { dirname } from "node:path";
+import { targets } from "./native-package";
+
+type Crate = { name: string; version: string; license: string; manifest_path: string; source: string | null };
+const supplements = new Set(["block2@0.6.2", "dispatch2@0.3.1", "objc2@0.6.5", "objc2-core-foundation@0.3.2", "objc2-encode@4.1.0", "objc2-io-kit@0.3.2"]);
+
+export function cargoLicenses(): string {
+  const raw = execFileSync("cargo", ["metadata", "--locked", "--format-version=1", "--manifest-path", "rust/provider/Cargo.toml",
+    ...Object.values(targets).flatMap(target => ["--filter-platform", target])], { encoding: "utf8", maxBuffer: 32_000_000 });
+  const crates: Crate[] = JSON.parse(raw).packages;
+  return "# Native dependency licenses\n\n" + crates.filter(c => c.source).map(crate => {
+    const dir = dirname(crate.manifest_path);
+    const key = crate.name + "@" + crate.version;
+    const files = readdirSync(dir).sort().filter(f => /^(licen[cs]e|copying|notices?)(?:[.-]|$)/i.test(f) && statSync(join(dir, f)).isFile());
+    if (supplements.has(key)) files.push(resolve("licenses/objc2-LICENSE.md"));
+    if (!files.some(f => /licen[cs]e|copying/i.test(f))) throw new Error("No license text for " + key);
+    return `## ${key} (${crate.license})\n\n` + files.map(file => readFileSync(resolve(dir, file), "utf8")).join("\n");
+  }).join("\n\n");
+}
