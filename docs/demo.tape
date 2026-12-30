@@ -9,7 +9,7 @@ Set Theme "Catppuccin Mocha"
 Set TypingSpeed 70ms
 Set Framerate 15
 Hide
-Type@1ms `export XDG_CONFIG_HOME=$(mktemp -d /tmp/cxstatusline-demo.XXXXXX); mkdir -p "$XDG_CONFIG_HOME/cxstatusline"; cp docs/demo-settings.json "$XDG_CONFIG_HOME/cxstatusline/settings.json"; export PS1='$ '; alias cxstatusline='node dist/cxstatusline.js'; clear`
+Type@1ms `export XDG_CONFIG_HOME=$(mktemp -d /tmp/cxstatusline-demo.XXXXXX); mkdir -p "$XDG_CONFIG_HOME/cxstatusline"; cp docs/demo-settings.json "$XDG_CONFIG_HOME/cxstatusline/settings.json"; export PS1='$ '; alias cxstatusline='./dist/cxstatusline.cmd'; clear`
 Enter
 Sleep 500ms
 Show

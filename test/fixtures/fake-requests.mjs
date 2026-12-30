@@ -1,5 +1,6 @@
 // Both the CLI fixture and in-process install tests use the same file-backed RPC behaviour.
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { dirname } from "node:path";
 
 // Only read-only probes can run in-process. Updates and the app-server have their own protocols.
@@ -15,11 +16,12 @@ export function fakeProbe(args, load) {
 }
 
 export function fakeRequests(userFile, save, interrupt) {
+  const revision = (text) => createHash("sha256").update(text.toString().replace(/^#.*\n/gm, "")).digest("hex");
   // Once something was written, a missing file means the write was taken back.
   function userConfig(state) {
     if (!existsSync(userFile)) return state.writes ? (state.initial ?? {}) : (state.config ?? {});
     const text = readFileSync(userFile, "utf8").replace(/^#.*$/gm, "");
-    return text.trim() ? JSON.parse(text) : {};
+    return state.toml ? Bun.TOML.parse(text) : text.trim() ? JSON.parse(text) : {};
   }
 
   // Codex fills these in for every MCP server it reads back.
@@ -40,7 +42,8 @@ export function fakeRequests(userFile, save, interrupt) {
     if (!includeLayers) return { config };
     const layers = [
       ...(state.managed ? [{ name: { type: "legacyManagedConfigTomlFromMdm" }, config: { tui: state.managed } }] : []),
-      { name: { type: "user", file: userFile, profile: null }, config: state.config ?? {} },
+      { name: { type: "user", file: userFile, profile: null }, config: state.config ?? {},
+        version: revision(existsSync(userFile) ? readFileSync(userFile) : "") },
       { name: { type: "system", file: "/etc/codex/config.toml" }, config: {} },
     ];
     return { config, layers };
@@ -76,10 +79,18 @@ export function fakeRequests(userFile, save, interrupt) {
     if (state.interrupt) interrupt();
     save({ ...state, initial: state.initial ?? state.config ?? {}, config, writes: [...(state.writes ?? []), params] });
     mkdirSync(dirname(userFile), { recursive: true });
-    writeFileSync(userFile, state.unloadable ? "[broken" : JSON.stringify(config));
+    if (state.competingEdit !== undefined) {
+      writeFileSync(userFile, state.competingEdit);
+      throw new Error("another writer changed the config");
+    }
+    const comments = state.toml && existsSync(userFile)
+      ? (readFileSync(userFile, "utf8").match(/^#.*\n/gm) ?? []).join("") : "";
+    const written = state.toml ? comments + Bun.TOML.stringify(config) : JSON.stringify(config);
+    writeFileSync(userFile, state.unloadable ? "[broken" : written);
+    if (state.afterWrite) writeFileSync(userFile, state.afterWrite + written);
     chmodSync(userFile, 0o600); // as Codex leaves it
     const overridden = Object.keys(state.managed ?? {}).length > 0;
-    return { status: overridden ? "okOverridden" : "ok", overriddenMetadata: overridden ? { message: "managed" } : null };
+    return { version: state.noRevision ? undefined : revision(written), filePath: userFile, status: overridden ? "okOverridden" : "ok", overriddenMetadata: overridden ? { message: "managed" } : null };
   }
 
   return {

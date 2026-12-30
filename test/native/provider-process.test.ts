@@ -13,6 +13,7 @@ import { buildBundles } from "../../scripts/bundles";
 import { CURRENT_VERSION } from "../../src/types/Settings";
 import type { WidgetItem } from "../../src/types/Widget";
 import { tmpEnv } from "../helpers";
+import { providerPipes } from "./provider-pipes";
 
 setDefaultTimeout(60_000);
 
@@ -80,37 +81,12 @@ function snapshot(id: string, cwd: string) {
 }
 
 function provider(env: Env, nodeArgs: readonly string[] = [], script = BUNDLE) {
-  const child = spawn(NODE, [...nodeArgs, script, "provider"], { env: env as NodeJS.ProcessEnv });
-  started.push(child);
-  const out = { stdout: "", stderr: "" };
-  const waiting = new Map<number, (answer: any) => void>();
-  let unfinished = "";
+  const pipes = providerPipes(NODE, [...nodeArgs, script, "provider"], env);
+  started.push(pipes.child);
   let lastId = 0;
-  child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
-    out.stdout += chunk;
-    const lines = (unfinished + chunk).split("\n");
-    unfinished = lines.pop()!;
-    for (const line of lines) {
-      const answer = JSON.parse(line);
-      waiting.get(answer.id)?.(answer);
-    }
-  });
-  child.stderr.setEncoding("utf8").on("data", (chunk: string) => { out.stderr += chunk; });
-  const exited = new Promise<{ code: number | null; signal: string | null }>((resolve) => {
-    child.on("exit", (code, signal) => resolve({ code, signal }));
-  });
-  const request = (method: string, params?: unknown): Promise<any> => {
+  const request = (method: string, params?: unknown) => {
     const id = ++lastId;
-    const answer = new Promise<any>((resolve, reject) => {
-      const late = setTimeout(() => reject(new Error(`no answer to ${method}; stderr: ${out.stderr}`)), 5_000);
-      waiting.set(id, (value) => {
-        clearTimeout(late);
-        waiting.delete(id);
-        resolve(value);
-      });
-    });
-    child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
-    return answer;
+    return pipes.send(id, JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n");
   };
   /** The footer's JSON text for one read, and how long it took. */
   const read = async (threadId: string, cwd: string): Promise<{ text: string; ms: number }> => {
@@ -121,7 +97,7 @@ function provider(env: Env, nodeArgs: readonly string[] = [], script = BUNDLE) {
     });
     return { text: answer.result.contents[0].text, ms: performance.now() - from };
   };
-  return { child, out, exited, request, read };
+  return { ...pipes, request, read };
 }
 
 function alive(pid: number): boolean {
@@ -305,7 +281,7 @@ describe("cxstatusline provider", () => {
     await server.read("t1", repo);
     await sleep(300);
     writeFileSync(settings, "{ not json");
-    server.child.stdin.write("{ not json\n");
+    await server.send(null, "{ not json\n");
     await server.read("t1", repo);
     await server.request("server/discover");
     server.child.stdin.end();

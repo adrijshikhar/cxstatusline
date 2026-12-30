@@ -1,0 +1,102 @@
+[
+  [
+    "en-US",
+    "Default reset timestamp locale",
+    "default english united states usa us america reset timestamp"
+  ],
+  [
+    "en-CA",
+    "English (Canada)",
+    "english canada canadian ca"
+  ],
+  [
+    "en-GB",
+    "English (United Kingdom)",
+    "english united kingdom great britain uk gb"
+  ],
+  [
+    "fr-FR",
+    "French (France)",
+    "french france francais"
+  ],
+  [
+    "fr-CA",
+    "French (Canada)",
+    "french canada canadian quebec francais"
+  ],
+  [
+    "de-DE",
+    "German (Germany)",
+    "german germany deutsch deutschland"
+  ],
+  [
+    "es-ES",
+    "Spanish (Spain)",
+    "spanish spain espanol espana"
+  ],
+  [
+    "es-MX",
+    "Spanish (Mexico)",
+    "spanish mexico mexican espanol"
+  ],
+  [
+    "ja-JP",
+    "Japanese (Japan)",
+    "japanese japan nihongo"
+  ],
+  [
+    "ko-KR",
+    "Korean (South Korea)",
+    "korean korea hangul"
+  ],
+  [
+    "zh-CN",
+    "Chinese (China, Simplified)",
+    "chinese china simplified mandarin"
+  ],
+  [
+    "zh-TW",
+    "Chinese (Taiwan, Traditional)",
+    "chinese taiwan traditional mandarin"
+  ],
+  [
+    "pt-BR",
+    "Portuguese (Brazil)",
+    "portuguese brazil brasil portugues"
+  ],
+  [
+    "it-IT",
+    "Italian (Italy)",
+    "italian italy italiano"
+  ],
+  [
+    "nl-NL",
+    "Dutch (Netherlands)",
+    "dutch netherlands nederland nederlands"
+  ],
+  [
+    "sv-SE",
+    "Swedish (Sweden)",
+    "swedish sweden svenska"
+  ],
+  [
+    "pl-PL",
+    "Polish (Poland)",
+    "polish poland polski"
+  ],
+  [
+    "ru-RU",
+    "Russian (Russia)",
+    "russian russia russkiy"
+  ],
+  [
+    "hi-IN",
+    "Hindi (India)",
+    "hindi india devanagari"
+  ],
+  [
+    "ar-SA",
+    "Arabic (Saudi Arabia)",
+    "arabic saudi arabia"
+  ]
+]

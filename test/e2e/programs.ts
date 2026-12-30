@@ -5,7 +5,7 @@
 import { Terminal } from "@xterm/headless";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { buildBundles } from "../../scripts/bundles";
 import type { UiNode } from "../../src/native/tree";
 import { createHome, type Home } from "../live/home";
@@ -21,6 +21,8 @@ const AT_ONCE = 4;
 /** The palette's number for it. */
 const GREY = 8;
 const NODE = Bun.which("node")!;
+const program = process.env.CXSTATUSLINE_TEST_NATIVE;
+if (program !== undefined && !isAbsolute(program)) throw new Error("CXSTATUSLINE_TEST_NATIVE must name an absolute test executable.");
 const SNAPSHOT = readFileSync(join(import.meta.dir, "..", "fixtures", "codex-snapshot-0.180.0.json"), "utf8");
 
 let folder = "";
@@ -28,6 +30,7 @@ const running = new Set<Bun.Subprocess>();
 
 export async function buildPrograms(): Promise<void> {
   folder = mkdtempSync(join(tmpdir(), "cxstatusline-editor-build-"));
+  if (program) return;
   // Without a package.json beside them, Node would not read the bundles as modules.
   writeFileSync(join(folder, "package.json"), '{"type":"module"}');
   await buildBundles(folder, { CXSTATUSLINE_VERSION: '"9.9.9-test"' });
@@ -40,7 +43,8 @@ export function removePrograms(): void {
 }
 
 const start = (home: Home, args: readonly string[], options: object): Bun.Subprocess => {
-  const child = Bun.spawn([NODE, join(folder, "cxstatusline.js"), ...args], { cwd: home.project, env: { ...home.env }, ...options });
+  const command = program ? [program] : [NODE, join(folder, "cxstatusline.js")];
+  const child = Bun.spawn([...command, ...args], { cwd: home.project, env: { ...home.env }, ...options });
   running.add(child);
   return child;
 };

@@ -1,0 +1,104 @@
+name: Provider parity
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.0"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "22"
+      - run: bun install --frozen-lockfile
+      - if: runner.os == 'Linux'
+        run: cargo fmt --manifest-path rust/provider/Cargo.toml --check
+      - if: runner.os == 'Linux'
+        run: cargo clippy --locked --manifest-path rust/provider/Cargo.toml --all-targets -- -D warnings
+      - run: cargo test --locked --manifest-path rust/provider/Cargo.toml
+      - run: cargo build --release --locked --manifest-path rust/provider/Cargo.toml
+      - name: Run the installed npm command without Node on PATH
+        run: bun run build && bun run check:package
+      - name: Exercise native editor and footer through pseudo-terminals
+        if: runner.os != 'Windows'
+        env:
+          CXSTATUSLINE_TEST_NATIVE: ${{ github.workspace }}/rust/provider/target/release/cxstatusline
+        run: bun test ./test/e2e
+      - if: runner.os == 'Linux'
+        run: bun test ./test/native/management.live.ts
+      - name: Compare snapshot, settings and widget cases
+        shell: bash
+        env:
+          TZ: UTC
+          LC_ALL: en_US.UTF-8
+        run: |
+          set -eo pipefail
+          bun run test/native/provider-oracle.ts > "$RUNNER_TEMP/cases.jsonl"
+          cargo run --locked --manifest-path rust/provider/Cargo.toml --example parity < "$RUNNER_TEMP/cases.jsonl"
+          bun run test/native/render-oracle.ts > "$RUNNER_TEMP/cases.jsonl"
+          cargo run --locked --manifest-path rust/provider/Cargo.toml --example parity < "$RUNNER_TEMP/cases.jsonl"
+      - run: bun run test/native/compare-providers.ts
+      - if: runner.os == 'Windows'
+        run: bun test ./test/live/windows-job.live.ts
+      - run: bun run test:reference
+      - name: Check direct and observed providers in minimum stock Codex
+        env:
+          CODEX_VERSION: "0.178.0"
+        run: bun test ./test/live/relay.test.ts ./test/live/provider-parity.live.ts ./test/live/native-config.live.ts
+      - name: Check direct and observed providers in latest stock Codex
+        env:
+          CODEX_VERSION: latest
+        run: bun test ./test/live/provider-parity.live.ts ./test/live/native-config.live.ts
+      - name: Check Rust layouts and background work in stock Codex
+        if: runner.os != 'Windows'
+        env:
+          CX_TEST_PROVIDER: rust
+          CODEX_VERSION: latest
+        run: bun test --max-concurrency=3 ./test/live/footer.live.ts
+  binaries:
+    uses: ./.github/workflows/native-package.yml
+  package:
+    needs: binaries
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.0"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: native-*
+          path: ${{ runner.temp }}/artifacts
+      - run: bun run build
+        env:
+          CX_NATIVE_ARTIFACTS: ${{ runner.temp }}/artifacts
+          CXSTATUSLINE_RELEASE_BUILD: "1"
+      # Exercise both supported Node endpoints against the same composed build.
+      - run: bun run check:package --all
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "26"
+      - run: bun run check:package --all
+      - name: Verify standalone archives, Homebrew formula and isolated curl installation
+        run: |
+          bun run scripts/release-assets.ts "$RUNNER_TEMP/release"
+          bun run test/native/release-assets.ts "$RUNNER_TEMP/release"

@@ -1,6 +1,6 @@
 /**
- * Our footer in a stock Codex. `CODEX_VERSION` (or `CODEX_BIN`) picks it. Run with
- * `bun run test:live`, which builds the bundle first.
+ * Our footer in stock Codex. `CODEX_VERSION` defaults to `latest`. Run with
+ * `bun run test:live`, which builds the native provider first.
  */
 import { describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
@@ -8,11 +8,15 @@ import { join } from "node:path";
 import { createHome, isUnderTest, runCodex, stockCodex, type Home, type RunResult, type Step, type View } from "./harness";
 import { colorProblems, footerCells, footerLines, textOf, textProblem } from "./footer-screen";
 import type { UiNode } from "../../src/native/tree";
-import { addProvider, git, GRADIENT, layout, NORD, separated, widgets, writeSettings, type Provider } from "./footer-setup";
+import { addProvider, comparisonProvider, git, GRADIENT, layout, NORD, separated, widgets, writeSettings, type Provider } from "./footer-setup";
 
-const VERSION = process.env.CODEX_VERSION ?? "latest";
-const codex = await stockCodex(VERSION);
-const version = Bun.spawnSync([codex, "--version"]).stdout.toString().trim().replace("codex-cli ", "");
+// Only this live test chooses the executable. The installed CLI has no backend switch.
+const rust = process.env.CX_TEST_PROVIDER === "rust";
+const register = (home: Home) => rust ? comparisonProvider(home, "Rust", true) : addProvider(home);
+const codex = await stockCodex();
+const probe = createHome();
+const version = Bun.spawnSync([codex, "--version"], { cwd: probe.project, env: probe.env }).stdout.toString().trim().replace("codex-cli ", "");
+await probe.remove();
 const TIMEOUT = 90_000;
 // Codex spells the model's display name `GPT-5.6-Terra` before 0.180.0 and with a space since.
 const MODEL = "Terra";
@@ -80,7 +84,7 @@ async function withHome(options: { readonly short?: boolean }, body: (home: Home
 /** One run in `home`, which met every step, ran our provider and left nothing behind. */
 async function run(home: Home, options: Options): Promise<RunResult & { readonly provider: Provider }> {
   if (options.settings) writeSettings(home, options.settings);
-  const provider = addProvider(home);
+  const provider = register(home);
   const result = await runCodex({
     codex, home, daemon: options.daemon, args: options.args,
     columns: options.columns ?? 100, rows: 30,
@@ -89,7 +93,7 @@ async function run(home: Home, options: Options): Promise<RunResult & { readonly
   });
   expect(result.failed && `${result.failed}\n${textProblem(result.screen, provider.tree(), options.columns ?? 100)}\n${result.screen}`).toBeUndefined();
   expect(result.processes.some(isUnderTest(codex))).toBe(true);
-  expect(result.processes.some((p) => p.includes(`${provider.script} provider`))).toBe(true);
+  expect(result.processes.some((p) => rust ? p.startsWith(provider.script) : p.includes(`${provider.script} provider`))).toBe(true);
   expect(result.leftovers).toEqual([]);
   expect(mentioning(home.root)).toEqual([]);
   return { ...result, provider };
@@ -133,7 +137,7 @@ function expectGradient(view: View, screen: string): void {
   }
 }
 
-describe(`cxstatusline in stock Codex ${version}`, () => {
+describe(`cxstatusline ${rust ? "Rust" : "Node"} in stock Codex ${version}`, () => {
   for (const { name, settings, parts, rows } of LAYOUTS) {
     for (const columns of [50, 100, 200]) {
       test.concurrent(`draws ${name} at ${columns} columns`, () => withHome({}, async (home) => {
@@ -255,8 +259,8 @@ describe(`cxstatusline in stock Codex ${version}`, () => {
   test.concurrent("leaves nothing running when Codex quits during a command", () => withHome({}, async (home) => {
     const sleep = `sleep 31.${process.pid}`;
     writeSettings(home, layout([[...widgets("model"), { type: "custom-command", commandPath: `${sleep}; echo late` }]]));
-    const provider = addProvider(home);
-    const running = (): string[] => [...mentioning(`${provider.script} provider`), ...mentioning(sleep)];
+    const provider = register(home);
+    const running = (): string[] => [...mentioning(rust ? provider.script : `${provider.script} provider`), ...mentioning(sleep)];
     let before: string[] = [];
     let after: string[] = [];
     const result = await runCodex({

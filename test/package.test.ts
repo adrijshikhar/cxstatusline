@@ -1,27 +1,38 @@
 import { describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { buildBundles } from "../scripts/bundles";
-import { assertPackageFiles, assertProviderAnswers } from "../scripts/check-package";
+import { tmpdir } from "node:os";
+import { assertPackageFiles } from "../scripts/check-package";
+import { assertExecutable, digest, host, relative, verify } from "../scripts/native-package";
 import { assertReleaseProvenance, sourceProvenance } from "../scripts/provenance";
 import { SOURCE_COMMIT, VERSION } from "../src/version-info";
 import pkg from "../package.json";
-import { tmpEnv } from "./helpers";
-import { hookEntry } from "./legacy/patched-build";
 
-test("the published package holds dist, NOTICE and THIRD_PARTY_NOTICES.md and nothing about patches", () => {
-  expect(pkg.files).toEqual(["dist/", "NOTICE", "THIRD_PARTY_NOTICES.md"]);
+test("native tarball requires exactly the supported executables and launcher", () => {
+  expect(pkg.bin.cxstatusline).toBe("dist/cxstatusline.cmd");
+  expect(pkg.files).toEqual(["dist/", "scripts/preinstall.cjs", "NOTICE", "THIRD_PARTY_NOTICES.md"]);
   const files = ["package.json", "README.md", "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md",
-    "dist/cxstatusline.js", "dist/main.js", "dist/provider.js", "dist/THIRD_PARTY_LICENSES.txt"];
+    "dist/cxstatusline.cmd", "dist/cxstatusline.js", "scripts/preinstall.cjs", "dist/manifest.json", "dist/THIRD_PARTY_LICENSES.txt",
+    ...["darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64", "win32-x64"].map(p => "dist/" + relative(p))];
   expect(() => assertPackageFiles(files)).not.toThrow();
-  expect(() => assertPackageFiles(files.filter(file => file !== "NOTICE"))).toThrow();
-  for (const bundle of ["dist/main.js", "dist/provider.js"]) {
-    expect(() => assertPackageFiles(files.filter(file => file !== bundle))).toThrow();
+  for (const required of files) expect(() => assertPackageFiles(files.filter(f => f !== required))).toThrow();
+  for (const extra of [".env", "patches/manifest.json", "dist/provider.js", "dist/main.js", "dist/manifest.json"]) {
+    expect(() => assertPackageFiles([...files, extra])).toThrow();
   }
-  expect(() => assertPackageFiles([...files, ".env"])).toThrow();
-  expect(() => assertPackageFiles([...files, "patches/manifest.json"])).toThrow();
+});
+
+test("native artifacts must match version, commit, platform and checksum", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cx-record-"));
+  try {
+    const file = join(dir, "artifact");
+    writeFileSync(file, "example");
+    const commit = "f".repeat(40);
+    const record = { commit, version: pkg.version, platform: host, sha256: digest(file) };
+    verify(record, host, commit, file);
+    for (const key of Object.keys(record)) expect(() => verify({ ...record, [key]: "bad" }, host, commit, file)).toThrow();
+    writeFileSync(file, "changed");
+    expect(() => verify(record, host, commit, file)).toThrow();
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test("a source run invents no provenance", () => {
@@ -30,61 +41,6 @@ test("a source run invents no provenance", () => {
   expect(SOURCE_COMMIT).toBeNull();
   expect(VERSION).toMatch(/^\d+\.\d+\.\d+$/);
 });
-
-/**
- * The bundle under test, rebuilt from this checkout.
- * Always rebuilt, never reused: a `dist/` left over from an earlier commit carries that commit's
- * provenance, and the assertion below is precisely about which commit got stamped.
- */
-function bundle(): string {
-  const r = spawnSync("bun", ["run", "build"], { encoding: "utf8" });
-  if (r.status !== 0) throw new Error(`bun run build failed: ${r.stderr}`);
-  return join(process.cwd(), "dist", "cxstatusline.js");
-}
-
-test("the packed CLI runs outside any git checkout and keeps its embedded provenance", () => {
-  const dist = bundle();
-  // A temp directory is not inside this (or any) checkout, so a bundle that resolved its commit at
-  // runtime would come up empty here. The embedded constant must survive the move.
-  const away = mkdtempSync(join(tmpdir(), "cxstatusline packed "));
-  // As in the published package: Node 22.0 does not guess that a .js file is a module.
-  writeFileSync(join(away, "package.json"), '{"type":"module"}');
-  const copy = join(away, "cxstatusline.js");
-  copyFileSync(dist, copy);
-  copyFileSync(join(dist, "..", "main.js"), join(away, "main.js"));
-  expect(spawnSync("git", ["rev-parse", "HEAD"], { cwd: away, encoding: "utf8" }).status).not.toBe(0);
-
-  const r = spawnSync("node", [copy, "--version"], { cwd: away, encoding: "utf8" });
-  expect(r.status).toBe(0);
-  expect(r.stdout.trim()).toMatch(/^cxstatusline \d+\.\d+\.\d+$/);
-
-  const head = spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" });
-  if (head.status === 0) expect(readFileSync(join(away, "main.js"), "utf8")).toContain(head.stdout.trim());
-});
-
-// The fallback to main.js answers too, so only its line on stderr gives a broken provider.js away.
-test("the package check refuses a provider.js that does not load", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "cxstatusline-package-provider-"));
-  writeFileSync(join(dir, "package.json"), '{"type":"module"}');
-  await buildBundles(dir, {});
-  const cli = join(dir, "cxstatusline.js");
-  const env = tmpEnv().env as NodeJS.ProcessEnv;
-  const node = Bun.which("node")!;
-  expect(() => assertProviderAnswers(node, cli, env)).not.toThrow();
-  writeFileSync(join(dir, "provider.js"), "export {");
-  expect(() => assertProviderAnswers(node, cli, env)).toThrow(/provider\.js did not load/);
-}, 60_000);
-
-test("the packed package installs into a temporary prefix and answers --version, render, hook, upgrade and provider", () => {
-  bundle();
-  // A Codex home with a leftover of the patched build, which the packed `hook` must not get to see.
-  const home = mkdtempSync(join(tmpdir(), "cxstatusline-codex-home-"));
-  writeFileSync(join(home, "hooks.json"), JSON.stringify({ hooks: { SessionStart: [hookEntry("/abs/cxstatusline")] } }));
-  const r = spawnSync("bun", ["run", "check:package"], { encoding: "utf8", env: { ...process.env, CODEX_HOME: home } });
-  expect(r.stderr).not.toContain("error:");
-  expect(r.status).toBe(0);
-  expect(r.stdout).toContain("version, renderer, hook, upgrade, provider");
-}, 180_000);
 
 describe("build-time source provenance", () => {
   const clean = (args: readonly string[]) =>
@@ -109,4 +65,21 @@ describe("build-time source provenance", () => {
     expect(() => assertReleaseProvenance({ commit: "a".repeat(40), dirty: true })).toThrow(/dirty/i);
     expect(() => assertReleaseProvenance({ commit: null, dirty: false })).toThrow(/commit/i);
   });
+});
+
+test("Linux artifacts must be static executables of the required architecture", () => {
+  const bytes = Buffer.alloc(128);
+  bytes.writeUInt32BE(0x7f454c46);
+  bytes[4] = 2;
+  bytes[5] = 1;
+  bytes.writeUInt16LE(3, 16);
+  bytes.writeUInt16LE(62, 18);
+  bytes.writeBigUInt64LE(64n, 32);
+  bytes.writeUInt16LE(56, 54);
+  bytes.writeUInt16LE(1, 56);
+  bytes.writeUInt32LE(1, 64);
+  assertExecutable("linux-x64", bytes);
+  for (const name of ["linux-arm64", "darwin-x64", "win32-x64"]) expect(() => assertExecutable(name, bytes)).toThrow();
+  bytes.writeUInt32LE(3, 64);
+  expect(() => assertExecutable("linux-x64", bytes)).toThrow();
 });

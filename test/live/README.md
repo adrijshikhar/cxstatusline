@@ -5,18 +5,18 @@ These run a stock Codex CLI in a pseudo-terminal and read its screen. They are n
 
 ```sh
 bun run test:live:harness                 # proves the harness itself, in 0.178.0 and 0.180.0
-CODEX_VERSION=0.180.0 bun run test:live   # builds the bundle, then tests our footer; `latest` without it
+CODEX_VERSION=0.180.0 bun run test:live   # builds and tests the native footer (default version is `latest`)
 bun run test:move-over                    # a published 0.26.0 patched install, moved to stock Codex
 bun run test:live:config                  # what install and revert do to config.toml, over many layouts
 ```
 
-They need macOS or Linux, Bun, Node, npm, Git and `ps`. Nothing reads or writes your own home, and
+The full suite needs macOS or Linux, Bun, Node, npm, Git, Rust, Cargo and `ps`. Nothing reads or writes your own home, and
 the `codex` on your `PATH` is never run. The model is a mock server on `127.0.0.1`.
 
 ## Footer cases (`footer.live.ts`)
 
-Our provider is registered with the entry `cxstatusline install` writes (`footer-setup.ts`).
-`fixtures/tap.cjs` is preloaded into it and copies its answers, so a case holds the screen against
+The harness registers the native provider through a test relay in the disposable home.
+`fixtures/relay.cjs` copies its answers, so a case holds the screen against
 the tree Codex was given (`footer-screen.ts`): each row on one line under the composer, cut with an
 ellipsis only when wider than the terminal, and every cell of the other rows in the tree's colours.
 Three cases run at once. The terminal width cases depend on the real `ps` and `lsof`.
@@ -34,11 +34,13 @@ standalone Codex 0.154.0, which downloads the newest Codex each time.
 `stockCodex` is in `stock.ts`, `createHome` in `home.ts`, the mock model in `mock-model.ts` and
 the reading of cell colours in `screen.ts`; `harness.ts` exports what callers need of them.
 
-### `stockCodex(version): Promise<string>`
+### `stockCodex(version?): Promise<string>`
 
 The path of a stock Codex. `version` is a number such as `0.180.0`, or `latest`. It is installed
 once into `<system temporary folder>/cxstatusline-stock-codex/<version>`; delete that folder if an
-install there is damaged. `CODEX_BIN`, an absolute path, is used instead when set.
+install there is damaged. Omitting the argument uses `CODEX_VERSION`, which defaults to `latest`.
+Only `bun run test:live:harness` accepts `CODEX_BIN` as an absolute path to an existing test binary.
+The footer, migration, configuration and parity suites ignore that variable.
 `isUnderTest(codex)` tells whether a command line is that Codex's.
 
 ### `createHome({ short? }): Home`
@@ -132,7 +134,7 @@ A test run that is itself killed cleans up nothing.
 
 `.github/workflows/native-footer.yml` runs `CODEX_VERSION=<version> bun run test:live` every day at
 04:30 UTC, on `ubuntu-latest` and `macos-15`, in the newest Codex and in 0.178.0. The newest version
-is resolved once, so both systems test the same one. It downloads Codex from npm and builds none.
+is resolved once, so both systems test the same one. It downloads Codex from npm and builds the native provider.
 
 When a scheduled run's check fails, `scripts/native-footer-issue.ts` opens the issue `Native footer
 fails in Codex <version>`; when the run fails and no leg failed the check, such as when npm or

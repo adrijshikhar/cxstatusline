@@ -5,7 +5,6 @@
 import { join } from "node:path";
 import type { ReadFacts } from "../../src/native/facts";
 import { Footer } from "../../src/native/footer";
-import type { UiNode } from "../../src/native/tree";
 import { resolvePaths } from "../../src/paths";
 import { DEFAULT_SETTINGS, type Settings } from "../../src/types/Settings";
 import type { WidgetItem, WidgetType } from "../../src/types/Widget";
@@ -14,15 +13,22 @@ import { WIDGET_MANIFEST } from "../../src/utils/widget-manifest";
 
 const START = new Date("2026-12-27T06:00:00.000Z");
 
-const FACTS: ReadFacts = {
-  source: {
-    git: (args) => (args[0] === "symbolic-ref" ? "refs/heads/feat/footer" : null),
-    changes: () => ({ additions: 5, deletions: 2 }),
-    command: () => ({ status: 0, signal: null, stdout: "from-command\n", timedOut: false }),
-  },
+// Serializable responses shared by the TypeScript callbacks and the Rust example.
+const FACTS = {
+  git: { branch: "refs/heads/feat/footer", changes: { additions: 5, deletions: 2 } },
+  command: { status: 0, signal: null, stdout: "from-command\n", timedOut: false },
   local: { hostname: "box", startedAt: "2026-12-27T04:30:00.000Z", projectRoot: "/work/my-repo", branch: "feat/footer", pr: 7 },
   memory: { used: 4 * 1024 ** 3, total: 16 * 1024 ** 3 },
   width: 200,
+};
+
+const ANSWERS: ReadFacts = {
+  ...FACTS,
+  source: {
+    git: (args) => (args[0] === "symbolic-ref" ? FACTS.git.branch : null),
+    changes: () => FACTS.git.changes,
+    command: () => FACTS.command,
+  },
 };
 
 function item(type: WidgetType, extra: Partial<WidgetItem> = {}): WidgetItem {
@@ -35,6 +41,13 @@ function layouts(): Record<string, Settings> {
   const single = Object.fromEntries(WIDGET_MANIFEST.map(({ type }) => [type, of([[item(type)]])]));
   return {
     ...single,
+    default: DEFAULT_SETTINGS,
+    "default without limits": DEFAULT_SETTINGS,
+    "default without model": DEFAULT_SETTINGS,
+    "flex and merge": of([[
+      item("model", { rawValue: true }), item("custom-text", { merge: "no-padding", customText: " • 🦉" }),
+      item("flex-separator"), item("tokens-output", { numberFormat: { style: "compact" } }),
+    ]]),
     powerline: of([line, [item("version"), item("session-name")]], {
       powerline: { ...DEFAULT_SETTINGS.powerline, enabled: true, theme: "nord-aurora", autoAlign: true },
     }),
@@ -48,29 +61,32 @@ function layouts(): Record<string, Settings> {
 }
 
 /** The tree of each layout, drawn twice ten seconds apart so that the speeds have something to show. */
-export function draw(home: string, snapshot: any): Record<string, UiNode> {
+export function draw(home: string, snapshot: any) {
   return Object.fromEntries(
     Object.entries(layouts()).map(([name, settings]) => {
       let now = START;
       const failures: unknown[] = [];
       const footer = new Footer({
         settings: () => settings,
-        facts: { read: () => FACTS },
+        facts: { read: () => ANSWERS },
         paths: resolvePaths({ HOME: join(home, name) }),
         now: () => now,
         onError: (error) => failures.push(error),
       });
-      const thread = { ...snapshot.thread, id: name };
-      footer.render({ ...snapshot, thread });
+      const input = name === "default without limits" ? { ...snapshot, account: { rate_limits: [] } } : snapshot;
+      const thread = { ...input.thread, id: name };
+      if (name === "default without model") delete thread.model;
+      const read = (value: unknown) => ({ now: now.toISOString(), snapshot: value, expected: footer.render(value) });
+      const first = read({ ...input, thread });
       now = new Date(START.getTime() + 10_000);
       const total = thread.usage.total;
       const usage = {
         ...thread.usage,
         total: { ...total, total_input_tokens: total.total_input_tokens + 2_000, output_tokens: total.output_tokens + 500 },
       };
-      const tree = footer.render({ ...snapshot, thread: { ...thread, usage } });
+      const second = read({ ...input, thread: { ...thread, usage } });
       if (failures.length > 0) throw failures[0];
-      return [name, tree];
+      return [name, { kind: "render", name, settings, facts: FACTS, reads: [first, second] }] as const;
     }),
   );
 }

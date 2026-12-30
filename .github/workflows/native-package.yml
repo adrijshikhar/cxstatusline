@@ -1,0 +1,50 @@
+name: Build native package
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-15, platform: darwin-arm64, target: aarch64-apple-darwin }
+          - { os: macos-15, platform: darwin-x64, target: x86_64-apple-darwin }
+          - { os: ubuntu-24.04, platform: linux-x64, target: x86_64-unknown-linux-musl }
+          - { os: ubuntu-24.04-arm, platform: linux-arm64, target: aarch64-unknown-linux-musl }
+          - { os: windows-2025, platform: win32-x64, target: x86_64-pc-windows-msvc }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.0"
+      - run: rustup target add ${{ matrix.target }}
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Build and inspect executable
+        env:
+          CX_NATIVE_OUTPUT: ${{ runner.temp }}/native
+          CX_NATIVE_TARGET: ${{ matrix.platform }}
+        run: bun run build
+      - name: Run the linked binary
+        shell: bash
+        run: |
+          set -eo pipefail
+          binary="$RUNNER_TEMP/native/cxstatusline"
+          if [[ "$RUNNER_OS" == Windows ]]; then binary="$(cygpath -u "$binary.exe")"; fi
+          version=$(bun -e 'console.log(require("./package.json").version)')
+          "$binary" --version | grep -Fx "cxstatusline $version"
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            docker run --rm --network none -v "$binary:/cxstatusline:ro" alpine:3.22 /cxstatusline --version | grep -Fx "cxstatusline $version"
+          fi
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: native-${{ matrix.platform }}
+          path: ${{ runner.temp }}/native/
+          if-no-files-found: error
+          retention-days: 2

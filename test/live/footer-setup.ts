@@ -2,14 +2,15 @@
  * Our provider in a run's home, registered as `cxstatusline install` will register it, and the
  * settings it draws.
  */
-import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { buildRegistration, nodePath } from "../../src/native/registration";
+import { buildRegistration, nodePath, type Registration } from "../../src/native/registration";
 import type { Settings } from "../../src/types/Settings";
 import type { UiNode } from "../../src/native/tree";
 import type { Home } from "./harness";
+import { windowsProfile } from "./home";
 
-const BUNDLE = resolve(import.meta.dir, "../../dist/cxstatusline.js");
+const BUNDLE = resolve(import.meta.dir, "../../node_modules/.cache/cx-reference/cxstatusline.js");
 const TAP = join(import.meta.dir, "fixtures", "tap.cjs");
 
 export interface Provider {
@@ -50,20 +51,62 @@ export function addProvider(home: Home): Provider {
   // `node` as the user would have it: under `bun test`, execPath is Bun.
   const node = nodePath(process.env, Bun.which("node")!);
   const entry = buildRegistration({ node, script, env: { ...home.env, CXSTATUSLINE_TAP: log } });
+  const config = providerConfig({ ...entry, env: { ...entry.env, NODE_OPTIONS: `--require=${tap}` } });
+  // A run that shares the home must not read the footer of the run before it.
+  rmSync(log, { force: true });
+  return { config, script, tree: () => latestTree(log) };
+}
+
+function providerConfig(entry: Registration): string {
   // A top-level key, so before the tables: without it Codex has no thinking effort to show.
-  const config = `
+  return `
 model_reasoning_effort = "high"
 [tui]
 status_line_provider = { server = "cxstatusline", tool = "statusline" }
 [mcp_servers.cxstatusline]
 command = ${toml(entry.command)}
 args = ${toml(entry.args)}
-env = ${table({ ...entry.env, NODE_OPTIONS: `--require=${tap}` })}
+env = ${table(entry.env)}
 env_vars = ${toml(entry.env_vars)}
 `;
-  // A run that shares the home must not read the footer of the run before it.
-  rmSync(log, { force: true });
-  return { config, script, tree: () => latestTree(log) };
+}
+
+/** Start either provider directly or through the same test-only relay. */
+export function comparisonProvider(home: Home, runtime: "Node" | "Rust", observe: boolean) {
+  const node = Bun.which(process.platform === "win32" ? "node.exe" : "node")!;
+  // Keep the run's root in every provider command line for process ownership checks.
+  const windows = process.platform === "win32";
+  const binary = windows ? "cxstatusline.exe" : "cxstatusline";
+  const script = join(home.root, runtime === "Node" ? "cxstatusline.js" : windows ? "footer.exe" : "footer");
+  const rust = resolve(import.meta.dir, "../../rust/provider/target/release", binary);
+  if (windows && runtime === "Node") {
+    for (const name of ["cxstatusline.js", "provider.js"]) {
+      copyFileSync(resolve(import.meta.dir, "../../node_modules/.cache/cx-reference", name), join(home.root, name));
+    }
+    writeFileSync(join(home.root, "package.json"), '{"type":"module"}');
+  } else {
+    const place = windows ? copyFileSync : symlinkSync;
+    if (!existsSync(script)) place(runtime === "Node" ? BUNDLE : rust, script);
+  }
+  const registration = buildRegistration({ node, script, env: home.env });
+  const file = join(home.root, "footer.json");
+  rmSync(file, { force: true });
+  const command = runtime === "Node" ? node : script;
+  const args = runtime === "Node" ? registration.args : ["provider"];
+  const relay = join(home.root, "relay.cjs");
+  if (observe) copyFileSync(join(import.meta.dir, "fixtures", "relay.cjs"), relay);
+  const config = providerConfig({
+    ...registration,
+    // Stock Codex on Windows does not pass HOME to all MCP servers.
+    env: { ...registration.env, HOME: home.root, ...windowsProfile(home.root) },
+    command: observe ? node : command,
+    args: observe ? [relay, file, command, ...args] : args,
+  });
+  return {
+    config, script,
+    clear: () => rmSync(file, { force: true }),
+    tree: (): UiNode | undefined => existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : undefined,
+  };
 }
 
 export function writeSettings(home: Home, settings: object): void {

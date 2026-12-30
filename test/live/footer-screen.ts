@@ -96,7 +96,10 @@ export function textProblem(screen: string, tree: UiNode | undefined, columns: n
       return problem ? [`row ${i + 1} ${problem}: ${line}`] : [];
     }
     const wanted = `${" ".repeat(INDENT)}${spelled(placed(row, room))}`.trimEnd();
-    return line === wanted ? [] : [`row ${i + 1}\n  shown  ${line}\n  wanted ${wanted}`];
+    // ConPTY can paint unused cells as literal spaces. The expected text already
+    // omits them. colorProblems still checks their backgrounds to the right edge.
+    const shown = process.platform === "win32" ? line.trimEnd() : line;
+    return shown === wanted ? [] : [`row ${i + 1}\n  shown  ${line}\n  wanted ${wanted}`];
   });
   return problems.length > 0 ? problems.join("\n") : undefined;
 }

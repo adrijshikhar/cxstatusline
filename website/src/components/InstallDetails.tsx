@@ -6,7 +6,7 @@ export default function InstallDetails() {
       <AccordionItem value="restore">
         <AccordionTrigger>Remove the footer</AccordionTrigger>
         <AccordionPanel>
-          Run <code>cxstatusline revert</code>. It removes the footer and puts back what was selected before. Your settings are kept.
+          Run <code>cxstatusline revert</code>. If cxstatusline is still selected, this restores your previous footer. Your settings and versioned executables stay available to other Codex homes.
         </AccordionPanel>
       </AccordionItem>
       <AccordionItem value="from-0x">

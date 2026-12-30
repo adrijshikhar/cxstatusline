@@ -8,14 +8,15 @@ export interface Home {
   readonly codexHome: string;
   /** A Git repository with one commit on `main`. Codex runs here and trusts it. */
   readonly project: string;
-  /** Everything a program in this home inherits. Nothing comes from the caller but `PATH`. */
+  /** Everything a program in this home inherits. Only tool locations and Windows system paths come from the caller. */
   readonly env: Readonly<Record<string, string>>;
   remove(): Promise<void>;
 }
 
 /** `short` puts the home directly under `/tmp`: the system temporary folder of macOS is too long for a socket. */
 export function createHome(options: { readonly short?: boolean } = {}): Home {
-  const root = realpathSync(mkdtempSync(join(options.short ? "/tmp" : tmpdir(), "cxh-")));
+  const windows = process.platform === "win32";
+  const root = realpathSync(mkdtempSync(join(options.short && !windows ? "/tmp" : tmpdir(), windows ? "cxh space-" : "cxh-")));
   const remove = async (): Promise<void> => removeFolder(root);
   try {
     return { ...populate(root), remove };
@@ -27,10 +28,23 @@ export function createHome(options: { readonly short?: boolean } = {}): Home {
 
 const removeFolder = (path: string): void => rmSync(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 
+/** Keep Windows tools, profile lookups and caches inside the disposable home. */
+export function windowsProfile(root: string): Record<string, string> {
+  if (process.platform !== "win32") return {};
+  const profile = {
+    USERPROFILE: root, APPDATA: join(root, "AppData", "Roaming"), LOCALAPPDATA: join(root, "AppData", "Local"),
+    TMP: join(root, "tmp"), TEMP: join(root, "tmp"),
+    SystemRoot: process.env.SystemRoot!, ComSpec: process.env.ComSpec!, PATHEXT: process.env.PATHEXT!,
+  };
+  for (const path of [profile.APPDATA, profile.LOCALAPPDATA, profile.TEMP]) mkdirSync(path, { recursive: true });
+  return profile;
+}
+
 function populate(root: string): Omit<Home, "remove"> {
   const codexHome = join(root, ".codex");
   const project = join(root, "project");
   const env = {
+    ...windowsProfile(root),
     HOME: root,
     CODEX_HOME: codexHome,
     XDG_CONFIG_HOME: join(root, ".config"),
@@ -44,7 +58,7 @@ function populate(root: string): Omit<Home, "remove"> {
     TERM: "xterm-256color",
     COLORTERM: "truecolor",
     LANG: "en_US.UTF-8",
-    SHELL: "/bin/sh",
+    SHELL: process.platform === "win32" ? process.env.ComSpec! : "/bin/sh",
     USER: "harness",
   };
   for (const dir of [codexHome, project, env.TMPDIR]) mkdirSync(dir, { recursive: true });

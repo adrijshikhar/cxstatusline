@@ -1,0 +1,22 @@
+{
+  "en-US": {"weekdays":["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],"period":["AM","PM"],"digits":"0123456789","utc":"UTC"},
+  "en-CA": {"weekdays":["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],"period":["AM","PM"],"digits":"0123456789","utc":"UTC"},
+  "en-GB": {"weekdays":["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],"period":["AM","PM"],"digits":"0123456789","utc":"UTC"},
+  "fr-FR": {"weekdays":["dim.","lun.","mar.","mer.","jeu.","ven.","sam."],"period":["AM","PM"],"digits":"0123456789","utc":"UTC"},
+  "fr-CA": {"weekdays":["dim.","lun.","mar.","mer.","jeu.","ven.","sam."],"period":["AM","PM"],"digits":"0123456789","utc":"UTC"},
+  "de-DE": {"weekdays":["So","Mo","Di","Mi","Do","Fr","Sa"],"period":["AM","PM"],"digits":"0123456789","utc":"UTC"},
+  "es-ES": {"weekdays":["dom","lun","mar","mié","jue","vie","sáb"],"period":["AM","PM"],"digits":"0123456789","utc":"UTC"},
+  "es-MX": {"weekdays":["dom","lun","mar","mié","jue","vie","sáb"],"period":["AM","PM"],"digits":"0123456789","utc":"UTC"},
+  "ja-JP": {"weekdays":["日","月","火","水","木","金","土"],"period":["午前","午後"],"digits":"0123456789","utc":"UTC"},
+  "ko-KR": {"weekdays":["일","월","화","수","목","금","토"],"period":["오전","오후"],"digits":"0123456789","utc":"UTC"},
+  "zh-CN": {"weekdays":["周日","周一","周二","周三","周四","周五","周六"],"period":["上午","下午"],"digits":"0123456789","utc":"UTC"},
+  "zh-TW": {"weekdays":["週日","週一","週二","週三","週四","週五","週六"],"period":["上午","下午"],"digits":"0123456789","utc":"UTC"},
+  "pt-BR": {"weekdays":["dom.","seg.","ter.","qua.","qui.","sex.","sáb."],"period":["AM","PM"],"digits":"0123456789","utc":"UTC"},
+  "it-IT": {"weekdays":["dom","lun","mar","mer","gio","ven","sab"],"period":["AM","PM"],"digits":"0123456789","utc":"UTC"},
+  "nl-NL": {"weekdays":["zo","ma","di","wo","do","vr","za"],"period":["AM","PM"],"digits":"0123456789","utc":"UTC"},
+  "sv-SE": {"weekdays":["sön","mån","tis","ons","tors","fre","lör"],"period":["FM","EM"],"digits":"0123456789","utc":"UTC"},
+  "pl-PL": {"weekdays":["niedz.","pon.","wt.","śr.","czw.","pt.","sob."],"period":["AM","PM"],"digits":"0123456789","utc":"UTC"},
+  "ru-RU": {"weekdays":["вс","пн","вт","ср","чт","пт","сб"],"period":["AM","PM"],"digits":"0123456789","utc":"UTC"},
+  "hi-IN": {"weekdays":["रवि","सोम","मंगल","बुध","गुरु","शुक्र","शनि"],"period":["AM","PM"],"digits":"0123456789","utc":"UTC"},
+  "ar-SA": {"weekdays":["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"],"period":["ص","م"],"digits":"٠١٢٣٤٥٦٧٨٩","utc":"UTC"}
+}

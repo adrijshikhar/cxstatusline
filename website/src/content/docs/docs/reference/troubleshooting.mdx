@@ -12,7 +12,8 @@ Start with `cxstatusline doctor`. It says what is wrong and changes nothing.
 | "Status line failed" | Start a new Codex conversation. |
 | Only one row | Outside fullscreen, Codex shows only one row of the footer. Set `tui.alternate_screen = "auto"` in Codex's `config.toml`, or put the widgets on one row. |
 | Colors look wrong or washed out | Set `colorLevel` in [settings.json](/docs/reference/settings/) to what your terminal can show: `3` for all colors, `2` for 256 (the default), `1` for 16. |
-| No footer after you changed your Node.js version | Install cxstatusline again, then run `cxstatusline install`. |
+| Windows asks for `sh` or cannot run the npm command | Reinstall with npm install scripts enabled or download the Windows x64 ZIP from [GitHub Releases](https://github.com/adrijshikhar/cxstatusline/releases). |
+| Missing CLI after changing Node.js | Reinstall the npm package. If Codex still uses an old JavaScript registration, run `cxstatusline install` once. |
 | Boxes or question marks | Your font does not have the Powerline symbols. See [Powerline themes](/docs/editor/powerline/#boxes-or-question-marks-instead-of-arrows). |
 | Git Changes stays hidden | It needs Git 2.26 or later. |
 | Git PR/MR stays hidden | It needs the GitHub CLI, `gh`, signed in, and an open pull request for the branch. |

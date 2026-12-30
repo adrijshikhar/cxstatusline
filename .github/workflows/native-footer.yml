@@ -1,5 +1,5 @@
 # Checks every day that our footer still works in the newest stock Codex CLI.
-# It downloads a published Codex from npm; nothing is compiled.
+# It builds the native provider and downloads stock Codex from npm.
 name: Native footer
 
 on:
@@ -70,7 +70,8 @@ jobs:
         timeout-minutes: 15
         env:
           CODEX_VERSION: ${{ matrix.codex }}
-        run: bun run test:live
+          CX_TEST_PROVIDER: rust
+        run: bun test --max-concurrency=3 ./test/live/footer.live.ts
 
   issue:
     needs: [versions, footer]

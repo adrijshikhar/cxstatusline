@@ -74,6 +74,7 @@ export function stillRunning(known: readonly Running[], table: readonly Running[
 export const ended = (proc: Bun.Subprocess): boolean => proc.exitCode !== null || proc.signalCode !== null;
 
 export interface Run {
+  readonly job?: ReturnType<typeof import("./windows-job").windowsJob>;
   readonly root: string;
   readonly codex: Bun.Subprocess;
   /** Asks the background server to stop, when the run has one. */
@@ -115,6 +116,17 @@ async function stopListed(run: Run): Promise<Stopped> {
 }
 
 export async function stopRun(run: Run): Promise<Stopped> {
+  if (run.job) {
+    try {
+      const processes = run.job.commands();
+      await run.stopServer();
+      const leftovers = await run.job.terminate();
+      await run.codex.exited;
+      return { processes, leftovers };
+    } finally {
+      run.job.close();
+    }
+  }
   try {
     return await stopListed(run);
   } catch (error) {
