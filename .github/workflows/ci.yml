@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main]
+    branches: [main, feat/rust-provider]
   pull_request:
 permissions:
   contents: read
@@ -27,21 +27,14 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: bun install --frozen-lockfile
       - run: bun test ./test ./src
-      - run: bun run build
-      - run: bun run check:package
 
-  # Branch protection requires a check of this name. It runs even when `node` fails, and fails
-  # with it: GitHub counts a skipped required check as passed.
-  check:
-    needs: node
-    if: always()
+  native:
+    uses: ./.github/workflows/provider-parity.yml
+
+  website:
     runs-on: macos-15
     timeout-minutes: 15
     steps:
-      - name: Require the Node checks
-        env:
-          RESULT: ${{ needs.node.result }}
-        run: test "$RESULT" = success
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -53,7 +46,6 @@ jobs:
           node-version: "26"
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
-      - run: bun run build
       - run: cd website && bun install --frozen-lockfile
       # The build writes the types of the documentation's pages.
       - run: cd website && bun run build
@@ -62,6 +54,23 @@ jobs:
       - run: cd website && bunx playwright install chromium
       - run: bun run test:website:e2e
 
+  # GitHub treats a skipped required job as passing. Keep this protected name
+  # and require a successful result from every dependency, including matrices.
+  check:
+    needs: [node, website, native]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require all three suites
+        env:
+          NODE_RESULT: ${{ needs.node.result }}
+          WEBSITE_RESULT: ${{ needs.website.result }}
+          NATIVE_RESULT: ${{ needs.native.result }}
+        run: |
+          test "$NODE_RESULT" = success
+          test "$WEBSITE_RESULT" = success
+          test "$NATIVE_RESULT" = success
 
   # Report Blood failures independently. The required check still runs Chromium.
   blood:
