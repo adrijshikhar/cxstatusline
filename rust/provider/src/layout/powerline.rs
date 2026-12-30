@@ -1,5 +1,5 @@
 //! Theme and separator positions advance across rendered rows. Flex starts a new segment.
-use super::{Element, gradient::Gradient, option, paint, visible};
+use super::{Element, colors, gradient::Gradient, option, visible};
 use crate::tree::FLEX;
 use serde_json::Value;
 use std::sync::LazyLock;
@@ -163,7 +163,17 @@ pub fn lines(settings: &Value, rows: &[Vec<Element>], level: u64) -> Vec<String>
             let mut edge = |value: &str, fg: &str, bg: &str| {
                 let clean: String = value.chars().filter(|c| !c.is_control()).collect();
                 if !clean.is_empty() {
-                    out.push_str(&paint(&clean, &Value::Null, fg, bg, level, settings))
+                    let fg = colors::code(fg, level, false);
+                    let bg = colors::code(bg, level, true);
+                    out.push_str(&fg);
+                    out.push_str(&bg);
+                    out.push_str(&clean);
+                    if !fg.is_empty() {
+                        out.push_str("\x1b[39m");
+                    }
+                    if !bg.is_empty() {
+                        out.push_str("\x1b[49m");
+                    }
                 }
             };
             if let Some(prev) = i
@@ -199,20 +209,47 @@ pub fn lines(settings: &Value, rows: &[Vec<Element>], level: u64) -> Vec<String>
                     "",
                 );
             }
-            if let Some(gradient) = gradient.as_ref().filter(|_| width > 1) {
-                let text = gradient.line(&b.text, &mut column, width);
-                out.push_str(&paint(&text, b.item, "", b.bg, level, settings));
+            let gradient = gradient.as_ref().filter(|_| width > 1);
+            let bold = b.item["bold"] == true || settings["globalBold"] == true;
+            let dim = b.item["dim"] == true;
+            if level > 0 {
+                if bold {
+                    out.push_str("\x1b[1m");
+                }
+                if dim {
+                    out.push_str("\x1b[2m");
+                }
+                if gradient.is_none() {
+                    out.push_str(&colors::code(b.fg, level, false));
+                }
+                out.push_str(&colors::code(b.bg, level, true));
+            }
+            if let Some(gradient) = gradient {
+                out.push_str(&gradient.line(&b.text, &mut column, width));
             } else {
-                out.push_str(&paint(&b.text, b.item, b.fg, b.bg, level, settings));
+                out.push_str(&b.text);
+            }
+            if level > 0 {
+                out.push_str("\x1b[49m\x1b[39m");
+                if bold || dim {
+                    out.push_str("\x1b[22m");
+                }
             }
             if b.flex > 0 || i + 1 == row.len() {
                 if let Some(cap) = cycle(&config["endCaps"], position.cap).as_str() {
                     let cap: String = cap.chars().filter(|c| !c.is_control()).collect();
-                    out.push_str(&paint(&cap, &Value::Null, b.bg, "", level, settings));
+                    out.push_str(&colors::code(b.bg, level, false));
+                    out.push_str(&cap);
+                    if level > 0 {
+                        out.push_str("\x1b[39m");
+                    }
                 }
                 position.cap += 1;
                 out.extend(std::iter::repeat_n(FLEX, b.flex));
             }
+        }
+        if level > 0 {
+            out.push_str("\x1b[0m");
         }
         result.push(out);
     }

@@ -88,9 +88,7 @@ impl Live {
             && let Some(branch) = query(Query::Branch)
         {
             if (commands || needs("git-review"))
-                && let Some(name) = branch
-                    .as_str()
-                    .filter(|s| *s != "no git" && !s.starts_with('('))
+                && let Some(name) = branch.as_str()
             {
                 facts["local"]["branch"] = branch.clone();
                 let name = name.to_owned();
@@ -120,20 +118,31 @@ impl Live {
                 let Some(widget) = item["id"].as_str() else {
                     continue;
                 };
-                let answer=answers.entry(cmd).or_insert_with(||{
-                    let refresh=item["refreshMs"].as_u64().map(|ms|ms.clamp(1000,86400000));
-                    let ttl=Duration::from_millis(refresh.unwrap_or(60000));
-                    let folder=cwd.to_owned();
-                    let script=cmd.to_owned();
-                    let input=input.clone();
-                    self.bg.get(json!(["command",id,cwd,cmd]).to_string(),ttl,if refresh.is_none(){revision}else{0},move|stop,deadline|{
-                        let mut shell=shell(&script);
-                        shell.current_dir(folder);
-                        Some(match process::execute(shell,Some(input),stop,deadline){
-                            Ok(answer)=>json!({"status":answer.status,"signal":answer.signal,"stdout":answer.stdout}),
-                            Err(code)=>json!({"errorCode":code}),
+                let answer = answers.entry(cmd).or_insert_with(|| {
+                    let refresh = item["refreshMs"]
+                        .as_u64()
+                        .map(|ms| ms.clamp(1000, 86_400_000));
+                    let ttl = Duration::from_millis(refresh.unwrap_or(60_000));
+                    let folder = cwd.to_owned();
+                    let script = cmd.to_owned();
+                    let input = input.clone();
+                    let key = json!(["command", id, cwd, cmd]).to_string();
+                    let tag = if refresh.is_none() { revision } else { 0 };
+                    self.bg
+                        .get(key, ttl, tag, move |stop, deadline| {
+                            let mut cmd = shell(&script);
+                            cmd.current_dir(folder);
+                            let result = process::execute(cmd, Some(input), stop, deadline);
+                            Some(match result {
+                                Ok(answer) => json!({
+                                    "status":answer.status,
+                                    "signal":answer.signal,
+                                    "stdout":answer.stdout
+                                }),
+                                Err(code) => json!({"errorCode":code}),
+                            })
                         })
-                    }).unwrap_or_default()
+                        .unwrap_or_default()
                 });
                 facts["commands"][widget] = answer.clone();
             }
@@ -142,7 +151,7 @@ impl Live {
     }
 }
 
-fn shell(script: &str) -> Command {
+pub(crate) fn shell(script: &str) -> Command {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

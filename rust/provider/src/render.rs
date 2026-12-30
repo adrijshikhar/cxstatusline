@@ -21,6 +21,39 @@ impl Renderer {
         clock: OffsetDateTime,
     ) -> Value {
         let payload = snapshot::payload(snapshot, &facts["local"]);
+        let lines = self.render(settings, &payload, facts, clock);
+        layout::tree(
+            settings,
+            &lines,
+            facts["width"].as_u64().map(|n| n as usize),
+            payload["usage"]["context_used"].as_f64(),
+        )
+    }
+
+    pub fn ansi(
+        &mut self,
+        settings: &Value,
+        payload: &Value,
+        facts: &Value,
+        clock: OffsetDateTime,
+    ) -> Vec<String> {
+        let lines = self.render(settings, payload, facts, clock);
+        layout::ansi(
+            settings,
+            &lines,
+            facts["width"].as_u64().map(|n| n as usize),
+            payload["usage"]["context_used"].as_f64(),
+            false,
+        )
+    }
+
+    fn render(
+        &mut self,
+        settings: &Value,
+        payload: &Value,
+        facts: &Value,
+        clock: OffsetDateTime,
+    ) -> Vec<Vec<layout::Rendered>> {
         let now = (clock.unix_timestamp_nanos() / 1_000_000) as i64;
         let rows = settings["lines"].as_array().expect("validated settings");
         let track = rows
@@ -33,19 +66,18 @@ impl Renderer {
                 )
             });
         let speed = if track {
-            self.history.record(&payload, now)
+            self.history.record(payload, now)
         } else {
             None
         };
         let context = widgets::Context {
             settings,
-            payload: &payload,
+            payload,
             facts,
             speed,
             now,
         };
-        let lines = rows
-            .iter()
+        rows.iter()
             .map(|row| {
                 row.as_array()
                     .expect("validated row")
@@ -53,13 +85,7 @@ impl Renderer {
                     .map(|w| context.widget(w))
                     .collect()
             })
-            .collect::<Vec<_>>();
-        layout::tree(
-            settings,
-            &lines,
-            facts["width"].as_u64().map(|n| n as usize),
-            payload["usage"]["context_used"].as_f64(),
-        )
+            .collect()
     }
 }
 

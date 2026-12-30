@@ -18,7 +18,7 @@ fn wait_for(mut ready: impl FnMut() -> bool) {
 }
 
 fn start(home: &std::path::Path) -> Child {
-    Command::new(env!("CARGO_BIN_EXE_cxstatusline-provider"))
+    Command::new(env!("CARGO_BIN_EXE_cxstatusline"))
         .arg("provider")
         .env_clear()
         .env("HOME", home)

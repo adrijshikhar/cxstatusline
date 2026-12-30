@@ -1,0 +1,188 @@
+use std::{
+    fs,
+    io::Write,
+    path::Path,
+    process::{Command, Output, Stdio},
+};
+
+fn run(home: &Path, args: &[&str], input: &str) -> Output {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_cxstatusline"))
+        .env_clear()
+        .env("HOME", home)
+        .env("PATH", home)
+        .current_dir(home)
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    if !input.is_empty() {
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(input.as_bytes())
+            .unwrap();
+    }
+    child.wait_with_output().unwrap()
+}
+
+#[test]
+fn render_ansi_and_failures() {
+    let home = tempfile::tempdir().unwrap();
+    let dir = home.path().join(".config/cxstatusline");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(
+        dir.join("settings.json"),
+        r#"{"version":3,"lines":[[{"type":"model","id":"0"}]]}"#,
+    )
+    .unwrap();
+    let render = |input: &str| run(home.path(), &["render"], input);
+    for (input, expected) in [
+        (
+            r#"{"payload_version":1,"model":{"name":"GPT"}}"#,
+            "\x1b[0m\x1b[38;5;30mModel: GPT\x1b[39m\n",
+        ),
+        (
+            r#"{"payload_version":1,"model":{"name":"\ud800"}}"#,
+            "\x1b[0m\x1b[38;5;30mModel: �\x1b[39m\n",
+        ),
+        (r#"{"payload_version":1}"#, "codex\n"),
+    ] {
+        let out = render(input);
+        assert_eq!(out.status.code(), Some(0));
+        assert_eq!(out.stdout, expected.as_bytes());
+        assert!(out.stderr.is_empty());
+    }
+    let version = format!(
+        "{{\"payload_version\":{}42{}}}",
+        "[".repeat(300),
+        "]".repeat(300)
+    );
+    let error = render(&version);
+    assert_eq!(error.status.code(), Some(2));
+    assert!(error.stdout.is_empty());
+    assert_eq!(
+        error.stderr,
+        b"cxstatusline: payload_version 42 is not supported; only 1 is\n"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn help_never_checks_or_updates_and_check_never_installs() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = tempfile::tempdir().unwrap();
+    let path = home.path();
+    let log = path.join("called");
+    for name in ["npm", "pnpm", "bun", "git", "cargo", "curl"] {
+        let exe = path.join(name);
+        fs::write(
+            &exe,
+            format!("#!/bin/sh\necho {name} >> called\necho '{{\"version\":\"99.0.0\"}}'\n"),
+        )
+        .unwrap();
+        fs::set_permissions(exe, fs::Permissions::from_mode(0o700)).unwrap();
+    }
+    for flag in ["--help", "-h"] {
+        let out = run(path, &["update", flag], "");
+        assert!(out.status.success());
+        assert!(out.stdout.starts_with(b"usage: cxstatusline update"));
+        assert!(!log.exists());
+    }
+    let out = run(path, &["update", "--check"], "");
+    assert!(out.status.success());
+    assert_eq!(fs::read_to_string(log).unwrap(), "curl\n");
+}
+
+#[cfg(unix)]
+#[test]
+fn cached_command_receives_raw_fields_and_only_refreshes_matching_keys() {
+    use std::{
+        thread,
+        time::{Duration, Instant},
+    };
+    let home = tempfile::tempdir().unwrap();
+    let dir = home.path().join(".config/cxstatusline");
+    fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("settings.json");
+    fs::write(&file,r#"{"version":3,"lines":[[{"id":"0","type":"custom-command","commandPath":"/bin/cat","refreshMs":60000}]]}"#).unwrap();
+    let render = || {
+        run(
+            home.path(),
+            &["render"],
+            r#"{"payload_version":1,"unknown":{"field":"future"}}"#,
+        )
+    };
+    let first = render();
+    assert!(String::from_utf8_lossy(&first.stdout).contains("[Loading]"));
+    let timeout = Instant::now() + Duration::from_secs(4);
+    while !String::from_utf8_lossy(&render().stdout).contains("future") {
+        assert!(Instant::now() < timeout);
+        thread::sleep(Duration::from_millis(40));
+    }
+    let folder = home.path().join(".cache/cxstatusline/commands");
+    let entry = fs::read_dir(&folder)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let name = entry.file_stem().unwrap().to_str().unwrap();
+    let mut doc: serde_json::Value = serde_json::from_slice(&fs::read(&entry).unwrap()).unwrap();
+    doc["input"] = "changed".into();
+    fs::write(&entry, doc.to_string()).unwrap();
+    let refresh = || run(home.path(), &["--internal-refresh-command", name], "");
+    assert!(refresh().status.success());
+    assert!(String::from_utf8_lossy(&render().stdout).contains("changed"));
+    doc["command"] = "echo forged".into();
+    fs::write(&entry, doc.to_string()).unwrap();
+    assert_eq!(refresh().status.code(), Some(2));
+    fs::write(file,r#"{"version":3,"lines":[[{"id":"0","type":"custom-command","commandPath":"/bin/sleep 20","timeout":50}]]}"#).unwrap();
+    assert!(String::from_utf8_lossy(&render().stdout).contains("[Timeout]"));
+}
+
+#[cfg(unix)]
+#[test]
+fn update_verifies_the_requested_binary_after_running_the_installer() {
+    use std::os::unix::fs::PermissionsExt;
+    for manager in ["npm", "pnpm", "bun"] {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join(format!(".{manager}"));
+        fs::create_dir(&root).unwrap();
+        let exe = root.join("cxstatusline");
+        fs::copy(env!("CARGO_BIN_EXE_cxstatusline"), &exe).unwrap();
+        let script = |name: &str, body: &str| {
+            let path = root.join(name);
+            fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
+        };
+        script("curl", r#"echo '{"version":"99.0.0"}'"#);
+        let update = || {
+            Command::new(&exe)
+                .current_dir(&root)
+                .env_clear()
+                .env("HOME", &root)
+                .env("PATH", &root)
+                .arg("update")
+                .output()
+                .unwrap()
+        };
+        script(manager, "exit 1");
+        assert!(!update().status.success());
+        script(manager, "exit 0");
+        let stale = update();
+        assert!(!stale.status.success());
+        assert!(String::from_utf8_lossy(&stale.stderr).contains("Could not verify"));
+        script(manager, r#"echo "$@" > args; /bin/mv new cxstatusline"#);
+        script("new", "echo cxstatusline 99.0.0");
+        let result = update();
+        assert!(result.status.success(), "{result:?}");
+        let verb = if manager == "npm" { "install" } else { "add" };
+        assert_eq!(
+            fs::read_to_string(root.join("args")).unwrap(),
+            format!("{verb} -g cxstatusline@latest\n")
+        );
+    }
+}

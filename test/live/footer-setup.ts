@@ -76,7 +76,7 @@ export function comparisonProvider(home: Home, runtime: "Node" | "Rust", observe
   const node = Bun.which(process.platform === "win32" ? "node.exe" : "node")!;
   // Keep the run's root in every provider command line for process ownership checks.
   const windows = process.platform === "win32";
-  const binary = windows ? "cxstatusline-provider.exe" : "cxstatusline-provider";
+  const binary = windows ? "cxstatusline.exe" : "cxstatusline";
   const script = join(home.root, runtime === "Node" ? "cxstatusline.js" : windows ? "footer.exe" : "footer");
   const rust = resolve(import.meta.dir, "../../rust/provider/target/release", binary);
   if (windows && runtime === "Node") {
@@ -92,7 +92,7 @@ export function comparisonProvider(home: Home, runtime: "Node" | "Rust", observe
   const file = join(home.root, "footer.json");
   rmSync(file, { force: true });
   const command = runtime === "Node" ? node : script;
-  const args = runtime === "Node" ? registration.args : [];
+  const args = runtime === "Node" ? registration.args : ["provider"];
   const relay = join(home.root, "relay.cjs");
   if (observe) copyFileSync(join(import.meta.dir, "fixtures", "relay.cjs"), relay);
   const config = providerConfig({

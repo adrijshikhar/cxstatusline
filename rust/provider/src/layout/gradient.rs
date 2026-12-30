@@ -129,7 +129,12 @@ impl Gradient {
             let visible = if i == 0 {
                 part
             } else if let Some((params, visible)) = part.split_once('m') {
-                let _ = write!(out, "\x1b[{params}m");
+                if params != "39"
+                    && !params.starts_with("38;")
+                    && !matches!(params.parse::<u8>(), Ok(30..=37 | 90..=97))
+                {
+                    let _ = write!(out, "\x1b[{params}m");
+                }
                 visible
             } else {
                 continue;

@@ -143,14 +143,25 @@ fn paint(text: &str, style: &Value, fg: &str, bg: &str, level: u64, settings: &V
     if style["dim"] == true {
         out.push_str("\x1b[2m")
     }
-    out.push_str(&colors::code(bg, level, true));
+    let bg_code = colors::code(bg, level, true);
+    out.push_str(&bg_code);
     if let Some(gradient) = Gradient::parse(fg, level) {
         out.push_str(&gradient.widget(text));
+        out.push_str("\x1b[39m");
     } else {
-        out.push_str(&color_code(fg, level));
+        let fg_code = color_code(fg, level);
+        out.push_str(&fg_code);
         out.push_str(text);
+        if !fg_code.is_empty() {
+            out.push_str("\x1b[39m");
+        }
     }
-    out.push_str("\x1b[0m");
+    if !bg_code.is_empty() {
+        out.push_str("\x1b[49m");
+    }
+    if style["bold"] == true || settings["globalBold"] == true || style["dim"] == true {
+        out.push_str("\x1b[22m");
+    }
     out
 }
 
@@ -205,6 +216,8 @@ fn standard(settings: &Value, row: &[Element], level: u64) -> String {
         };
         let pad = if e.separator() || padding.is_empty() {
             String::new()
+        } else if level > 0 && bg.is_empty() && foreground.is_none() {
+            format!("\x1b[0m{padding}\x1b[0m")
         } else {
             paint(
                 &padding,
@@ -226,6 +239,9 @@ fn standard(settings: &Value, row: &[Element], level: u64) -> String {
             &e.text
         };
         out.push_str(&paint(text, style.item, fg, bg, level, settings));
+        if styled && level > 0 {
+            out.push_str("\x1b[0m");
+        }
         if side != "left" && !(e.item["merge"] == "no-padding" && next.is_some()) {
             out.push_str(&pad)
         }
@@ -296,6 +312,15 @@ pub fn tree(
     width: Option<usize>,
     context_used: Option<f64>,
 ) -> Value {
+    tree::to_tree(&ansi(settings, lines, width, context_used, true))
+}
+pub(crate) fn ansi(
+    settings: &Value,
+    lines: &[Vec<Rendered>],
+    width: Option<usize>,
+    context_used: Option<f64>,
+    provider: bool,
+) -> Vec<String> {
     let level = settings["colorLevel"].as_u64().unwrap_or(2);
     let elements = prepare(settings, lines);
     let mut rows = vec![];
@@ -322,21 +347,25 @@ pub fn tree(
             text = fit(
                 text,
                 cols.saturating_sub(if compact { 40 } else { 6 }),
-                mode != "full",
+                !provider || mode != "full",
             );
         }
         if !powerline && let Some(gradient) = &gradient {
             let width = visible(&text).width();
             text = gradient.line(&text, &mut 0, width);
+            text.push_str("\x1b[39m");
         }
         if !visible(&text).replace(FLEX, "").trim().is_empty() {
+            if level > 0 {
+                text.insert_str(0, "\x1b[0m");
+            }
             rows.push(text)
         }
     }
     if rows.is_empty() {
         rows.push("codex".into())
     }
-    tree::to_tree(&rows)
+    rows
 }
 
 #[cfg(test)]

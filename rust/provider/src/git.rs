@@ -36,10 +36,10 @@ impl Git<'_> {
         Some((result.status?, result.stdout))
     }
 
-    pub fn branch(&self) -> Option<String> {
+    pub fn branch(&self) -> Option<Value> {
         let (code, name) = self.command(&[], &["symbolic-ref", "HEAD"])?;
         if code == 0 && !name.trim_end().is_empty() {
-            return Some(name.trim_end().trim_start_matches("refs/heads/").to_owned());
+            return Some(json!(name.trim_end().strip_prefix("refs/heads/")));
         }
         let colocated = self
             .cwd
@@ -49,10 +49,10 @@ impl Git<'_> {
         if !colocated {
             let (code, sha) = self.command(&[], &["rev-parse", "--short", "HEAD"])?;
             if code == 0 {
-                return Some(format!("({})", sha.trim_end()));
+                return Some(json!({"detached":format!("({})",sha.trim_end())}));
             }
         }
-        Some("no git".into())
+        Some(Value::Null)
     }
 
     fn diff(&self, revisions: &[&str]) -> Option<(u64, u64)> {
@@ -136,29 +136,109 @@ impl Git<'_> {
     }
 }
 
-// Local drivers can execute repository-selected programs. The prototype disables
-// them even for a local LFS or git-crypt installation. Keep global settings intact.
+// A relative search component before the executable lets a repository choose it.
+fn bare_program(name: &str) -> bool {
+    let Some(path) = std::env::var_os("PATH") else {
+        return false;
+    };
+    let resolved = process::executable(name);
+    for entry in std::env::split_paths(&path) {
+        if !entry.is_absolute() {
+            return false;
+        }
+        if resolved.as_deref().and_then(Path::parent) == Some(entry.as_path()) {
+            return true;
+        }
+    }
+    true
+}
+
+fn trusted_crypt(key: &str, value: &str) -> bool {
+    if !matches!(key, "clean" | "smudge")
+        || value
+            .chars()
+            .any(|c| r#"%\$`;&|<>()*?[]{}~#"#.contains(c) || c.is_control() || c == '�')
+    {
+        return false;
+    }
+    let value = if let Some((command, name)) = value.rsplit_once(" --key-name=") {
+        if name.is_empty()
+            || !name
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+        {
+            return false;
+        }
+        command
+    } else {
+        value
+    };
+    let Some((program, action)) = value.rsplit_once(' ') else {
+        return false;
+    };
+    if action != key {
+        return false;
+    }
+    let program = if let Some(path) = program.strip_prefix('"').and_then(|p| p.strip_suffix('"')) {
+        if path.contains('"') {
+            return false;
+        }
+        path
+    } else {
+        if program.contains(['"', '\'']) || program.contains(char::is_whitespace) {
+            return false;
+        }
+        program
+    };
+    if program == "git-crypt" {
+        return bare_program(program);
+    }
+    // Compare exactly with the installed tool. Never resolve a path from repo config.
+    process::executable("git-crypt").is_some_and(|p| {
+        p.to_str() == Some(program)
+            || p.canonicalize().ok().as_deref().and_then(Path::to_str) == Some(program)
+    })
+}
+
 fn filter_overrides(output: &str) -> Option<Vec<String>> {
     let mut names = BTreeSet::new();
+    let mut lfs = BTreeSet::new();
     let mut fields = output.strip_suffix('\0')?.split('\0');
     while let Some(scope) = fields.next() {
         let entry = fields.next()?;
         if !matches!(scope, "local" | "worktree") {
             continue;
         }
-        let key = entry.split('\n').next()?;
-        if key.starts_with("lfs.extension.") {
+        let (key, command) = entry.split_once('\n').unwrap_or((entry, ""));
+        if key.starts_with("lfs.extension.")
+            && matches!(key.rsplit('.').next(), Some("clean" | "smudge" | "process"))
+        {
             names.insert("lfs");
-        } else {
-            let (name, field) = key.strip_prefix("filter.")?.rsplit_once('.')?;
+        } else if let Some(filter) = key.strip_prefix("filter.") {
+            let Some((name, field)) = filter.rsplit_once('.') else {
+                continue;
+            };
             if !matches!(field, "process" | "clean" | "smudge") {
                 continue;
             }
             if name.contains(['=', '\n', '\u{fffd}']) {
                 return None;
             }
-            names.insert(name);
+            if matches!(
+                (field, command),
+                ("clean", "git-lfs clean -- %f")
+                    | ("smudge", "git-lfs smudge -- %f")
+                    | ("process", "git-lfs filter-process")
+            ) && bare_program("git-lfs")
+            {
+                lfs.insert(name);
+            } else if !trusted_crypt(field, command) {
+                names.insert(name);
+            }
         }
+    }
+    if names.contains("lfs") {
+        names.extend(lfs);
     }
     let mut args = vec![];
     for name in names {
@@ -200,7 +280,7 @@ pub fn lookup(cwd: &Path, query: Query, stop: &AtomicBool, deadline: Instant) ->
         deadline,
     };
     match query {
-        Query::Branch => git.branch().map(Value::String),
+        Query::Branch => git.branch(),
         Query::Changes => git
             .changes()
             .map(|(a, d)| json!({"additions":a,"deletions":d})),
@@ -266,4 +346,27 @@ mod tests {
         assert!(filter_overrides("local\0filter.ambiguous=name.clean\nfoo\0").is_none());
         assert!(filter_overrides("local\0filter.bad.clean\nfoo").is_none());
     }
+}
+
+#[test]
+fn reject_local_filter_arguments_and_unsafe_extensions() {
+    for bad in [
+        "git-crypt clean; touch /tmp/no",
+        "git-crypt clean --key-file=key",
+        "git-crypt smudge",
+        "git-crypt clean --key-name=../a",
+        "./git-crypt clean",
+    ] {
+        assert!(!trusted_crypt("clean", bad));
+    }
+    let drivers = "local\0filter.lfs.clean\ngit-lfs clean -- %f\0local\0filter.lfs.process\ngit-lfs filter-process\0";
+    if bare_program("git-lfs") {
+        assert!(filter_overrides(drivers).unwrap().is_empty());
+    }
+    let ext = format!("{drivers}local\0lfs.extension.something.clean\nhelper\0");
+    assert!(
+        filter_overrides(&ext)
+            .unwrap()
+            .contains(&"filter.lfs.clean=".to_owned())
+    );
 }

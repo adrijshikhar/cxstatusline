@@ -11,7 +11,7 @@ import { tmpEnv } from "../helpers";
 import { providerPipes } from "./provider-pipes";
 
 const windows = process.platform === "win32";
-const rust = join(import.meta.dir, "../../rust/provider/target/release", windows ? "cxstatusline-provider.exe" : "cxstatusline-provider");
+const rust = join(import.meta.dir, "../../rust/provider/target/release", windows ? "cxstatusline.exe" : "cxstatusline");
 const fixture = JSON.parse(readFileSync(join(import.meta.dir, "../fixtures/codex-snapshot-0.180.0.json"), "utf8"));
 const settings = JSON.stringify({ version: CURRENT_VERSION, lines: [[{ id: "0", type: "model" }]], flexMode: "full" });
 
@@ -79,7 +79,7 @@ try {
   writeFileSync(join(root, "package.json"), '{"type":"module"}');
   await buildBundles(root, { CXSTATUSLINE_VERSION: JSON.stringify(version) });
   const node = await run("Node", Bun.which("node")!, [join(root, "cxstatusline.js"), "provider"]);
-  const candidate = await run("Rust", rust, []);
+  const candidate = await run("Rust", rust, ["provider"]);
   assert.deepEqual(candidate, node);
   const label = (index: number) => node[index].result.contents[0].text.children[0].children[0].children[0].children;
   assert.deepEqual(label(2), ["Model: GPT-5.6 Terra"]);

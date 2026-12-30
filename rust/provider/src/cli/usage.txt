@@ -1,0 +1,11 @@
+usage: cxstatusline [command]
+
+  (no command)                open the interactive configuration TUI (TTY only)
+  render                      read payload v1 on stdin, print one to three ANSI lines
+  install [-y|--yes]          turn the footer on in your Codex (-y replaces another footer, updates an old Codex)
+  import <layout> [-y|--yes]  take over a layout: its text, a file, or - for stdin; shows it and asks first
+  import --undo               go back to the footer from before the import
+  update [--check]            update cxstatusline tool to the latest version
+  doctor                      say why the footer does not show
+  revert                      remove the footer and put Codex back as it was; keep settings
+  --version

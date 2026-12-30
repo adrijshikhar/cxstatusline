@@ -2,9 +2,11 @@
 #![forbid(unsafe_code)]
 
 mod background;
+pub mod cli;
 mod facts;
 mod git;
 pub mod layout;
+pub mod management;
 mod memory;
 mod process;
 pub mod provider;
@@ -19,6 +21,19 @@ use serde_json::Value;
 use std::collections::{HashSet, VecDeque};
 use std::io::{self, Write};
 use std::panic::{AssertUnwindSafe, catch_unwind};
+
+pub(crate) fn home() -> Option<std::path::PathBuf> {
+    let path = std::env::var_os("HOME")
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_absolute());
+    #[cfg(windows)]
+    let path = path.or_else(|| {
+        std::env::var_os("USERPROFILE")
+            .map(std::path::PathBuf::from)
+            .filter(|p| p.is_absolute())
+    });
+    path
+}
 
 const HISTORY: usize = 50;
 const FAILED: &str = "cxstatusline: footer failed, run cxstatusline doctor";
@@ -38,7 +53,7 @@ impl Footer {
         let id = snapshot["thread"]["id"]
             .as_str()
             .filter(|id| *id != "unknown");
-        if std::env::var_os("HOME").is_none_or(|p| p.is_empty()) {
+        if home().is_none() {
             return self.resolve(id,Err("cxstatusline provider: footer failed: HOME is not set; cannot resolve cxstatusline paths"));
         }
         let result = catch_unwind(AssertUnwindSafe(|| {

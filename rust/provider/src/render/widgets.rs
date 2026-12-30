@@ -122,6 +122,7 @@ fn clip(text: &str, item: &Value, styled: bool) -> String {
 
 fn command(result: &Value, item: &Value) -> String {
     match result["errorCode"].as_str() {
+        Some("BUDGET") => return "[Budget]".into(),
         Some("ETIMEDOUT") => return "[Timeout]".into(),
         Some("ENOBUFS") => return "[Error]".into(),
         Some("ENOENT") => return "[Cmd not found]".into(),
@@ -227,7 +228,9 @@ impl Context<'_> {
                 model["reasoning"].as_str().filter(|s| !s.is_empty())?,
             ),
             "git-branch" => {
-                let branch = git.get("branch")?.as_str();
+                let value = git.get("branch")?;
+                let detached = value["detached"].as_str();
+                let branch = value.as_str().or(detached).filter(|s| !s.is_empty());
                 if branch.is_none() && hide("no-git") {
                     return None;
                 }
@@ -241,7 +244,16 @@ impl Context<'_> {
                 if branch.is_none() {
                     return Some(prefix + "no git");
                 }
-                clip(&(prefix + &short_path(value, true, meta)), item, false)
+                clip(
+                    &(prefix
+                        + &if detached.is_some() {
+                            value.to_owned()
+                        } else {
+                            short_path(value, true, meta)
+                        }),
+                    item,
+                    false,
+                )
             }
             "git-changes" => {
                 let c = git.get("changes")?;
@@ -356,7 +368,7 @@ impl Context<'_> {
                     "output-speed" => "Out: ",
                     _ => "Total: ",
                 };
-                let value = match self.speed.and_then(|s| s.rate(kind, window)) {
+                let value = match self.speed?.rate(kind, window) {
                     Some(rate) if rate >= 1000. => {
                         format!("{}k t/s", fmt("speed").magnitude(rate / 1000., 1))
                     }
