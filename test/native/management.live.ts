@@ -100,3 +100,28 @@ test("a patched launcher stays in place until consent and is reverted only via t
   expect(run("install", "-y").status).toBe(0);
   expect(existsSync(join(root, "removed"))).toBe(true);
 });
+
+test("imports compact layouts, refuses commands without terminal consent and preserves exact undo through links", () => {
+  const { run, paths, root } = fixture();
+  const target = join(root, "dotfiles");
+  mkdirSync(paths.configDir, { recursive: true });
+  writeFileSync(target, "broken but private", { mode: 0o600 });
+  symlinkSync(target, paths.settingsFile);
+  const layout = '{"lines":[["model","separator","new-widget"]]}';
+  const command = JSON.stringify({ lines: [[{ type: "custom-command", commandPath: "echo test\u001b[2K" }]] });
+  expect(run("import", "--undo", "-y").status).toBe(2);
+  expect(run("import", command, "-y").status).toBe(1);
+  expect(readFileSync(target, "utf8")).toBe("broken but private");
+  const imported = run("import", layout, "-y");
+  expect(imported.status).toBe(0);
+  expect(imported.stdout).toContain("Model:");
+  expect(imported.stdout).toContain("new-widget");
+  const result = readFileSync(target, "utf8");
+  expect(JSON.parse(result).lines[0]).toHaveLength(1);
+  expect(run("import", layout).status).toBe(0);
+  expect(run("import", "--undo").status).toBe(0);
+  expect(readFileSync(target, "utf8")).toBe("broken but private");
+  expect(run("import", "--undo").status).toBe(0);
+  expect(lstatSync(paths.settingsFile).isSymbolicLink()).toBe(true);
+  expect(readFileSync(target, "utf8")).toBe(result);
+});

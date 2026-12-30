@@ -1,6 +1,8 @@
 //! Manage the native footer in stock Codex.
 mod client;
 mod files;
+mod import;
+pub use import::preview;
 mod legacy;
 mod registration;
 mod transaction;
@@ -255,10 +257,46 @@ fn revert(paths: &Paths) -> Result<()> {
     legacy::cleanup(paths, None)
 }
 
+fn active_install(paths: &Paths) -> Result<Option<PathBuf>> {
+    if !paths.config.is_file() || legacy::present(paths) {
+        return Ok(None);
+    }
+    let bin = legacy::stock(paths, false)?;
+    let before = registration::config(&mut Client::open(&bin)?, paths)?;
+    let active = |v: &Value| {
+        *registration::selection(v) == registration::ours()
+            && registration::server(v).is_object()
+            && registration::server(v)["enabled"] != false
+    };
+    Ok((active(&before.effective) && active(&before.user)).then_some(bin))
+}
+
+pub fn active() -> bool {
+    Paths::load()
+        .and_then(|p| active_install(&p))
+        .is_ok_and(|bin| bin.is_some())
+}
+
 fn dispatch(args: &[String]) -> Result<()> {
     let paths = Paths::load()?;
     ctrlc::set_handler(|| STOP.store(true, Ordering::Relaxed))?;
     match args.first().map(String::as_str) {
+        Some("--internal-update-if-active") if args.len() == 1 => {
+            if let Some(bin) = active_install(&paths)? {
+                paths.stage()?;
+                probe(&paths)?;
+                transaction::change(&paths, &bin, true, &registration::ours())?;
+            }
+            Ok(())
+        }
+        Some("import") => {
+            let args = &args[1..];
+            let source = args
+                .iter()
+                .find(|s| !matches!(s.as_str(), "-y" | "--yes"))
+                .unwrap();
+            import::run(&paths, source, args.len() > 1)
+        }
         Some("install")
             if args[1..]
                 .iter()
@@ -275,6 +313,20 @@ fn dispatch(args: &[String]) -> Result<()> {
 }
 
 pub fn run(args: &[String]) -> i32 {
+    if let Some((name, flags)) = args.split_first()
+        && name == "import"
+        && flags != ["--undo"]
+    {
+        let sources: Vec<_> = flags
+            .iter()
+            .filter(|s| !matches!(s.as_str(), "-y" | "--yes"))
+            .collect();
+        if sources.len() != 1 || flags.len() > 2 || sources[0].starts_with('-') && sources[0] != "-"
+        {
+            eprint!("{}", crate::cli::USAGE);
+            return 2;
+        }
+    }
     match dispatch(args) {
         Ok(()) => 0,
         Err(err) => {

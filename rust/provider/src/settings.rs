@@ -15,7 +15,7 @@ impl Default for Settings {
     fn default() -> Self {
         let config = env::var_os("XDG_CONFIG_HOME")
             .map(PathBuf::from)
-            .or_else(|| env::var_os("HOME").map(|p| PathBuf::from(p).join(".config")));
+            .or_else(|| crate::home().map(|p| p.join(".config")));
         Self {
             file: config.map(|p| p.join("cxstatusline/settings.json")),
             stamp: None,
@@ -50,6 +50,10 @@ impl Settings {
         }
         &self.value
     }
+}
+
+pub(crate) fn normalized_widget(item: &mut Value) -> bool {
+    schema::widget(item, false)
 }
 
 #[cfg(test)]

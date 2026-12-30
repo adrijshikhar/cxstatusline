@@ -113,7 +113,7 @@ fn number_format(value: &mut Value) -> bool {
     })
 }
 
-fn widget(value: &mut Value, legacy: bool) -> bool {
+pub(super) fn widget(value: &mut Value, legacy: bool) -> bool {
     if legacy {
         migrate(value);
     }
