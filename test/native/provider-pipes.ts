@@ -9,8 +9,8 @@ function append(previous: string, chunk: string) {
 }
 
 /** One outstanding request at a time. */
-export function providerPipes(executable: string, args: string[], env: Env) {
-  const child = spawn(executable, args, { env });
+export function providerPipes(executable: string, args: string[], env: Env, cwd?: string) {
+  const child = spawn(executable, args, { env, cwd });
   const out = { stdout: "", stderr: "" };
   let failure: Error | undefined;
   let pending: { id: number | null; resolve: (answer: any) => void; reject: (error: Error) => void } | undefined;
