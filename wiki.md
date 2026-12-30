@@ -50,7 +50,7 @@ When you run `cxstatusline install`, the CLI performs these checks and changes.
 1. Find stock Codex and check for version 0.178.0 or later. Ask to update an older version or replace another footer.
 2. Copy the native executable to a versioned directory and verify its permissions, checksum and footer response.
 3. Back up existing settings before changing them. When moving from 0.26 or earlier, run `npx --yes cxstatusline@0.26.0 revert` to restore stock Codex.
-4. Register the executable with Codex and select its footer. A fresh Codex process confirms the selection. If confirmation fails, restore the previous settings when the file still matches the acknowledged write.
+4. Register the executable with Codex and select its footer. A fresh Codex process confirms the selection. If confirmation fails, recovery checks the acknowledged user-layer revision with a fresh Codex process and checks the file contents and target again before restoring the original. If the revision cannot be verified or another edit is detected, recovery leaves the file in place. Compare it with the backup printed during installation before retrying.
 
 Then start a new Codex conversation. Conversations that Codex's background server had already loaded need that server stopped once (`codex app-server daemon stop`).
 

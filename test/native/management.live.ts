@@ -1,7 +1,7 @@
 /** Explicit native CLI suite. The only programs on PATH are in the disposable home. */
 import { afterEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { version } from "../../package.json";
 import { digest, host } from "../../scripts/native-package";
@@ -19,7 +19,7 @@ function fixture(state: object = {}) {
   const paths = resolvePaths(env);
   mkdirSync(paths.codexHome);
   const fake = join(root, "fake.json");
-  writeFileSync(fake, JSON.stringify(state));
+  writeFileSync(fake, JSON.stringify({ toml: true, ...state }));
   linkFakeCodex(join(env.PATH!, "codex"));
   const config = join(paths.codexHome, "config.toml");
   const staged = join(env.XDG_DATA_HOME!, "cxstatusline/bin", version, "cxstatusline");
@@ -63,11 +63,11 @@ test("registration ignores empty and relative XDG directories", () => {
   expect(load().config.mcp_servers.cxstatusline.env).toEqual({ CODEX_HOME: env.CODEX_HOME });
 });
 
-for (const state of [{ interrupt: true }, { managed: { status_line_provider: "default" } }, { unloadable: true }, { status: [] }]) {
+for (const state of [{ interrupt: true }, { managed: { status_line_provider: "default" } }, { status: [] }]) {
   test(`restore exact bytes through config symlink on ${Object.keys(state)[0]}`, () => {
     const { run, root, config, paths } = fixture(state);
     const target = join(root, "real.toml");
-    const bytes = '# comment\n{"unrelated":"PRIVATE_TEST_VALUE"}\n';
+    const bytes = '# comment\nunrelated = "PRIVATE_TEST_VALUE"\n';
     writeFileSync(target, bytes, { mode: 0o640 });
     symlinkSync(target, config);
     expect(run("install").status).toBe("interrupt" in state ? 130 : 1);
@@ -75,6 +75,26 @@ for (const state of [{ interrupt: true }, { managed: { status_line_provider: "de
     expect(readFileSync(target, "utf8")).toBe(bytes);
     expect(statSync(target).mode & 0o777).toBe(0o640);
     expect(existsSync(paths.nativeStateFile)).toBe(false);
+  });
+}
+
+for (const state of [{ afterWrite: 'model = "later"\n' }, { noRevision: true }, { unloadable: true }]) {
+  test(`preserves unverified changes through a symlink on ${Object.keys(state)[0]}`, () => {
+    const { run, root, config, paths } = fixture({ ...state, status: [] });
+    const target = join(root, "real.toml");
+    const original = '# comment\nunrelated = "PRIVATE_TEST_VALUE"\n';
+    writeFileSync(target, original);
+    symlinkSync(target, config);
+    const result = run("install");
+    expect(result.status).toBe(1);
+    expect(lstatSync(config).isSymbolicLink()).toBe(true);
+    const current = readFileSync(config, "utf8");
+    expect(current).toContain(state.afterWrite ?? (state.unloadable ? "[broken" : "mcp_servers"));
+    const backups = join(paths.stateDir, "backup");
+    const backup = join(backups, readdirSync(backups)[0]!);
+    expect(readFileSync(join(backup, "config.toml"), "utf8")).toBe(original);
+    expect(result.stdout).toContain(backup);
+    expect(result.stderr).toContain("left intact");
   });
 }
 

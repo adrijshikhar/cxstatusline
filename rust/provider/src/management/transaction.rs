@@ -113,6 +113,7 @@ pub(super) fn change(paths: &Paths, bin: &Path, install: bool, agreed: &Value) -
     }
     let mut written = None;
     let outcome = (|| -> Result<()> {
+        let mut revision = None;
         if !batch.is_empty() {
             if files::read(&original.path)? != original.bytes
                 || files::resolve(&paths.config)? != original.path
@@ -127,10 +128,21 @@ pub(super) fn change(paths: &Paths, bin: &Path, install: bool, agreed: &Value) -
             if !matches!(ack["status"].as_str(), Some("ok" | "okOverridden")) {
                 return Err("Codex did not acknowledge the configuration change".into());
             }
-            written = Some(files::read(&original.path)?);
+            if let Some(version) = ack["version"].as_str().filter(|s| !s.is_empty())
+                && let Some(file) = ack["filePath"].as_str()
+                && files::resolve(Path::new(file))? == original.path
+            {
+                revision = Some(version.to_owned());
+            }
         }
-        let mut fresh = Client::open(bin)?;
+        // Codex acknowledges a proposed user layer. Bytes observed after the
+        // reply alone may already include another writer's unrelated edits.
+        let observed = files::read(&original.path)?;
+        let mut fresh = Client::verification(bin)?;
         let checked = config(&mut fresh, paths)?;
+        if revision.is_some() && revision == checked.version {
+            written = Some(observed);
+        }
         if install {
             confirm(&mut fresh, &checked.effective, &paths.staged())?
         } else if !server(&checked.user).is_null()
@@ -148,7 +160,7 @@ pub(super) fn change(paths: &Paths, bin: &Path, install: bool, agreed: &Value) -
         let current = files::read(&original.path)?;
         if current != original.bytes {
             if written.as_ref() != Some(&current) {
-                return Err(format!("{problem}. Another change was left intact; inspect the backup and configuration").into());
+                return Err(format!("{problem}. Could not verify ownership of the current revision. Configuration left intact; inspect the backup and configuration").into());
             }
             if files::read(&original.path)? != current
                 || files::resolve(&paths.config)? != original.path

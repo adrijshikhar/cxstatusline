@@ -17,10 +17,20 @@ pub(super) struct Client {
     input: Option<mpsc::Sender<Value>>,
     answers: mpsc::Receiver<Value>,
     next: u64,
+    verifying: bool,
 }
 
 impl Client {
     pub(super) fn open(bin: &Path) -> Result<Self> {
+        Self::start(bin, false)
+    }
+
+    // After a write the read-only revision check must finish even on Ctrl-C.
+    pub(super) fn verification(bin: &Path) -> Result<Self> {
+        Self::start(bin, true)
+    }
+
+    fn start(bin: &Path, verifying: bool) -> Result<Self> {
         let mut cmd = Command::new(bin);
         cmd.arg("app-server")
             .stdin(Stdio::piped())
@@ -41,6 +51,7 @@ impl Client {
             input: Some(input),
             answers,
             next: 0,
+            verifying,
         };
         thread::Builder::new().spawn(move || {
             for message in requests {
@@ -89,14 +100,15 @@ impl Client {
     pub(super) fn request(&mut self, method: &str, params: Value) -> Result<Value> {
         self.next += 1;
         let deadline = Instant::now() + TIMEOUT;
-        if STOP.load(Ordering::Relaxed) {
+        let cancellable = !self.verifying || !matches!(method, "initialize" | "config/read");
+        if cancellable && STOP.load(Ordering::Relaxed) {
             return Err("interrupted".into());
         }
         self.send(json!({"id":self.next,"method":method,"params":params}))?;
         loop {
             // Drain an in-flight write acknowledgement even on an interrupt.
             // Without it we cannot know whether the file is ours to roll back.
-            if method != "config/batchWrite" && STOP.load(Ordering::Relaxed) {
+            if cancellable && method != "config/batchWrite" && STOP.load(Ordering::Relaxed) {
                 return Err("interrupted".into());
             }
             if Instant::now() >= deadline {
