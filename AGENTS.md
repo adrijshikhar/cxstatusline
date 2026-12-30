@@ -21,3 +21,7 @@
 
 Supported Codex is 0.178.0 and later, checked daily by `.github/workflows/native-footer.yml`.
 The live tests (`bun run test:live`) must never touch the developer's own Codex or its configuration.
+
+## Pull request reviews
+
+For PR and branch reviews, use the [review skill](.agents/skills/pr-review/SKILL.md) and [review guide](docs/pr-review.md) from a trusted checkout. Default to a private report. Review alone never authorizes fixes, GitHub writes, merging or publishing.

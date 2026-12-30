@@ -6,7 +6,16 @@ coverage/
 .worktrees/
 .catalyst/
 
+# Track just the repository PR review entry. Keep local skills and reports private.
 .agents/
+!/.agents/
+/.agents/*
+!/.agents/skills/
+.agents/skills/*
+!/.agents/skills/pr-review/
+.agents/skills/pr-review/*
+!/.agents/skills/pr-review/SKILL.md
+.review/
 .codex/
 .playwright-mcp/
 __pycache__/

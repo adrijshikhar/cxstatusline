@@ -1,0 +1,41 @@
+name: Review Rust skill pins
+on:
+  schedule:
+    - cron: "17 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/review/rust-skills.json
+          sparse-checkout-cone-mode: false
+      - name: Compare public branch tips with reviewed commits
+        shell: bash
+        run: |
+          set -euo pipefail
+          pins=docs/review/rust-skills.json
+          jq -e 'length == 2 and all(.[]; (.commit | test("^[0-9a-f]{40}$")) and (.digest | test("^[0-9a-f]{64}$")))' "$pins" >/dev/null
+          drift=0
+          check() {
+            local repo=$1 branch=$2 pinned tip
+            pinned=$(jq -er --arg repo "$repo" --arg branch "$branch" '.[] | select(.repo == $repo and .branch == $branch) | .commit' "$pins")
+            tip=$(git ls-remote --exit-code "https://github.com/$repo.git" "refs/heads/$branch" | cut -f1)
+            [[ "$tip" =~ ^[0-9a-f]{40}$ ]]
+            if [[ "$tip" != "$pinned" ]]; then
+              echo "::error::$repo changed. Review https://github.com/$repo/compare/$pinned...$tip"
+              drift=1
+            else
+              echo "$repo matches $pinned"
+            fi
+          }
+          check actionbook/rust-skills main
+          check leonardomso/rust-skills master
+          exit "$drift"

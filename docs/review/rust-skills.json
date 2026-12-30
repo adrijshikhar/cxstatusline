@@ -1,0 +1,16 @@
+[
+  {
+    "repo": "actionbook/rust-skills",
+    "branch": "main",
+    "commit": "5c40d3ad785193231b7d0dbfb8e1eb447e5edd94",
+    "directory": "rust-router",
+    "digest": "d70e0f14164ecc21237f937623f92d3da5733d4624e94058a228e0e810e0fb53"
+  },
+  {
+    "repo": "leonardomso/rust-skills",
+    "branch": "master",
+    "commit": "0e94a9e517cb2539bfd30694f5d785f610c27374",
+    "directory": "rust-skills",
+    "digest": "f9c75655567b88cc2b18cd09edbe345c96b3e09d2a2632632bfea2a2f0fa5f24"
+  }
+]
