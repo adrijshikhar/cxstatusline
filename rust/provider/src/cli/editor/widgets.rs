@@ -41,7 +41,17 @@ impl Picker {
     }
     fn insert(&self, row: &mut Vec<Value>, index: usize, kind: Kind, power: bool) -> usize {
         if self.action == 'c' {
-            row[index]["type"] = kind.id().into();
+            let item = &mut row[index];
+            if item["type"] != kind.id() {
+                crate::widgets::clear_command(item);
+                if let Some(meta) = item.get_mut("metadata").and_then(Value::as_object_mut) {
+                    meta.remove("label");
+                    if meta.is_empty() {
+                        item.as_object_mut().unwrap().remove("metadata");
+                    }
+                }
+                item["type"] = kind.id().into();
+            }
             return index;
         }
         let at = (index + usize::from(self.action == 'a')).min(row.len());

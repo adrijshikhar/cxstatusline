@@ -186,6 +186,15 @@ pub(crate) fn needs(settings: &Value) -> impl Fn(Kind) -> bool {
     move |kind| present[kind as usize]
 }
 
+/// Executable fields must never survive a widget type change or an unrelated import.
+pub(crate) fn clear_command(item: &mut Value) {
+    if let Some(fields) = item.as_object_mut() {
+        for key in ["commandPath", "timeout", "refreshMs"] {
+            fields.remove(key);
+        }
+    }
+}
+
 pub(crate) struct CommandWidget<'a> {
     pub id: &'a str,
     pub command: &'a str,

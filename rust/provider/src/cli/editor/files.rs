@@ -44,7 +44,8 @@ impl Editor {
             target,
             saved,
             warning_start: 0,
-            warning_end: Default::default(),
+            warning_size: (0, 0),
+            warning_next: Some(0),
             draft: draft.clone(),
             original: draft,
             page: Page::Main,
@@ -128,6 +129,7 @@ impl Editor {
         }
         self.imported = Some(data);
         self.warning_start = 0;
+        self.warning_next = Some(0);
         self.warnings.clear();
         if !deferred.is_empty() {
             self.warnings.push(format!(
@@ -190,13 +192,13 @@ impl Editor {
         if !matches!(key, Key::Enter | Key::Esc) {
             return;
         }
-        if confirm == Confirm::Import && key == Key::Enter {
-            let width = terminal::size().map_or(80, |s| s.0);
-            if self.warning_end.get() < self.warning_rows(width).len() {
-                self.warning_start = self.warning_end.get();
-                self.no = false;
-                return;
-            }
+        if confirm == Confirm::Import
+            && key == Key::Enter
+            && let Some(next) = self.warning_next
+        {
+            self.warning_start = next;
+            self.no = false;
+            return;
         }
         self.confirm = None;
         let yes = key == Key::Enter && !self.no;
@@ -392,6 +394,73 @@ mod tests {
         editor.confirm_key(Confirm::Import, Key::Esc);
         assert!(!marker.exists());
         assert!(!editor.changed());
+        Ok(())
+    }
+
+    fn pick(editor: &mut Editor, name: &str) {
+        press(editor, &[Key::Right]);
+        for c in name.chars() {
+            press(editor, &[Key::Char(c)]);
+        }
+    }
+
+    #[test]
+    fn imported_commands_require_a_command_widget_even_after_editing() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let file = dir.path().join("settings.json");
+        let mut editor = Editor::load_file(&file)?;
+        let source = dir.path().join("preset.json");
+        fs::write(
+            &source,
+            json!({"lines":[[
+                {"type":"model","commandPath":"echo hidden","timeout":120,"refreshMs":5000},
+                {"type":"custom-command","commandPath":"echo reviewed","refreshMs":5000}
+            ]]})
+            .to_string(),
+        )?;
+        editor.import(source.to_str().unwrap())?;
+        let frame = editor.frame(100, 24).join("\n");
+        assert!(frame.contains("echo reviewed"));
+        assert!(!frame.contains("echo hidden"));
+        press(&mut editor, &[Key::Enter]);
+        assert_eq!(editor.item(), &json!({"id":"import-0-0","type":"model"}));
+        // Also guard against an older settings file that retained dormant fields.
+        editor.item_mut()["commandPath"] = "echo stale".into();
+        editor.page = Page::Items;
+        pick(&mut editor, "custom command");
+        assert!(editor.preview()["lines"][0][0].get("commandPath").is_none());
+        press(&mut editor, &[Key::Enter]);
+        editor.save(false);
+        assert_eq!(editor.notice, "Configuration saved.");
+        let loaded = Editor::load_file(&file)?;
+        assert_eq!(
+            loaded.item(),
+            &json!({"id":"import-0-0","type":"custom-command"})
+        );
+        assert_eq!(loaded.row()[1]["commandPath"], "echo reviewed");
+        Ok(())
+    }
+
+    #[test]
+    fn changing_type_clears_only_the_label_in_preview_and_on_accept() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let mut editor = Editor::load_file(&dir.path().join("settings.json"))?;
+        editor.page = Page::Items;
+        let original =
+            json!({"type":"tokens-input","id":"a","metadata":{"label":"In","hide":"zero"}});
+        *editor.item_mut() = original.clone();
+        pick(&mut editor, "tokens output");
+        let expected = json!({"type":"tokens-output","id":"a","metadata":{"hide":"zero"}});
+        assert_eq!(editor.preview()["lines"][0][0], expected);
+        press(&mut editor, &[Key::Esc, Key::Esc]);
+        assert_eq!(editor.item(), &original);
+        pick(&mut editor, "tokens input");
+        assert_eq!(editor.preview()["lines"][0][0], original);
+        press(&mut editor, &[Key::Enter]);
+        assert_eq!(editor.item(), &original);
+        pick(&mut editor, "tokens output");
+        press(&mut editor, &[Key::Enter]);
+        assert_eq!(editor.item(), &expected);
         Ok(())
     }
 }

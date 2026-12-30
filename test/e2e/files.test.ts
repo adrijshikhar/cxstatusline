@@ -216,3 +216,32 @@ test.concurrent("The preview follows the size of the window", () =>
     editor.resize(90, 40);
     await editor.shows("Term: 90");
   }));
+
+if (process.env.CXSTATUSLINE_TEST_NATIVE) {
+  test.concurrent("Import replays the command list after widening and narrowing the terminal", () =>
+    edit(greek, async (editor, home) => {
+      const before = raw(home);
+      const commands = [1, 2, 3].map(n => ({
+        type: "custom-command", id: String(n), refreshMs: 5000, commandPath: `echo command-${n} ${"x".repeat(36)} tail-${n}`,
+      }));
+      writeFileSync(join(home.project, "review.json"), JSON.stringify({ lines: [commands] }));
+      await press(editor, [...IMPORT, ["review.json", "Path: review.json"]]);
+      editor.resize(38, 12);
+      await editor.press(ENTER, "(1/7)");
+      for (let i = 2; i <= 4; i++) await editor.press(ENTER, `(${i}/7)`);
+      editor.resize(120, 12);
+      await editor.shows("(1/4)");
+      await editor.press(ENTER, "tail-1");
+      expect(raw(home)).toBe(before);
+      editor.resize(38, 12);
+      await editor.shows("(1/7)");
+      for (const n of [1, 2, 3]) {
+        await editor.press(ENTER, `command-${n}`);
+        await editor.press(ENTER, `tail-${n}`);
+        expect(raw(home)).toBe(before);
+      }
+      await editor.shows("Apply this preset?");
+      await editor.press(ENTER, "Imported configuration.");
+      expect(readSettings(home).lines[0]).toEqual(commands);
+    }));
+}

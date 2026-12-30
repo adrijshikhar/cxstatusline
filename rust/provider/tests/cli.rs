@@ -213,3 +213,23 @@ fn render_reads_active_and_wired_pages() {
     let out = run(home.path(), &["render"], r#"{"payload_version":1}"#);
     assert!(String::from_utf8_lossy(&out.stdout).contains("4.0G"));
 }
+
+#[test]
+fn import_drops_dormant_commands_and_still_requires_explicit_consent() {
+    let home = tempfile::tempdir().unwrap();
+    let source = r#"{"lines":[[{"type":"model","commandPath":"echo inert","timeout":120,"refreshMs":5000}]]}"#;
+    let import = |data| run(home.path(), &["import", "-", "-y"], data);
+    let result = import(source);
+    assert!(result.status.success(), "{:?}", result.stderr);
+    let saved = home.path().join(".config/cxstatusline/settings.json");
+    let before = fs::read(&saved).unwrap();
+    let settings: serde_json::Value = serde_json::from_slice(&before).unwrap();
+    assert_eq!(
+        settings["lines"][0][0],
+        serde_json::json!({"type":"model","id":"import-0-0"})
+    );
+    let result = import(&source.replace("model", "custom-command"));
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("requires confirmation"));
+    assert_eq!(before, fs::read(saved).unwrap());
+}

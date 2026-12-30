@@ -103,6 +103,14 @@ fn session() -> Result<()> {
             }
         }
         match event::read()? {
+            // A resize can reach the terminal before its event reaches our queue.
+            Event::Key(key)
+                if editor.confirm == Some(Confirm::Import)
+                    && key.code == Key::Enter
+                    && terminal::size()? != (width, height) =>
+            {
+                continue;
+            }
             Event::Key(key) if key.kind != event::KeyEventKind::Release => editor.key(key),
             Event::Paste(text) => editor.paste(&text),
             _ => {}
@@ -164,7 +172,8 @@ struct Editor {
     target: PathBuf,
     saved: Vec<u8>,
     warning_start: usize,
-    warning_end: std::cell::Cell<usize>,
+    warning_size: (u16, u16),
+    warning_next: Option<usize>,
     draft: Value,
     original: Value,
     page: Page,
@@ -240,7 +249,7 @@ impl Editor {
         self.original != self.draft
     }
 
-    fn frame(&self, width: u16, height: u16) -> Vec<String> {
+    fn frame(&mut self, width: u16, height: u16) -> Vec<String> {
         let mut out = vec![
             format!(
                 "\x1b[1;36mcxstatusline Configuration | v{}\x1b[0m",
@@ -256,11 +265,19 @@ impl Editor {
         };
         if self.confirm == Some(Confirm::Import) {
             out.push("Import Preview".into());
+            if self.warning_size != (width, height) {
+                self.warning_size = (width, height);
+                self.warning_start = 0;
+            }
+            if width < 2 || height < 5 {
+                self.warning_next = Some(0);
+                return vec!["Enlarge terminal to review import".into()];
+            }
             let rows = self.warning_rows(width);
             let available = (height as usize).saturating_sub(out.len() + 8).max(1);
             let start = self.warning_start.min(rows.len().saturating_sub(1));
             let end = (start + available).min(rows.len());
-            self.warning_end.set(end);
+            self.warning_next = (end < rows.len()).then_some(end);
             if end < rows.len() || start > 0 {
                 out.clear();
                 out.push(format!(

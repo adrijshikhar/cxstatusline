@@ -81,6 +81,9 @@ pub(crate) fn normalize(mut raw: Value, mut omitted: impl FnMut(&str)) -> Result
             if item.get("id").is_none() {
                 item["id"] = json!(format!("import-{row}-{index}"))
             }
+            if kind != "custom-command" {
+                crate::widgets::clear_command(&mut item);
+            }
             if !settings::normalized_widget(&mut item) {
                 omitted(&kind);
                 continue;
