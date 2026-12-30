@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Compatibility entry point for npm and for older Codex registrations.
+// Compatibility entry point for older Codex registrations that explicitly run Node.
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { accessSync, constants, lstatSync, readFileSync, realpathSync } from "node:fs";

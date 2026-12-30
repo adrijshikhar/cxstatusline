@@ -9,9 +9,10 @@ import { SOURCE_COMMIT, VERSION } from "../src/version-info";
 import pkg from "../package.json";
 
 test("native tarball requires exactly the supported executables and launcher", () => {
-  expect(pkg.files).toEqual(["dist/", "NOTICE", "THIRD_PARTY_NOTICES.md"]);
+  expect(pkg.bin.cxstatusline).toBe("dist/cxstatusline.cmd");
+  expect(pkg.files).toEqual(["dist/", "scripts/preinstall.cjs", "NOTICE", "THIRD_PARTY_NOTICES.md"]);
   const files = ["package.json", "README.md", "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md",
-    "dist/cxstatusline.js", "dist/manifest.json", "dist/THIRD_PARTY_LICENSES.txt",
+    "dist/cxstatusline.cmd", "dist/cxstatusline.js", "scripts/preinstall.cjs", "dist/manifest.json", "dist/THIRD_PARTY_LICENSES.txt",
     ...["darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64", "win32-x64"].map(p => "dist/" + relative(p))];
   expect(() => assertPackageFiles(files)).not.toThrow();
   for (const required of files) expect(() => assertPackageFiles(files.filter(f => f !== required))).toThrow();

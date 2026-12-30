@@ -56,6 +56,13 @@ if (output) {
   }
   writeFileSync("dist/THIRD_PARTY_LICENSES.txt", licenses);
   writeFileSync("dist/manifest.json", JSON.stringify({ ...source, version: pkg.version, binaries: entries.map(e => e.record) }, null, 2) + "\n");
+  // The Unix launcher is ready even if a package manager disables scripts.
+  // npm on Windows selects the batch launcher in preinstall before linking.
+  const cases = entries.map(({ record }) => `  ${record.platform}) expected=${record.sha256} ;;`).join("\n");
+  const shell = readFileSync("scripts/launcher.sh", "utf8").replaceAll("\r\n", "\n");
+  writeFileSync("dist/cxstatusline.cmd.new", shell.replace("  # BUILD_DIGESTS", cases));
+  chmodSync("dist/cxstatusline.cmd.new", 0o755);
+  renameSync("dist/cxstatusline.cmd.new", "dist/cxstatusline.cmd");
   copyFileSync("scripts/launcher.js", "dist/cxstatusline.js.new");
   chmodSync("dist/cxstatusline.js.new", 0o755);
   renameSync("dist/cxstatusline.js.new", "dist/cxstatusline.js");

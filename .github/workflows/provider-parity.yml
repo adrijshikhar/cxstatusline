@@ -30,6 +30,8 @@ jobs:
         run: cargo clippy --locked --manifest-path rust/provider/Cargo.toml --all-targets -- -D warnings
       - run: cargo test --locked --manifest-path rust/provider/Cargo.toml
       - run: cargo build --release --locked --manifest-path rust/provider/Cargo.toml
+      - name: Run the installed npm command without Node on PATH
+        run: bun run build && bun run check:package
       - name: Exercise native editor and footer through pseudo-terminals
         if: runner.os != 'Windows'
         env:

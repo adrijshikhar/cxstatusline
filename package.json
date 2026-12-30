@@ -11,10 +11,11 @@
   "bugs": "https://github.com/adrijshikhar/cxstatusline/issues",
   "type": "module",
   "bin": {
-    "cxstatusline": "dist/cxstatusline.js"
+    "cxstatusline": "dist/cxstatusline.cmd"
   },
   "files": [
     "dist/",
+    "scripts/preinstall.cjs",
     "NOTICE",
     "THIRD_PARTY_NOTICES.md"
   ],
@@ -39,7 +40,8 @@
     "seo:drift:compare": "bun run scripts/seo-drift.ts compare",
     "seo:indexnow": "bun run scripts/indexnow.ts",
     "check:package": "bun run scripts/check-package.ts",
-    "link:local": "bun run build && mkdir -p \"$HOME/.local/bin\" && ln -sfn \"$PWD/dist/cxstatusline.js\" \"$HOME/.local/bin/cxstatusline\" && cxstatusline --version",
+    "link:local": "bun run build && mkdir -p \"$HOME/.local/bin\" && ln -sfn \"$PWD/dist/cxstatusline.cmd\" \"$HOME/.local/bin/cxstatusline\" && cxstatusline --version",
+    "preinstall": "node scripts/preinstall.cjs",
     "prepare": "git config core.hooksPath .githooks 2>/dev/null || true"
   },
   "devDependencies": {
