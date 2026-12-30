@@ -1,10 +1,6 @@
 name: Build native package
 on:
   workflow_call:
-    inputs:
-      ref:
-        required: true
-        type: string
 permissions:
   contents: read
 jobs:
@@ -23,7 +19,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:

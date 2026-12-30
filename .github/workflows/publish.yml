@@ -4,58 +4,50 @@ on:
   push:
     tags:
       - "v*.*.*"
+  # Retry the tagged workflow with gh workflow run publish.yml --ref v0.28.0
   workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Optional tag to release if triggering manually (e.g. v0.7.1)'
-        required: false
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 concurrency:
   group: publish-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  binaries:
-    if: github.repository == 'adrijshikhar/cxstatusline'
-    permissions:
-      contents: read
-    uses: ./.github/workflows/native-package.yml
-    with:
-      ref: ${{ inputs.tag || github.ref_name }}
-  build-and-verify:
-    needs: binaries
-    permissions:
-      contents: read
-    name: Build & Verify Release
-    runs-on: macos-15
-    if: github.repository == 'adrijshikhar/cxstatusline'
-    outputs:
-      tag_name: ${{ steps.tag.outputs.tag }}
+  verify-tag:
+    if: github.repository == 'adrijshikhar/cxstatusline' && github.ref_type == 'tag' && !github.event.deleted
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag || github.ref_name }}
           persist-credentials: false
           fetch-depth: 0
+      - name: Verify event tag, package version and source before building
+        shell: bash
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]
+          test "$GITHUB_REF" = "refs/tags/$GITHUB_REF_NAME"
+          test "$GITHUB_REF_NAME" = "v$(jq -er '.version | strings' package.json)"
+          test "$(git rev-parse HEAD)" = "$(git rev-parse "${GITHUB_SHA}^{commit}")"
+          test "$(git rev-parse HEAD)" = "$(git rev-parse "${GITHUB_REF}^{commit}")"
 
+  binaries:
+    needs: verify-tag
+    uses: ./.github/workflows/native-package.yml
+
+  build-and-verify:
+    needs: binaries
+    name: Build & Verify Release
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: "1.4.0"
 
-      - name: Verify the tag matches the package and source
-        id: tag
-        env:
-          TAG: ${{ inputs.tag }}
-        run: |
-          version="v$(bun -e 'console.log(require("./package.json").version)')"
-          TAG=${TAG:-$version}
-          test "$TAG" = "$version"
-          test "$(git rev-parse HEAD)" = "$(git rev-parse "refs/tags/$TAG^{commit}")"
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
       - run: bun install --frozen-lockfile
       - run: bun run typecheck && bun test ./test ./src
       - run: cargo test --locked --manifest-path rust/provider/Cargo.toml
@@ -105,7 +97,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          TAG: ${{ needs.build-and-verify.outputs.tag_name }}
+          TAG: ${{ github.ref_name }}
         run: |
           gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1 || gh release create "$TAG" --repo "$REPO" --title "cxstatusline $TAG" --notes "Source release; the packed CLI and its checksum are attached." --verify-tag
           gh release upload "$TAG" --repo "$REPO" "${{ steps.tarball.outputs.path }}" release-tarball/SHA256SUMS --clobber

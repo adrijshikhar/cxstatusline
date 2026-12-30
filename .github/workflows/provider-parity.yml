@@ -68,8 +68,6 @@ jobs:
         run: bun test --max-concurrency=3 ./test/live/footer.live.ts
   binaries:
     uses: ./.github/workflows/native-package.yml
-    with:
-      ref: ${{ github.sha }}
   package:
     needs: binaries
     runs-on: macos-15
