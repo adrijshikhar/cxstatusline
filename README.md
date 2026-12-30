@@ -108,6 +108,8 @@ cxstatusline update
 cxstatusline revert
 ```
 
+To check for a newer version without installing it, run `cxstatusline update --check`. Both update commands need `curl` on your `PATH`.
+
 `cxstatusline update` updates the active footer for the current Codex home. After a manual upgrade or downgrade, run `cxstatusline install` in each home that should use that version. Older executables stay in place for other homes.
 
 `cxstatusline revert` removes the registration and restores your previous selection if cxstatusline is still selected. Your layout settings stay in place. Run it before `npm uninstall -g cxstatusline`.

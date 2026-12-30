@@ -1,5 +1,5 @@
 # Checks every day that our footer still works in the newest stock Codex CLI.
-# It downloads a published Codex from npm; nothing is compiled.
+# It builds the native provider and downloads stock Codex from npm.
 name: Native footer
 
 on:
