@@ -45,9 +45,9 @@ jobs:
         run: |
           set -eo pipefail
           bun run test/native/provider-oracle.ts > "$RUNNER_TEMP/cases.jsonl"
-          cargo run --locked --manifest-path rust/provider/Cargo.toml --example parity < "$RUNNER_TEMP/cases.jsonl" | grep -Fx '172 provider cases matched'
+          cargo run --locked --manifest-path rust/provider/Cargo.toml --example parity < "$RUNNER_TEMP/cases.jsonl"
           bun run test/native/render-oracle.ts > "$RUNNER_TEMP/cases.jsonl"
-          cargo run --locked --manifest-path rust/provider/Cargo.toml --example parity < "$RUNNER_TEMP/cases.jsonl" | grep -Fx '90 provider cases matched'
+          cargo run --locked --manifest-path rust/provider/Cargo.toml --example parity < "$RUNNER_TEMP/cases.jsonl"
       - run: bun run test/native/compare-providers.ts
       - if: runner.os == 'Windows'
         run: bun test ./test/live/windows-job.live.ts

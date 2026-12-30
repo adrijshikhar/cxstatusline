@@ -8,7 +8,10 @@ import { WIDGET_MANIFEST } from "../../src/utils/widget-manifest";
 
 const fixture = (name: string) => readFileSync(join(import.meta.dir, "../fixtures", name), "utf8");
 
+const names: string[] = [];
+
 function snapshotCase(name: string, snapshot: unknown, local: LocalFacts = {}) {
+  names.push(name);
   console.log(JSON.stringify({ kind: "snapshot", name, snapshot, local, expected: toPayload(snapshot, local) }));
 }
 
@@ -59,6 +62,7 @@ for (const primary of minutes) {
 
 function settingsCase(name: string, source: string) {
   const { settings, error } = parseSettings(source);
+  names.push(name);
   console.log(JSON.stringify({ kind: "settings", name, source, expected: error === null ? settings : null }));
 }
 
@@ -83,3 +87,10 @@ for (const options of [
 ]) {
   settingsCase(JSON.stringify(options), JSON.stringify(options));
 }
+
+// The trailer checks for missing, duplicated and truncated JSONL records.
+const catalog = WIDGET_MANIFEST.map(({ type, create }) => {
+  const widget = create();
+  return { id: type, color: widget.getDefaultColor(), label: widget.getLabelPrefix?.({ type, id: type }) ?? "" };
+});
+console.log(JSON.stringify({ kind: "end", names, catalog }));
