@@ -96,3 +96,7 @@ jobs:
         with:
           node-version: "26"
       - run: bun run check:package --all
+      - name: Verify standalone archives, Homebrew formula and isolated curl installation
+        run: |
+          bun run scripts/release-assets.ts "$RUNNER_TEMP/release"
+          bun run test/native/release-assets.ts "$RUNNER_TEMP/release"
