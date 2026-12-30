@@ -1,6 +1,5 @@
-// Model text is untrusted. Match terminal-sanitize followed by the plain widget
-// renderer: tabs become spaces and even allowed SGR loses its ESC byte.
-pub fn append_plain(out: &mut String, text: &str) {
+// A spacer can only originate in layout, never in a widget.
+pub fn sanitize(out: &mut String, text: &str, keep_sgr: bool, keep_flex: bool) {
     let mut chars = text.char_indices().peekable();
     while let Some((_, ch)) = chars.next() {
         let intro = match ch {
@@ -10,6 +9,10 @@ pub fn append_plain(out: &mut String, text: &str) {
             },
             '\u{9b}' => '[',
             '\u{90}' | '\u{98}' | '\u{9d}'..='\u{9f}' => ']',
+            '\x01' if keep_flex => {
+                out.push(ch);
+                continue;
+            }
             '\t' => {
                 out.push(' ');
                 continue;
@@ -30,6 +33,9 @@ pub fn append_plain(out: &mut String, text: &str) {
                         .bytes()
                         .all(|b| matches!(b, b'0'..=b'9' | b';' | b':'))
                     {
+                        if keep_sgr {
+                            out.push('\x1b');
+                        }
                         out.push('[');
                         out.push_str(codes);
                         out.push('m');

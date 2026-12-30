@@ -1,122 +1,86 @@
-use crate::{
-    background::{Background, Fact, Query},
-    snapshot,
-    text::append_plain,
-};
-use serde_json::{Value, json};
-use std::{
-    hash::{DefaultHasher, Hash, Hasher},
-    path::Path,
-};
-use unicode_segmentation::UnicodeSegmentation;
+//! A renderer only consumes supplied values. All process and filesystem access lives outside.
+mod format;
+mod speed;
+mod widgets;
 
-const TEXT_BYTES: usize = 16_384;
+use crate::{layout, snapshot};
+use serde_json::Value;
+use time::OffsetDateTime;
 
-fn tokens(size: f64) -> String {
-    if size >= 999_950.0 {
-        format!("{:.1}M", size / 1_000_000.0)
-    } else if size >= 1_000.0 {
-        format!("{:.1}k", size / 1_000.0)
-    } else {
-        size.to_string()
-    }
+#[derive(Default)]
+pub struct Renderer {
+    history: speed::History,
 }
 
-fn run(text: String, color: Option<&str>) -> Value {
-    let mut props = json!({"preserveWhitespace":true});
-    if let Some(color) = color {
-        props["color"] = json!(color);
-    }
-    json!({"type":"text","props":props,"children":[text]})
-}
-
-pub fn tree(snapshot: &Value, widgets: &[Value], facts: &mut Background) -> Value {
-    let payload = snapshot::payload(snapshot, &Value::Null);
-    let cwd = payload["session"]["cwd"].as_str().map(Path::new);
-    let mut hash = DefaultHasher::new();
-    snapshot.hash(&mut hash);
-    let revision = hash.finish();
-    let mut labels = vec![];
-    for widget in widgets {
-        let (text, color) = match widget["type"].as_str().unwrap_or_default() {
-            "model" => {
-                let Some(name) = payload["model"]["name"]
-                    .as_str()
-                    .filter(|name| !name.is_empty())
-                else {
-                    continue;
-                };
-                let short = name.split_once(" (").map_or(name, |(prefix, _)| prefix);
-                let mut label = String::from("Model: ");
-                append_plain(&mut label, short);
-                (label, "#008787")
-            }
-            "context-window" => {
-                let size = payload["usage"]["context_window"]
-                    .as_f64()
-                    .filter(|v| *v > 0.0)
-                    .unwrap_or(200_000.0);
-                (format!("Win: {}", tokens(size)), "#5f5f5f")
-            }
-            "git-branch" => {
-                let mut label = String::from("⎇ ");
-                match facts.get(cwd, Query::Branch, revision) {
-                    Some(Fact::Branch(branch)) => append_plain(&mut label, &branch),
-                    Some(Fact::Outside) => label.push_str("no git"),
-                    _ => continue,
-                }
-                (label, "#875f87")
-            }
-            "git-changes" => {
-                let count = match facts.get(cwd, Query::Changes, revision) {
-                    Some(Fact::Changes(a, d)) => format!("(+{a},-{d})"),
-                    Some(Fact::Outside) => "(no git)".to_owned(),
-                    _ => continue,
-                };
-                (count, "#d7af00")
-            }
-            _ => continue,
+impl Renderer {
+    pub fn draw(
+        &mut self,
+        settings: &Value,
+        snapshot: &Value,
+        facts: &Value,
+        clock: OffsetDateTime,
+    ) -> Value {
+        let payload = snapshot::payload(snapshot, &facts["local"]);
+        let now = (clock.unix_timestamp_nanos() / 1_000_000) as i64;
+        let rows = settings["lines"].as_array().expect("validated settings");
+        let track = rows
+            .iter()
+            .flat_map(|row| row.as_array().into_iter().flatten())
+            .any(|w| {
+                matches!(
+                    w["type"].as_str(),
+                    Some("input-speed" | "output-speed" | "total-speed")
+                )
+            });
+        let speed = if track {
+            self.history.record(&payload, now)
+        } else {
+            None
         };
-        labels.push((text, Some(color)));
+        let context = widgets::Context {
+            settings,
+            payload: &payload,
+            facts,
+            speed,
+            now,
+        };
+        let lines = rows
+            .iter()
+            .map(|row| {
+                row.as_array()
+                    .expect("validated row")
+                    .iter()
+                    .map(|w| context.widget(w))
+                    .collect()
+            })
+            .collect::<Vec<_>>();
+        layout::tree(
+            settings,
+            &lines,
+            facts["width"].as_u64().map(|n| n as usize),
+            payload["usage"]["context_used"].as_f64(),
+        )
     }
-    if labels.is_empty() {
-        labels.push(("codex".into(), None));
-    }
-    let runs = if labels.iter().map(|(s, _)| s.len()).sum::<usize>() > TEXT_BYTES {
-        let mut plain: String = labels.into_iter().map(|(s, _)| s).collect();
-        let end = plain
-            .grapheme_indices(true)
-            .take_while(|(i, _)| *i <= TEXT_BYTES - '…'.len_utf8())
-            .last()
-            .map_or(0, |(i, _)| i);
-        plain.truncate(end);
-        plain.push('…');
-        vec![run(plain, None)]
-    } else {
-        labels.into_iter().map(|(s, c)| run(s, c)).collect()
-    };
-    column(runs)
-}
-
-pub(crate) fn plain_tree(text: &str) -> Value {
-    column(vec![run(text.to_owned(), None)])
-}
-
-fn column(runs: Vec<Value>) -> Value {
-    let block = json!({"type": "text", "props": {"maxLines": 1}, "children": runs});
-    let row = json!({"type": "row", "props": {"gap": 0}, "children": [block]});
-    json!({"type": "col", "props": {"gap": 0}, "children": [row]})
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{background, render};
+    use serde_json::json;
+    fn draw(snapshot: &Value, items: &[Value], renderer: &mut Renderer) -> Value {
+        let settings = json!({"lines":[items],"colorLevel":2,"flexMode":"full"});
+        renderer.draw(
+            &settings,
+            snapshot,
+            &Value::Null,
+            OffsetDateTime::UNIX_EPOCH,
+        )
+    }
     fn run(model: Value) -> Value {
-        let tree = render::tree(
+        let tree = draw(
             &json!({"thread":{"model":model}}),
             &[json!({"type":"model"})],
-            &mut background::Background::default(),
+            &mut Renderer::default(),
         );
         tree["children"][0]["children"][0]["children"][0].clone()
     }
@@ -151,13 +115,40 @@ mod tests {
     }
 
     #[test]
+    fn missing_context_falls_back_to_totals_including_zero() {
+        let mut renderer = Renderer::default();
+        for (input, expected) in [(0, "Ctx: 0"), (2000, "Ctx: 2.5k")] {
+            let snapshot = json!({"thread":{"usage":{"total":{"total_input_tokens":input,"output_tokens":input / 4}}}});
+            let items = [
+                "context-length",
+                "context-bar",
+                "context-percentage",
+                "context-percentage-usable",
+            ]
+            .map(|kind| json!({"type":kind}));
+            let tree = draw(&snapshot, &items, &mut renderer);
+            let runs = &tree["children"][0]["children"][0]["children"];
+            assert_eq!(runs[0]["children"][0], expected);
+            let text = runs
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|r| r["children"][0].as_str().unwrap())
+                .collect::<String>();
+            for label in ["Context: [", "Ctx Used: ", "Ctx(u) Used: "] {
+                assert!(text.contains(label), "{text}");
+            }
+        }
+    }
+
+    #[test]
     fn context_and_model_are_fresh_across_threads() {
-        let mut facts = background::Background::default();
-        let draw = |id: usize, facts: &mut background::Background| {
+        let mut facts = Renderer::default();
+        let check = |id: usize, facts: &mut Renderer| {
             let name = format!("thread-{id}");
             let snapshot = json!({"thread":{"id":id.to_string(), "model":{"id":name},
             "usage":{"context":{"context_window_size":258400}}}});
-            let tree = render::tree(
+            let tree = draw(
                 &snapshot,
                 &[json!({"type":"model"}), json!({"type":"context-window"})],
                 facts,
@@ -170,8 +161,8 @@ mod tests {
             );
         };
         for i in 0..300 {
-            draw(i, &mut facts);
+            check(i, &mut facts);
         }
-        draw(0, &mut facts);
+        check(0, &mut facts);
     }
 }

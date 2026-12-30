@@ -1,0 +1,385 @@
+//! Widget layout and ANSI styling shared by footer rows.
+mod colors;
+mod gradient;
+mod powerline;
+use crate::{
+    text,
+    tree::{self, FLEX, sgr::parse_sgr},
+};
+use gradient::Gradient;
+use serde_json::Value;
+use unicode_segmentation::UnicodeSegmentation;
+use unicode_width::UnicodeWidthStr;
+
+pub struct Rendered {
+    pub text: String,
+    pub default_color: &'static str,
+    pub styled: bool,
+}
+
+pub fn color_code(color: &str, level: u64) -> String {
+    colors::code(color, level, false)
+}
+
+fn visible(text: &str) -> String {
+    parse_sgr(text).into_iter().map(|run| run.text).collect()
+}
+
+fn option(value: &Value) -> Option<&str> {
+    value.as_str().filter(|v| !v.is_empty() && *v != "none")
+}
+
+fn separator(raw: &str) -> String {
+    match raw {
+        "|" => " | ".into(),
+        "," => ", ".into(),
+        "-" => " - ".into(),
+        _ => raw.chars().filter(|c| !c.is_control()).collect(),
+    }
+}
+
+struct Element<'a> {
+    item: &'a Value,
+    text: String,
+    color: &'a str,
+    styled: bool,
+    merge: bool,
+}
+
+impl Element<'_> {
+    fn flex(&self) -> bool {
+        self.item["type"] == "flex-separator"
+    }
+    fn separator(&self) -> bool {
+        self.item["type"] == "separator"
+    }
+    fn merged(&self) -> bool {
+        self.merge
+    }
+}
+
+fn prepare<'a>(settings: &'a Value, lines: &'a [Vec<Rendered>]) -> Vec<Vec<Element<'a>>> {
+    lines
+        .iter()
+        .enumerate()
+        .map(|(i, line)| {
+            let mut elements: Vec<Element> = vec![];
+            let mut skipped = false;
+            let mut suppress_run = false;
+            for (j, widget) in line.iter().enumerate() {
+                let item = &settings["lines"][i][j];
+                let mut text = String::new();
+                let mut color = item["color"].as_str().unwrap_or(widget.default_color);
+                match item["type"].as_str() {
+                    Some("separator") => {
+                        // Adjacent separators are intentional. Across hidden widgets only the
+                        // first visible run wins, unless it is entirely spacing.
+                        if skipped {
+                            suppress_run = elements
+                                .iter()
+                                .rev()
+                                .take_while(|e| e.separator())
+                                .any(|e| !e.text.trim().is_empty())
+                                || elements.last().is_some_and(Element::merged);
+                            if !suppress_run {
+                                while elements.last().is_some_and(Element::separator) {
+                                    elements.pop();
+                                }
+                            }
+                        }
+                        skipped = false;
+                        if suppress_run || elements.last().is_none_or(Element::flex) {
+                            continue;
+                        }
+                        text = separator(
+                            item["character"]
+                                .as_str()
+                                .or(settings["defaultSeparator"].as_str())
+                                .unwrap_or("|"),
+                        );
+                        color = item["color"].as_str().unwrap_or("brightBlack");
+                    }
+                    Some("flex-separator") => text.push(FLEX),
+                    _ => {
+                        text::sanitize(&mut text, &widget.text, widget.styled, false);
+                        if text.is_empty() {
+                            skipped = true;
+                            if item["merge"] != true
+                                && item["merge"] != "no-padding"
+                                && let Some(last) = elements.last_mut()
+                            {
+                                last.merge = false;
+                            }
+                            continue;
+                        }
+                    }
+                }
+                skipped = false;
+                suppress_run = false;
+                elements.push(Element {
+                    item,
+                    text,
+                    color,
+                    styled: widget.styled,
+                    merge: item["merge"] == true || item["merge"] == "no-padding",
+                });
+            }
+            while elements.last().is_some_and(Element::separator) {
+                elements.pop();
+            }
+            elements
+        })
+        .collect()
+}
+
+fn paint(text: &str, style: &Value, fg: &str, bg: &str, level: u64, settings: &Value) -> String {
+    if level == 0 {
+        return visible(text);
+    }
+    let mut out = String::new();
+    if style["bold"] == true || settings["globalBold"] == true {
+        out.push_str("\x1b[1m")
+    }
+    if style["dim"] == true {
+        out.push_str("\x1b[2m")
+    }
+    out.push_str(&colors::code(bg, level, true));
+    if let Some(gradient) = Gradient::parse(fg, level) {
+        out.push_str(&gradient.widget(text));
+    } else {
+        out.push_str(&color_code(fg, level));
+        out.push_str(text);
+    }
+    out.push_str("\x1b[0m");
+    out
+}
+
+fn standard(settings: &Value, row: &[Element], level: u64) -> String {
+    let padding: String = settings["defaultPadding"]
+        .as_str()
+        .unwrap_or("")
+        .chars()
+        .filter(|c| !c.is_control())
+        .collect();
+    let side = &settings["defaultPaddingSide"];
+    let sep = separator(settings["defaultSeparator"].as_str().unwrap_or(""));
+    let foreground =
+        option(&settings["overrideForegroundColor"]).filter(|s| !s.starts_with("gradient:"));
+    let background = option(&settings["overrideBackgroundColor"]);
+    let mut out = String::new();
+    for (i, e) in row.iter().enumerate() {
+        if e.flex() {
+            out.push(FLEX);
+            continue;
+        }
+        let prev = i.checked_sub(1).map(|n| &row[n]).filter(|p| !p.flex());
+        let next = row.get(i + 1).filter(|n| !n.flex() && !n.separator());
+        let inherit = prev.filter(|_| settings["inheritSeparatorColors"] == true);
+        if prev.is_some_and(|p| !p.merged()) && !sep.is_empty() {
+            let style = inherit.map_or(&Value::Null, |p| p.item);
+            out.push_str(&paint(
+                &sep,
+                style,
+                foreground.or(inherit.map(|p| p.color)).unwrap_or(""),
+                background
+                    .or(style["backgroundColor"].as_str())
+                    .unwrap_or(""),
+                level,
+                settings,
+            ));
+        }
+        let style =
+            if e.separator() && e.item["color"].is_null() && e.item["backgroundColor"].is_null() {
+                inherit.unwrap_or(e)
+            } else {
+                e
+            };
+        let bg = background
+            .or(style.item["backgroundColor"].as_str())
+            .unwrap_or("");
+        let styled = e.styled && foreground.is_none();
+        let fg = if styled {
+            ""
+        } else {
+            foreground.unwrap_or(style.color)
+        };
+        let pad = if e.separator() || padding.is_empty() {
+            String::new()
+        } else {
+            paint(
+                &padding,
+                &Value::Null,
+                foreground.unwrap_or(""),
+                bg,
+                level,
+                settings,
+            )
+        };
+        if side != "right" && !prev.is_some_and(|p| p.item["merge"] == "no-padding") {
+            out.push_str(&pad)
+        }
+        let clean;
+        let text = if e.styled && !styled {
+            clean = visible(&e.text);
+            clean.as_str()
+        } else {
+            &e.text
+        };
+        out.push_str(&paint(text, style.item, fg, bg, level, settings));
+        if side != "left" && !(e.item["merge"] == "no-padding" && next.is_some()) {
+            out.push_str(&pad)
+        }
+    }
+    out
+}
+
+/// Measure graphemes before walking the ANSI bytes so a color change cannot split a cluster.
+fn fit(input: String, width: usize, expand: bool) -> String {
+    let plain = visible(&input);
+    let columns = plain.replace(FLEX, "").width();
+    if columns <= width {
+        let gaps = plain.matches(FLEX).count();
+        if expand && gaps > 0 {
+            let extra = width - columns;
+            let mut text = String::new();
+            for (i, part) in input.split(FLEX).enumerate() {
+                if i != 0 {
+                    text.push_str(&" ".repeat(extra / gaps + usize::from(i <= extra % gaps)));
+                }
+                text.push_str(part);
+            }
+            return text;
+        }
+        return input;
+    }
+    if width <= 3 {
+        return ".".repeat(width);
+    }
+    let mut budget = width - 3;
+    let mut keep = 0;
+    for g in plain.graphemes(true) {
+        let size = if g == "\x01" { 0 } else { g.width() };
+        if size > budget {
+            break;
+        }
+        budget -= size;
+        keep += g.len();
+    }
+    let mut out = String::new();
+    for (i, part) in input.split("\x1b[").enumerate() {
+        let text = if i == 0 {
+            part
+        } else if let Some((params, text)) = part.split_once('m') {
+            out.push_str("\x1b[");
+            out.push_str(params);
+            out.push('m');
+            text
+        } else {
+            continue;
+        };
+        out.push_str(&text[..keep.min(text.len())]);
+        if keep < text.len() {
+            break;
+        }
+        keep -= text.len();
+    }
+    if expand {
+        out.retain(|ch| ch != FLEX)
+    }
+    out.push_str("...");
+    out
+}
+
+pub fn tree(
+    settings: &Value,
+    lines: &[Vec<Rendered>],
+    width: Option<usize>,
+    context_used: Option<f64>,
+) -> Value {
+    let level = settings["colorLevel"].as_u64().unwrap_or(2);
+    let elements = prepare(settings, lines);
+    let mut rows = vec![];
+    let powerline = settings["powerline"]["enabled"] == true;
+    let output = if powerline {
+        powerline::lines(settings, &elements, level)
+    } else {
+        elements
+            .iter()
+            .map(|row| standard(settings, row, level))
+            .collect()
+    };
+    let gradient = Gradient::parse(
+        settings["overrideForegroundColor"].as_str().unwrap_or(""),
+        level,
+    );
+    let mode = &settings["flexMode"];
+    let compact = mode == "full-minus-40"
+        || (mode == "full-until-compact"
+            && context_used.unwrap_or(0.0)
+                >= settings["compactThreshold"].as_f64().unwrap_or(60.0) / 100.0);
+    for mut text in output {
+        if let Some(cols) = width.filter(|cols| *cols > 0) {
+            text = fit(
+                text,
+                cols.saturating_sub(if compact { 40 } else { 6 }),
+                mode != "full",
+            );
+        }
+        if !powerline && let Some(gradient) = &gradient {
+            let width = visible(&text).width();
+            text = gradient.line(&text, &mut 0, width);
+        }
+        if !visible(&text).replace(FLEX, "").trim().is_empty() {
+            rows.push(text)
+        }
+    }
+    if rows.is_empty() {
+        rows.push("codex".into())
+    }
+    tree::to_tree(&rows)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn draw(chars: &[&str]) -> String {
+        let mut items = vec![];
+        let mut line = vec![];
+        for &ch in chars {
+            let separator = matches!(ch, " " | "•" | "|");
+            items.push(if separator {
+                json!({"type":"separator","character":ch})
+            } else {
+                json!({"type":"custom-text"})
+            });
+            line.push(Rendered {
+                text: if separator { "".into() } else { ch.into() },
+                default_color: "cyan",
+                styled: false,
+            });
+        }
+        let settings = json!({"lines":[items]});
+        visible(&standard(&settings, &prepare(&settings, &[line])[0], 2))
+    }
+
+    #[test]
+    fn intentional_separator_runs_and_hidden_widgets() {
+        assert_eq!(draw(&["A", "|", "|", "B"]), "A |  | B");
+        assert_eq!(draw(&["A", " ", "•", " ", "B"]), "A • B");
+        assert_eq!(draw(&["A", " ", "•", " ", "", "|", "C"]), "A • C");
+        assert_eq!(draw(&["A", " ", " ", "", " ", "|", "C"]), "A  | C");
+        assert_eq!(draw(&["", "|", "A", "|", "", "|", "B", "|", ""]), "A | B");
+    }
+
+    #[test]
+    fn width_counts_graphemes_and_distributes_remaining_space() {
+        assert_eq!(fit("x\x01y\x01z".into(), 8, true), "x   y  z");
+        assert_eq!(
+            visible(&fit("🤝e\x1b[31m\u{301}abcd".into(), 6, false)),
+            "🤝e\u{301}..."
+        );
+        assert_eq!(fit("hello".into(), 2, true), "..");
+    }
+}

@@ -1,5 +1,5 @@
 //! Read-only settings. An incomplete save must not replace a working layout.
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::{env, fs, path::PathBuf, time::SystemTime};
 
 mod schema;
@@ -52,29 +52,10 @@ impl Settings {
     }
 }
 
-// Only model and the four-widget prototype have renderers so far.
-pub(crate) fn prototype_line(settings: &Value) -> &[Value] {
-    static MODEL: std::sync::LazyLock<Value> =
-        std::sync::LazyLock::new(|| json!({"id":"model","type":"model"}));
-    let lines = settings["lines"].as_array().unwrap();
-    if let [row] = lines.as_slice()
-        && let Some(items) = row.as_array()
-        && items.iter().all(|item| {
-            matches!(
-                item["type"].as_str(),
-                Some("model" | "context-window" | "git-branch" | "git-changes")
-            )
-        })
-    {
-        items
-    } else {
-        std::slice::from_ref(&MODEL)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn partial_edit_preserves_the_last_good_layout_until_replaced() {
