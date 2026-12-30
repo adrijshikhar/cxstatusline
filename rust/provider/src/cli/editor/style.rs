@@ -210,7 +210,7 @@ impl Editor {
                     out,
                     items
                         .iter()
-                        .map(|(_, w)| widgets::name(w["type"].as_str().unwrap()).to_string())
+                        .map(|(_, w)| widgets::kind(w).name().to_string())
                         .collect(),
                     self.index,
                     height,

@@ -3,6 +3,7 @@ use crate::{
     git::{self, Query},
     render::Renderer,
     settings, text,
+    widgets::{self, Kind},
 };
 use serde_json::{Value, json};
 use std::{
@@ -72,14 +73,7 @@ fn format(input: &str) -> Result<String, String> {
     let home = home().map_err(|e| format!("unexpected error: Error: {e}"))?;
     let dir = crate::absolute_env("XDG_CONFIG_HOME").unwrap_or_else(|| home.join(".config"));
     let settings = load(&dir.join("cxstatusline/settings.json"));
-    let needs = |kind: &str| {
-        settings["lines"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .flat_map(|r| r.as_array().unwrap())
-            .any(|w| w["type"] == kind)
-    };
+    let needs = widgets::needs(&settings);
     let mut facts = json!({"width":width(),"git":{"branch":payload["git"]["branch"],"changes":payload["git"]["changes"]}});
     let session = &payload["session"];
     if let Some(cwd) = session["cwd"]
@@ -95,23 +89,23 @@ fn format(input: &str) -> Result<String, String> {
                 Instant::now() + Duration::from_secs(1),
             )
         };
-        if needs("git-branch") && facts["git"]["branch"].is_null() {
+        if needs(Kind::GitBranch) && facts["git"]["branch"].is_null() {
             facts["git"]["branch"] = lookup(Query::Branch).unwrap_or_default();
         }
-        if needs("git-changes")
+        if needs(Kind::GitChanges)
             && let Some(counts) = lookup(Query::Changes).filter(|c| !c.is_null())
         {
             facts["git"]["changes"] = counts;
         }
     }
-    if needs("free-memory") {
+    if needs(Kind::FreeMemory) {
         facts["memory"] = crate::memory::sample(
             &AtomicBool::new(false),
             Instant::now() + Duration::from_secs(5),
         )
         .unwrap_or_default();
     }
-    if needs("custom-command") {
+    if needs(Kind::CustomCommand) {
         let mut raw = serde_json::from_str::<Value>(input).unwrap_or_else(|_| payload.clone());
         if facts["width"].is_number() {
             raw["terminal_width"] = facts["width"].clone();

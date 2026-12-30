@@ -1,7 +1,9 @@
 use crate::{
     background::Background,
     git::{self, Query},
-    memory, process, snapshot, width,
+    memory, process, snapshot,
+    widgets::{self, Kind},
+    width,
 };
 use serde_json::{Value, json};
 use std::{collections::HashMap, process::Command, time::Duration};
@@ -42,24 +44,19 @@ impl Live {
             .filter(|p| p.is_absolute());
         let id = thread["id"].as_str().unwrap_or("unknown");
         let mut facts = json!({"local":{"startedAt":self.started(id,now)},"git":{},"commands":{}});
-        let items = settings["lines"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .flat_map(|row| row.as_array().unwrap());
-        let needs = |name: &str| items.clone().any(|item| item["type"] == name);
-        let commands = needs("custom-command");
-        if needs("free-memory") {
+        let needs = widgets::needs(settings);
+        let commands = needs(Kind::CustomCommand);
+        if needs(Kind::FreeMemory) {
             facts["memory"] = memory::read(&mut self.bg).unwrap_or_default();
         }
-        if needs("terminal-width") || settings["flexMode"] != "full" {
+        if needs(Kind::TerminalWidth) || settings["flexMode"] != "full" {
             facts["width"] = json!(width::read(&mut self.bg, cwd));
         }
         let Some(cwd) = cwd else {
             facts["git"] = json!({"branch":null,"changes":null});
             return facts;
         };
-        if (needs("git-root-dir") || commands)
+        if (needs(Kind::GitRootDir) || commands)
             && let Some(root) = cwd.ancestors().find(|p| p.join(".git").exists())
         {
             facts["local"]["projectRoot"] = json!(root);
@@ -76,7 +73,7 @@ impl Live {
                 move |stop, deadline| git::lookup(&folder, kind, stop, deadline),
             )
         };
-        if needs("git-changes")
+        if needs(Kind::GitChanges)
             && let Some(changes) = query(Query::Changes)
         {
             facts["git"]["changes"] = changes;
@@ -84,10 +81,10 @@ impl Live {
         if commands && let Some(changes) = query(Query::Committed) {
             facts["local"]["changes"] = changes;
         }
-        if (commands || needs("git-branch") || needs("git-review"))
+        if (commands || needs(Kind::GitBranch) || needs(Kind::GitReview))
             && let Some(branch) = query(Query::Branch)
         {
-            if (commands || needs("git-review"))
+            if (commands || needs(Kind::GitReview))
                 && let Some(name) = branch.as_str()
             {
                 facts["local"]["branch"] = branch.clone();
@@ -111,17 +108,11 @@ impl Live {
             }
             let input = payload.to_string();
             let mut answers = HashMap::new();
-            for item in items.filter(|item| item["type"] == "custom-command") {
-                let Some(cmd) = item["commandPath"].as_str().filter(|s| !s.is_empty()) else {
-                    continue;
-                };
-                let Some(widget) = item["id"].as_str() else {
-                    continue;
-                };
+            for item in widgets::commands(settings) {
+                let cmd = item.command;
+                let widget = item.id;
                 let answer = answers.entry(cmd).or_insert_with(|| {
-                    let refresh = item["refreshMs"]
-                        .as_u64()
-                        .map(|ms| ms.clamp(1000, 86_400_000));
+                    let refresh = item.refresh_ms.map(|ms| ms.clamp(1000, 86_400_000));
                     let ttl = Duration::from_millis(refresh.unwrap_or(60_000));
                     let folder = cwd.to_owned();
                     let script = cmd.to_owned();

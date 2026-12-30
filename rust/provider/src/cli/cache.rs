@@ -190,30 +190,16 @@ fn cached(command: &str, cwd: &str, input: &str, refresh: u64) -> Option<Value> 
 pub(super) fn answers(settings: &Value, cwd: &str, input: &str) -> Value {
     let mut budget = Duration::from_millis(600);
     let mut results = json!({});
-    for item in settings["lines"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .flat_map(|row| row.as_array().unwrap())
-        .filter(|w| w["type"] == "custom-command")
-    {
-        let Some(cmd) = item["commandPath"].as_str().filter(|s| !s.is_empty()) else {
-            continue;
-        };
-        let Some(id) = item["id"].as_str() else {
-            continue;
-        };
-        if let Some(answer) = item["refreshMs"]
-            .as_u64()
-            .and_then(|ms| cached(cmd, cwd, input, ms))
-        {
+    for item in crate::widgets::commands(settings) {
+        let cmd = item.command;
+        let id = item.id;
+        if let Some(answer) = item.refresh_ms.and_then(|ms| cached(cmd, cwd, input, ms)) {
             results[id] = answer;
         } else if budget.is_zero() {
             results[id] = json!({"errorCode":"BUDGET"});
         } else {
             let timeout =
-                Duration::from_millis(item["timeout"].as_u64().unwrap_or(300).clamp(50, 600))
-                    .min(budget);
+                Duration::from_millis(item.timeout_ms.unwrap_or(300).clamp(50, 600)).min(budget);
             let start = Instant::now();
             results[id] = run(cmd, cwd, input, timeout);
             budget = budget.saturating_sub(start.elapsed().min(timeout));

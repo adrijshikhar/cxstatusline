@@ -1,19 +1,87 @@
 use super::*;
-use widgets::MANIFEST;
+use crate::widgets::{Action, Condition, Kind};
+use Action::*;
+
+impl Action {
+    fn binding(self) -> (char, &'static str) {
+        match self {
+            Label => ('e', "(e)dit label…"),
+            Text => ('e', "(e)dit text"),
+            Symbol => ('e', "(e)dit symbol"),
+            Command => ('e', "(e)dit cmd"),
+            Action::Hide(_) => ('h', "(h)ide…"),
+            Precision => ('.', "(.) precision"),
+            Brackets => ('b', "(b)rackets"),
+            LevelColors => ('l', "(l)evel colors"),
+            Fish => ('f', "(f)ish style"),
+            Width => ('w', "(w)idth"),
+            Glyph | ChangeSymbols => ('g', "(g)lyph"),
+            LinkIde => ('l', "IDE (l)ink"),
+            Progress => ('p', "(p)rogress toggle"),
+            Inverse => ('u', "(u)sed/remaining"),
+            CacheScope => ('t', "(t)urn/session"),
+            Window => ('w', "(w)indow"),
+            Remaining => ('u', "(u) show remaining"),
+            Cursor => ('t', "(t)ime cursor"),
+            CompactTime => ('s', "(s)hort time"),
+            Timestamp => ('t', "(t)imestamp"),
+            Hours => ('o', "(o)nly hours"),
+            InvertFill => ('v', "in(v)ert fill"),
+            Hour12 => ('f', "(f) 12 hours"),
+            Weekday => ('w', "(w)eekday"),
+            Zone => ('z', "(z)one"),
+            Locale => ('l', "(l)ocale"),
+            Home => ('h', "(h)ome ~"),
+            Segments => ('s', "(s)egments"),
+            Link => ('l', "(l)ink mode"),
+            SandboxFormat => ('f', "(f)ormat"),
+            NerdFont => ('n', "(n)erd font"),
+            Refresh => ('f', "re(f)resh"),
+            Preserve => ('p', "(p)reserve colors"),
+        }
+    }
+}
+
+pub(super) fn hints(out: &mut Vec<String>, common: &str, kind: Kind, meta: &Value) {
+    let mut keys = Vec::new();
+    let mut absolute = Vec::new();
+    let mut display = Vec::new();
+    for &action in kind.actions() {
+        let hint = action.binding().1;
+        match action {
+            Hour12 | Weekday | Zone | Locale => absolute.push(hint),
+            Cursor | InvertFill => display.push(hint),
+            _ => keys.push(hint),
+        }
+    }
+    out.push(format!("{common}, {}", keys.join(", ")));
+    if !absolute.is_empty() && meta["absolute"] == "true" {
+        out.push(absolute.join("   "));
+    }
+    if !display.is_empty() && !meta["display"].is_null() {
+        out.push(display.join("   "));
+    }
+}
+
+fn edit(field: Field, value: &Value, default: &str) -> Prompt {
+    let mut prompt = Prompt::new(field, value.as_str().unwrap_or(default).into());
+    prompt.default = default.into();
+    prompt
+}
 const SYMBOLS: [(&str, &str, &str); 2] = [
     ("symbolInsertions", "Insertions", "+"),
     ("symbolDeletions", "Deletions", "-"),
 ];
-fn display_modes(kind: &str) -> &'static [&'static str] {
+fn display_modes(kind: Kind) -> &'static [&'static str] {
     match kind {
-        "context-bar" => &[
+        Kind::ContextBar => &[
             "progress-short",
             "progress",
             "slider",
             "slider-only",
             "line",
         ],
-        "context-percentage" | "context-percentage-usable" => &["", "slider", "slider-only"],
+        Kind::ContextPercentage | Kind::ContextPercentageUsable => &["", "slider", "slider-only"],
         _ => &[
             "time",
             "progress",
@@ -24,7 +92,7 @@ fn display_modes(kind: &str) -> &'static [&'static str] {
         ],
     }
 }
-pub(super) fn description(kind: &str, w: &Value) -> Vec<String> {
+pub(super) fn description(kind: Kind, w: &Value) -> Vec<String> {
     let m = &w["metadata"];
     let mut labels = Vec::new();
     let flag = |k: &str| m[k] == "true";
@@ -38,7 +106,7 @@ pub(super) fn description(kind: &str, w: &Value) -> Vec<String> {
     if flag("levelColors") {
         add("level colors");
     }
-    if kind == "sandbox-status" {
+    if kind == Kind::SandboxStatus {
         add(m["format"].as_str().unwrap_or("glyph"));
         if flag("nerdFont") {
             add("nerd font");
@@ -75,7 +143,7 @@ pub(super) fn description(kind: &str, w: &Value) -> Vec<String> {
         "line" => add("line bar"),
         _ => (),
     }
-    if kind.ends_with("-usage") {
+    if kind.actions().contains(&Remaining) {
         add(if flag("invert") { "remaining" } else { "used" });
     } else if flag("invert") {
         add("inverted");
@@ -99,7 +167,7 @@ pub(super) fn description(kind: &str, w: &Value) -> Vec<String> {
     if let Some(t) = m["locale"].as_str() {
         add(&format!("locale: {t}"));
     }
-    if kind.ends_with("-speed") {
+    if kind.is_speed() {
         match m["windowSeconds"].as_str().unwrap_or("0") {
             "0" => add("session avg"),
             s => add(&format!("{s}s window")),
@@ -115,7 +183,7 @@ pub(super) fn description(kind: &str, w: &Value) -> Vec<String> {
     if let Some(s) = m["hide"].as_str() {
         parts.push(format!("hide: {s}"));
     }
-    if kind.ends_with("-speed") && parts.len() > 1 {
+    if kind.is_speed() && parts.len() > 1 {
         return vec![parts.join(") (")];
     }
     parts
@@ -137,18 +205,22 @@ impl Editor {
         let next = modes[(i + 1) % modes.len()];
         self.metadata(k, (!next.is_empty()).then_some(next));
     }
-    pub(super) fn shortcut(&mut self, kind: &str, ch: char) {
+    pub(super) fn shortcut(&mut self, kind: Kind, ch: char) {
         let meta = &self.item()["metadata"];
-        let timer = kind.ends_with("-timer");
-        let usage = kind.ends_with("-usage");
-        let cwd = kind == "current-working-dir";
-        let keys = MANIFEST[kind]["keys"].as_str().unwrap_or_default();
-        match ch {
-            'h' if cwd => {
+        let Some(action) = kind.actions().iter().copied().find(|a| a.binding().0 == ch) else {
+            return;
+        };
+        let timer = kind.actions().contains(&Timestamp);
+        match action {
+            Label => self.prompt = Some(edit(Field::Label, &meta["label"], kind.label())),
+            Text => self.prompt = Some(edit(Field::Text, &self.item()["customText"], "")),
+            Symbol => self.prompt = Some(edit(Field::Symbol, &self.item()["customSymbol"], "")),
+            Command => self.prompt = Some(edit(Field::Command, &self.item()["commandPath"], "")),
+            Home => {
                 self.metadata("fishStyle", None);
                 self.flag("abbreviateHome", false);
             }
-            'h' if MANIFEST[kind]["hide"].is_array() => {
+            Action::Hide(_) => {
                 self.picker.values = meta["hide"]
                     .as_str()
                     .unwrap_or_default()
@@ -158,48 +230,39 @@ impl Editor {
                     .collect();
                 self.go(Page::Hide);
             }
-            'b' if kind == "thinking-effort" => {
-                self.cycle("brackets", &["", "()", "[]", "{}", "<>"])
-            }
-            'l' if kind == "thinking-effort" => self.flag("levelColors", false),
-            'f' if cwd || kind == "git-branch" => {
+            Brackets => self.cycle("brackets", &["", "()", "[]", "{}", "<>"]),
+            LevelColors => self.flag("levelColors", false),
+            Fish => {
                 self.metadata("abbreviateHome", None);
                 self.metadata("segments", None);
                 self.flag("fishStyle", false);
             }
-            'l' if cwd => self.cycle("linkTo", &["", "file", "vscode", "cursor", "zed"]),
-            'l' if kind == "git-root-dir" => {
-                self.cycle("linkToIDE", &["", "vscode", "cursor", "zed"])
+            Link => self.cycle("linkTo", &["", "file", "vscode", "cursor", "zed"]),
+            LinkIde => self.cycle("linkToIDE", &["", "vscode", "cursor", "zed"]),
+            Glyph => {
+                let default = if kind == Kind::GitBranch { "⎇" } else { "" };
+                self.prompt = Some(edit(Field::Glyph, &self.item()["character"], default));
             }
-            'g' if cwd || kind == "git-branch" => {
-                let default = if cwd { "" } else { "⎇" };
-                let mut prompt = Prompt::new(
-                    Field::Glyph,
-                    self.item()["character"].as_str().unwrap_or(default).into(),
-                );
-                prompt.default = default.into();
-                self.prompt = Some(prompt);
-            }
-            'g' if kind == "git-changes" => {
+            ChangeSymbols => {
                 self.picker.values = SYMBOLS
                     .iter()
                     .map(|p| meta[p.0].as_str().unwrap_or(p.2).into())
                     .collect();
                 self.go(Page::Symbols)
             }
-            's' if cwd => {
+            Segments => {
                 self.prompt = Some(Prompt::new(
                     Field::Segments,
                     meta["segments"].as_str().unwrap_or_default().into(),
                 ))
             }
-            'w' if kind.ends_with("-speed") => {
+            Window => {
                 self.prompt = Some(Prompt::new(
                     Field::Window,
                     meta["windowSeconds"].as_str().unwrap_or("0").into(),
                 ))
             }
-            'w' if keys.contains("(w)idth") => {
+            Width => {
                 self.prompt = Some(Prompt::new(
                     Field::Max,
                     self.item()["maxWidth"]
@@ -208,7 +271,7 @@ impl Editor {
                         .unwrap_or_default(),
                 ))
             }
-            'f' if kind == "custom-command" => {
+            Refresh => {
                 self.prompt = Some(Prompt::new(
                     Field::Refresh,
                     self.item()["refreshMs"]
@@ -217,10 +280,10 @@ impl Editor {
                         .unwrap_or_default(),
                 ))
             }
-            'p' if kind == "custom-command" => toggle(self.item_mut(), "preserveColors"),
-            'f' if kind == "sandbox-status" => self.cycle("format", &["glyph", "text", "word"]),
-            'n' if kind == "sandbox-status" => self.flag("nerdFont", false),
-            'p' if keys.contains("(p)") => {
+            Preserve => toggle(self.item_mut(), "preserveColors"),
+            SandboxFormat => self.cycle("format", &["glyph", "text", "word"]),
+            NerdFont => self.flag("nerdFont", false),
+            Progress => {
                 self.cycle("display", display_modes(kind));
                 if self.item()["metadata"]["display"] == "time" {
                     self.metadata("cursor", None);
@@ -235,20 +298,20 @@ impl Editor {
                     }
                 }
             }
-            'u' if kind.starts_with("context-percentage") => self.flag("inverse", false),
-            'u' if usage => self.flag("invert", true),
-            't' if usage && !meta["display"].is_null() && meta["display"] != "time" => {
+            Inverse => self.flag("inverse", false),
+            Remaining => self.flag("invert", true),
+            Cursor if !meta["display"].is_null() && meta["display"] != "time" => {
                 self.flag("cursor", true)
             }
-            't' if kind == "cache-hit-rate" => self.flag("cacheScopeSession", false),
-            'v' if timer => self.flag("invert", true),
-            's' if timer => self.flag("compact", true),
-            'o' if timer => self.flag("hours", true),
-            't' if timer => self.flag("absolute", true),
-            'f' if timer && meta["absolute"] == "true" => self.flag("hour12", true),
-            'w' if timer && meta["absolute"] == "true" => self.flag("weekday", true),
-            'z' | 'l' if timer && meta["absolute"] == "true" => {
-                let locale = ch == 'l';
+            CacheScope => self.flag("cacheScopeSession", false),
+            InvertFill => self.flag("invert", true),
+            CompactTime => self.flag("compact", true),
+            Hours => self.flag("hours", true),
+            Timestamp => self.flag("absolute", true),
+            Hour12 if meta["absolute"] == "true" => self.flag("hour12", true),
+            Weekday if meta["absolute"] == "true" => self.flag("weekday", true),
+            Zone | Locale if meta["absolute"] == "true" => {
+                let locale = action == Locale;
                 let current = meta[if locale { "locale" } else { "timezone" }]
                     .as_str()
                     .unwrap_or_default()
@@ -261,10 +324,10 @@ impl Editor {
                     .position(|p| p.0 == current)
                     .unwrap_or_default();
             }
-            '.' if keys.contains("(.)") => {
+            Precision => {
                 let w = self.item_mut();
                 match w["numberFormat"]["style"].as_str() {
-                    Some("compact") if !kind.ends_with("-speed") => {
+                    Some("compact") if !kind.is_speed() => {
                         w["numberFormat"]["style"] = "whole".into()
                     }
                     Some("compact" | "whole") => {
@@ -273,7 +336,7 @@ impl Editor {
                     _ => w["numberFormat"]["style"] = "compact".into(),
                 }
             }
-            _ => (),
+            Cursor | Hour12 | Weekday | Zone | Locale => (),
         }
     }
 }
@@ -302,10 +365,15 @@ impl Editor {
                 .collect()
         }
     }
-    fn conditions(&self) -> &[Value] {
-        MANIFEST[self.item()["type"].as_str().unwrap()]["hide"]
-            .as_array()
-            .unwrap()
+    fn conditions(&self) -> &'static [Condition] {
+        widgets::kind(self.item())
+            .actions()
+            .iter()
+            .find_map(|a| match a {
+                Action::Hide(c) => Some(*c),
+                _ => None,
+            })
+            .unwrap_or_default()
     }
     pub(super) fn modifier_frame(&self, out: &mut Vec<String>, height: u16) {
         match self.page {
@@ -315,12 +383,12 @@ impl Editor {
                     .conditions()
                     .iter()
                     .map(|v| {
-                        let mark = if self.picker.values.iter().any(|key| v["key"] == *key) {
+                        let mark = if self.picker.values.iter().any(|key| v.key == key) {
                             "x"
                         } else {
                             " "
                         };
-                        format!("[{mark}] {}", v["label"].as_str().unwrap())
+                        format!("[{mark}] {}", v.label)
                     })
                     .collect();
                 self.list(out, labels, self.index, height);
@@ -383,7 +451,7 @@ impl Editor {
                         step(&mut self.index, n, key == Key::Down);
                     }
                     Key::Char(' ') => {
-                        let name = conditions[i]["key"].as_str().unwrap().to_owned();
+                        let name = conditions[i].key.to_owned();
                         if self.picker.values.contains(&name) {
                             self.picker.values.retain(|s| s != &name);
                         } else {
@@ -442,6 +510,19 @@ impl Editor {
                 }
                 _ => (),
             },
+        }
+    }
+}
+
+#[test]
+fn advertised_shortcuts_are_unambiguous() {
+    for &kind in Kind::ALL {
+        let mut reserved = "aidkcrmx ".to_owned();
+        for &action in kind.actions() {
+            let (key, label) = action.binding();
+            assert!(!reserved.contains(key), "{kind:?}: duplicate {key}");
+            assert!(label.contains(&format!("({key})")), "{kind:?}: {label}");
+            reserved.push(key);
         }
     }
 }

@@ -1,46 +1,7 @@
 //! The accepted keys, defaults and migrations mirror src/types/Settings.ts.
 //! Keep the normalized JSON shape available to both renderer and editor.
+use crate::widgets::Kind;
 use serde_json::{Value, json};
-
-const WIDGETS: &[&str] = &[
-    "separator",
-    "flex-separator",
-    "model",
-    "thinking-effort",
-    "git-branch",
-    "git-changes",
-    "git-review",
-    "git-root-dir",
-    "context-bar",
-    "context-length",
-    "context-window",
-    "context-percentage",
-    "context-percentage-usable",
-    "tokens-input",
-    "tokens-output",
-    "tokens-cached",
-    "tokens-total",
-    "cache-hit-rate",
-    "input-speed",
-    "output-speed",
-    "total-speed",
-    "five-hour-usage",
-    "five-hour-reset-timer",
-    "weekly-usage",
-    "weekly-reset-timer",
-    "session-clock",
-    "session-name",
-    "claude-session-id",
-    "codex-session-id",
-    "version",
-    "current-working-dir",
-    "sandbox-status",
-    "terminal-width",
-    "free-memory",
-    "custom-text",
-    "custom-symbol",
-    "custom-command",
-];
 
 fn migrate(item: &mut Value) {
     let Some(meta) = item.get_mut("metadata").and_then(Value::as_object_mut) else {
@@ -118,9 +79,7 @@ pub(super) fn widget(value: &mut Value, legacy: bool) -> bool {
         migrate(value);
     }
     value["id"].is_string()
-        && value["type"]
-            .as_str()
-            .is_some_and(|kind| WIDGETS.contains(&kind))
+        && value["type"].as_str().and_then(Kind::parse).is_some()
         && checked(value, |key, v| {
             Some(match key {
                 "type" | "id" | "color" | "backgroundColor" | "character" | "customText"

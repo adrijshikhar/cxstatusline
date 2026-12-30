@@ -1,22 +1,16 @@
 use super::*;
-use std::sync::LazyLock;
+use crate::widgets::Kind;
 use uuid::Uuid;
-pub(super) static MANIFEST: LazyLock<Value> =
-    LazyLock::new(|| serde_json::from_str(include_str!("widgets.json")).unwrap());
-const GROUPS: [&str; 12] = [
-    "All",
-    "Layout",
-    "Core",
-    "Git",
-    "Context",
-    "Tokens",
-    "Cache",
-    "Token Speed",
-    "Usage",
-    "Session",
-    "Environment",
-    "Custom",
-];
+static GROUPS: std::sync::LazyLock<Vec<&str>> = std::sync::LazyLock::new(|| {
+    let mut groups = vec!["All"];
+    for kind in Kind::ALL {
+        let category = kind.category();
+        if !groups.contains(&category) {
+            groups.push(category);
+        }
+    }
+    groups
+});
 #[derive(Default)]
 pub(super) struct Picker {
     action: char,
@@ -28,33 +22,34 @@ impl Picker {
     fn groups(&self) -> bool {
         self.group.is_none() && self.search.is_empty()
     }
-    fn options(&self) -> Vec<&'static str> {
+    fn options(&self) -> Vec<Kind> {
         if self.groups() {
-            return GROUPS.to_vec();
+            return Vec::new();
         }
         let group = self.group.unwrap_or_default();
         let search = self.search.to_lowercase();
-        let mut choices: Vec<_> = MANIFEST
-            .as_object()
-            .unwrap()
+        let mut choices: Vec<_> = Kind::ALL
             .iter()
-            .filter(|(_, w)| group == 0 || w["category"] == GROUPS[group])
-            .filter(|(_, w)| w["name"].as_str().unwrap().to_lowercase().contains(&search))
-            .map(|(t, _)| t.as_str())
+            .copied()
+            .filter(|kind| group == 0 || kind.category() == GROUPS[group])
+            .filter(|kind| search.is_empty() || kind.name().to_lowercase().contains(&search))
             .collect();
         if !search.is_empty() {
-            choices.sort_by_key(|kind| !name(kind).to_lowercase().starts_with(&search));
+            choices.sort_by_key(|kind| !kind.name().to_lowercase().starts_with(&search));
         }
         choices
     }
-    fn insert(&self, row: &mut Vec<Value>, index: usize, kind: &str, power: bool) -> usize {
+    fn insert(&self, row: &mut Vec<Value>, index: usize, kind: Kind, power: bool) -> usize {
         if self.action == 'c' {
-            row[index]["type"] = kind.into();
+            row[index]["type"] = kind.id().into();
             return index;
         }
         let at = (index + usize::from(self.action == 'a')).min(row.len());
-        row.insert(at, json!({"type":kind,"id":Uuid::new_v4().to_string()}));
-        if power && !matches!(kind, "separator" | "flex-separator") {
+        row.insert(
+            at,
+            json!({"type":kind.id(),"id":Uuid::new_v4().to_string()}),
+        );
+        if power && !matches!(kind, Kind::Separator | Kind::FlexSeparator) {
             let colors = [
                 "bgRed",
                 "bgGreen",
@@ -86,37 +81,25 @@ impl Picker {
         at
     }
 }
-pub(super) fn name(kind: &str) -> &'static str {
-    MANIFEST[kind]["name"].as_str().unwrap_or("Widget")
+pub(super) fn kind(w: &Value) -> Kind {
+    Kind::parse(w["type"].as_str().unwrap()).expect("validated widget")
 }
 fn label(w: &Value) -> String {
-    let kind = w["type"].as_str().unwrap();
-    let mut label = name(kind).to_owned();
-    let mut values = vec![];
+    let kind = kind(w);
+    let mut label = kind.name().to_owned();
     let meta = &w["metadata"];
-    match kind {
-        "custom-text" | "custom-symbol" | "custom-command" | "separator" => {
-            let (key, empty) = match kind {
-                "custom-text" => ("customText", "Empty"),
-                "custom-symbol" => ("customSymbol", "Empty"),
-                "custom-command" => ("commandPath", "No command"),
-                _ => ("character", "|"),
-            };
-            values.push(
-                w[key]
-                    .as_str()
-                    .filter(|s| !s.is_empty())
-                    .unwrap_or(empty)
-                    .to_owned(),
-            );
-        }
-        _ => {}
+    let detail = match kind {
+        Kind::CustomText => Some(("customText", "Empty")),
+        Kind::CustomSymbol => Some(("customSymbol", "Empty")),
+        Kind::CustomCommand => Some(("commandPath", "No command")),
+        Kind::Separator => Some(("character", "|")),
+        _ => None,
+    };
+    if let Some((key, empty)) = detail {
+        let detail = w[key].as_str().filter(|s| !s.is_empty()).unwrap_or(empty);
+        label.push_str(&format!(" ({detail})"));
     }
-    if !values.is_empty() {
-        label.push_str(&format!(" ({})", values.join(", ")));
-        values.clear();
-    }
-    values.extend(modifiers::description(kind, w));
+    let mut values = modifiers::description(kind, w);
     if meta["fishStyle"] == "true" {
         values.push("fish-style".into());
     }
@@ -139,7 +122,7 @@ impl Editor {
         let mut next = self.draft.clone();
         if self.page == Page::Picker
             && !self.picker.groups()
-            && let Some(kind) = self.picker.options().get(self.index)
+            && let Some(&kind) = self.picker.options().get(self.index)
         {
             self.picker.insert(
                 next["lines"][self.line].as_array_mut().unwrap(),
@@ -176,22 +159,15 @@ impl Editor {
             };
             out.push(format!("[{action} WIDGET]"));
             out.push(format!("Search: {}", plain(&self.picker.search)));
-            let labels = self
-                .picker
-                .options()
-                .iter()
+            let names = if self.picker.groups() {
+                GROUPS.to_vec()
+            } else {
+                self.picker.options().into_iter().map(Kind::name).collect()
+            };
+            let labels = names
+                .into_iter()
                 .enumerate()
-                .map(|(i, kind)| {
-                    format!(
-                        "{}. {}",
-                        i + 1,
-                        if self.picker.groups() {
-                            kind
-                        } else {
-                            name(kind)
-                        }
-                    )
-                })
+                .map(|(i, name)| format!("{}. {name}", i + 1))
                 .collect();
             let height = if height <= 24 {
                 height.saturating_sub(6)
@@ -224,29 +200,24 @@ impl Editor {
             self.widget,
             height,
         );
-        let kind = self.item()["type"].as_str().unwrap();
-        let keys = MANIFEST[kind]["keys"].as_str().unwrap_or("");
+        let kind = kind(self.item());
         let actions =
             "(a)dd, (i)nsert, (d)elete, (k)lone, (c)lear, (r)aw value, (m)erge, Escape back";
         if self.moving {
             out.push("↑ ↓ move   Enter finish".into());
         } else {
-            out.push(format!("{actions}, {keys}"));
-            if kind.ends_with("-timer") && self.item()["metadata"]["absolute"] == "true" {
-                out.push("(f) 12 hours   (w)eekday   (z)one   (l)ocale".into());
-            }
-            if kind.ends_with("-timer") && !self.item()["metadata"]["display"].is_null() {
-                out.push("in(v)ert fill".into());
-            }
-            if kind.ends_with("-usage") && !self.item()["metadata"]["display"].is_null() {
-                out.push("(t)ime cursor".into());
-            }
+            modifiers::hints(out, actions, kind, &self.item()["metadata"]);
         }
     }
     fn picker_key(&mut self, key: Key) {
         let options = self.picker.options();
+        let len = if self.picker.groups() {
+            GROUPS.len()
+        } else {
+            options.len()
+        };
         match key {
-            Key::Up | Key::Down => step(&mut self.index, options.len(), key == Key::Down),
+            Key::Up | Key::Down => step(&mut self.index, len, key == Key::Down),
             Key::Esc if !self.picker.search.is_empty() => {
                 self.picker.search.clear();
                 self.index = 0;
@@ -314,7 +285,7 @@ impl Editor {
             };
             self.go(Page::Picker);
         } else if n > 0 {
-            let kind = self.item()["type"].as_str().unwrap().to_owned();
+            let kind = kind(self.item());
             match key.code {
                 Key::Enter => self.moving = true,
                 Key::Char('d') => {
@@ -349,7 +320,7 @@ impl Editor {
                         };
                     }
                 }
-                Key::Char(' ') if kind == "separator" => {
+                Key::Char(' ') if kind == Kind::Separator => {
                     let values = ["|", "-", ",", " "];
                     let at = values
                         .iter()
@@ -357,32 +328,22 @@ impl Editor {
                         .unwrap_or(0);
                     self.item_mut()["character"] = values[(at + 1) % values.len()].into();
                 }
-                Key::Char('e')
-                    if MANIFEST[&kind]["keys"]
-                        .as_str()
-                        .unwrap_or_default()
-                        .contains("(e)") =>
-                {
-                    let (field, key) = match kind.as_str() {
-                        "custom-text" => (Field::Text, "customText"),
-                        "custom-symbol" => (Field::Symbol, "customSymbol"),
-                        "custom-command" => (Field::Command, "commandPath"),
-                        _ => (Field::Label, "label"),
-                    };
-                    let default = MANIFEST[&kind]["label"].as_str().unwrap_or("");
-                    let value = if field == Field::Label {
-                        &self.item()["metadata"][key]
-                    } else {
-                        &self.item()[key]
-                    };
-                    let mut prompt =
-                        Prompt::new(field, value.as_str().unwrap_or(default).to_owned());
-                    prompt.default = default.into();
-                    self.prompt = Some(prompt);
-                }
-                Key::Char(ch) => self.shortcut(&kind, ch),
+                Key::Char(ch) => self.shortcut(kind, ch),
                 _ => {}
             }
         }
+    }
+}
+
+#[test]
+fn picker_offers_every_registered_widget() {
+    let mut picker = Picker {
+        group: Some(0),
+        ..Default::default()
+    };
+    assert_eq!(picker.options(), Kind::ALL);
+    for &kind in Kind::ALL {
+        picker.group = GROUPS.iter().position(|&group| group == kind.category());
+        assert!(picker.options().contains(&kind), "{kind:?}");
     }
 }

@@ -15,6 +15,7 @@ pub mod settings;
 pub mod snapshot;
 mod text;
 pub mod tree;
+pub mod widgets;
 mod width;
 
 use serde_json::Value;
