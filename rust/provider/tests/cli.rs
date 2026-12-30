@@ -186,3 +186,22 @@ fn update_verifies_the_requested_binary_after_running_the_installer() {
         );
     }
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn render_reads_active_and_wired_pages() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = tempfile::tempdir().unwrap();
+    let vm = home.path().join("vm_stat");
+    fs::write(&vm,"#!/bin/sh\necho 'page size of 16384 bytes\nPages active: 131072.\nPages wired down: 131072.'\n").unwrap();
+    fs::set_permissions(&vm, fs::Permissions::from_mode(0o700)).unwrap();
+    let dir = home.path().join(".config/cxstatusline");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(
+        dir.join("settings.json"),
+        r#"{"version":3,"lines":[[{"id":"0","type":"free-memory"}]]}"#,
+    )
+    .unwrap();
+    let out = run(home.path(), &["render"], r#"{"payload_version":1}"#);
+    assert!(String::from_utf8_lossy(&out.stdout).contains("4.0G"));
+}

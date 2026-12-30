@@ -29,26 +29,26 @@ fn vm_stat(text: &str) -> Option<u64> {
 }
 
 pub(crate) fn read(bg: &mut Background) -> Option<Value> {
-    bg.sample(
-        "memory".into(),
-        Duration::from_secs(10),
-        |_stop, _deadline| {
-            let mut system = sysinfo::System::new().ok()?;
-            system.refresh_memory();
-            let total = system.total_memory();
-            let used = total.saturating_sub(system.available_memory());
-            #[cfg(target_os = "macos")]
-            let used = crate::process::executable("vm_stat")
-                .and_then(|path| {
-                    crate::process::run(std::process::Command::new(path), None, _stop, _deadline)
-                })
-                .filter(|result| result.status == Some(0))
-                .and_then(|result| vm_stat(&result.stdout))
-                .unwrap_or(used)
-                .min(total);
-            Some(json!({"used":used,"total":total}))
-        },
-    )
+    bg.sample("memory".into(), Duration::from_secs(10), sample)
+}
+pub(crate) fn sample(
+    _stop: &std::sync::atomic::AtomicBool,
+    _deadline: std::time::Instant,
+) -> Option<Value> {
+    let mut system = sysinfo::System::new().ok()?;
+    system.refresh_memory();
+    let total = system.total_memory();
+    let used = total.saturating_sub(system.available_memory());
+    #[cfg(target_os = "macos")]
+    let used = crate::process::executable("vm_stat")
+        .and_then(|path| {
+            crate::process::run(std::process::Command::new(path), None, _stop, _deadline)
+        })
+        .filter(|result| result.status == Some(0))
+        .and_then(|result| vm_stat(&result.stdout))
+        .unwrap_or(used)
+        .min(total);
+    Some(json!({"used":used,"total":total}))
 }
 
 #[test]

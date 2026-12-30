@@ -106,13 +106,12 @@ fn format(input: &str) -> Result<String, String> {
             facts["git"]["changes"] = counts;
         }
     }
-    if needs("free-memory")
-        && let Ok(mut system) = sysinfo::System::new()
-    {
-        system.refresh_memory();
-        let total = system.total_memory();
-        facts["memory"] =
-            json!({"total":total,"used":total.saturating_sub(system.available_memory())});
+    if needs("free-memory") {
+        facts["memory"] = crate::memory::sample(
+            &AtomicBool::new(false),
+            Instant::now() + Duration::from_secs(5),
+        )
+        .unwrap_or_default();
     }
     if needs("custom-command") {
         let mut raw = serde_json::from_str::<Value>(input).unwrap_or_else(|_| payload.clone());
