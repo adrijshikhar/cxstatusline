@@ -1,0 +1,9 @@
+[package]
+name = "cxstatusline-provider"
+version = "0.28.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+serde_json = { version = "1", features = ["preserve_order", "raw_value"] }
+unicode-segmentation = "1"
