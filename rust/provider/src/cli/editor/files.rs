@@ -248,6 +248,55 @@ impl Editor {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn press(editor: &mut Editor, keys: &[Key]) {
+        for &key in keys {
+            editor.key(KeyEvent::new(key, KeyModifiers::NONE));
+        }
+    }
+
+    #[test]
+    fn saving_partial_separator_hex_then_opening_empty_cap_discards_input() -> Result<()> {
+        use Key::{Char, Down, Enter};
+        let dir = tempfile::tempdir()?;
+        let mut editor = Editor::load_file(&dir.path().join("settings.json"))?;
+        editor.enable_powerline();
+        let original = editor.draft.clone();
+        press(
+            &mut editor,
+            &[Down, Down, Enter, Enter, Char('h'), Char('4'), Char('1')],
+        );
+        assert!(editor.style.hex_shape);
+        editor.key(KeyEvent::new(Char('s'), KeyModifiers::CONTROL));
+        assert!(editor.page == Page::Main);
+        assert!(!editor.style.hex_shape);
+        assert!(editor.style.entry.is_empty());
+        press(&mut editor, &[Down, Down, Enter, Down, Enter, Enter]);
+        assert!(editor.page == Page::Shapes);
+        assert_eq!(editor.draft, original);
+        press(&mut editor, &[Char('a')]);
+        assert_eq!(editor.draft["powerline"]["startCaps"], json!(["\u{e0b2}"]));
+        Ok(())
+    }
+
+    #[test]
+    fn saving_from_background_hex_leaves_the_next_color_edit_on_foreground() -> Result<()> {
+        use Key::{Char, Down, Enter, Right};
+        let dir = tempfile::tempdir()?;
+        let mut editor = Editor::load_file(&dir.path().join("settings.json"))?;
+        press(
+            &mut editor,
+            &[Down, Enter, Enter, Char('f'), Char('h'), Char('a')],
+        );
+        assert!(editor.page == Page::Hex);
+        editor.key(KeyEvent::new(Char('s'), KeyModifiers::CONTROL));
+        assert!(editor.page == Page::Main);
+        let prior = editor.draft["lines"][0][0].clone();
+        press(&mut editor, &[Down, Enter, Enter, Right]);
+        assert_ne!(editor.item()["color"], prior["color"]);
+        assert_eq!(editor.item()["backgroundColor"], prior["backgroundColor"]);
+        Ok(())
+    }
+
     #[test]
     fn stale_draft_never_overwrites_repaired_or_deleted_settings() -> Result<()> {
         let dir = tempfile::tempdir()?;

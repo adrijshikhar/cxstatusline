@@ -221,6 +221,10 @@ impl Editor {
         &mut self.draft["lines"][self.line][self.widget]
     }
     fn go(&mut self, page: Page) {
+        if page == Page::Main {
+            // Ctrl+S can leave a nested picker without going through its Esc handler.
+            self.style = style::State::default();
+        }
         self.page = page;
         self.moving = false;
         self.index = 0;

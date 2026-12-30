@@ -209,6 +209,11 @@ impl Editor {
         let items = config[PARTS[part].0].as_array_mut().unwrap();
         let i = self.index;
         if self.style.hex_shape {
+            let Some(item) = items.get_mut(i) else {
+                self.style.hex_shape = false;
+                self.style.entry.clear();
+                return;
+            };
             match key {
                 Key::Char(c) if c.is_ascii_hexdigit() && self.style.entry.len() < 6 => {
                     self.style.entry.push(c.to_ascii_uppercase())
@@ -216,15 +221,19 @@ impl Editor {
                 Key::Backspace => {
                     self.style.entry.pop();
                 }
-                Key::Esc => self.style.hex_shape = false,
+                Key::Esc => {
+                    self.style.hex_shape = false;
+                    self.style.entry.clear();
+                }
                 Key::Enter => {
                     if let Some(c) = u32::from_str_radix(&self.style.entry, 16)
                         .ok()
                         .and_then(char::from_u32)
                         .filter(|c| !c.is_control())
                     {
-                        items[i] = c.to_string().into();
+                        *item = c.to_string().into();
                         self.style.hex_shape = false;
+                        self.style.entry.clear();
                     } else {
                         self.notice = "Enter a valid Unicode character".into();
                     }
