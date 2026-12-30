@@ -18,7 +18,15 @@ for (const existing of [false, true]) {
     try {
       const env = { ...home.env };
       if (windows) {
-        env.PATH = dirname(stock);
+        if (existing) {
+          // npm on Windows normally exposes a .cmd file, not codex.exe.
+          env.PATH = join(home.root, "tools");
+          mkdirSync(env.PATH);
+          env.STOCK_CLI = stock;
+          writeFileSync(join(env.PATH, "codex.cmd"), '@echo off\r\n"%STOCK_CLI%" %*\r\n');
+        } else {
+          env.PATH = dirname(stock);
+        }
         delete env.HOME;
         delete env.XDG_DATA_HOME;
       } else {

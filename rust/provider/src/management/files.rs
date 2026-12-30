@@ -32,16 +32,20 @@ impl Paths {
     pub fn load() -> Result<Self> {
         let home = crate::home().ok_or("an absolute home directory is required")?;
         let codex = location("CODEX_HOME", home.join(".codex"));
-        let data = home.join(".local/share");
+        let data = home.join(".local").join("share");
         #[cfg(windows)]
         let data = location("LOCALAPPDATA", data);
         Ok(Self {
             backed_up: std::cell::Cell::new(false),
             config: codex.join("config.toml"),
             settings: location("XDG_CONFIG_HOME", home.join(".config"))
-                .join("cxstatusline/settings.json"),
-            state: location("XDG_STATE_HOME", home.join(".local/state")).join("cxstatusline"),
-            cache: location("XDG_CACHE_HOME", home.join(".cache")).join("cxstatusline/commands"),
+                .join("cxstatusline")
+                .join("settings.json"),
+            state: location("XDG_STATE_HOME", home.join(".local").join("state"))
+                .join("cxstatusline"),
+            cache: location("XDG_CACHE_HOME", home.join(".cache"))
+                .join("cxstatusline")
+                .join("commands"),
             data: location("XDG_DATA_HOME", data),
             home,
             codex,
@@ -60,7 +64,8 @@ impl Paths {
 
     pub fn staged(&self) -> PathBuf {
         self.data
-            .join("cxstatusline/bin")
+            .join("cxstatusline")
+            .join("bin")
             .join(VERSION)
             .join(if cfg!(windows) {
                 "cxstatusline.exe"

@@ -43,6 +43,41 @@ fn record(path: &Path) -> Value {
         .unwrap_or_default()
 }
 
+// Never ask a shell or the working directory to resolve a program. npm on
+// Windows puts a .cmd shim on PATH rather than exposing the vendor executable.
+fn candidates(dir: &Path, name: &str) -> Vec<PathBuf> {
+    if !dir.is_absolute() {
+        return vec![];
+    }
+    if cfg!(windows) {
+        vec![
+            dir.join(format!("{name}.exe")),
+            dir.join(format!("{name}.cmd")),
+        ]
+    } else {
+        vec![dir.join(name)]
+    }
+}
+
+fn search(name: &str) -> impl Iterator<Item = PathBuf> {
+    let paths = env::var_os("PATH").unwrap_or_default();
+    env::split_paths(&paths)
+        .flat_map(|p| candidates(&p, name))
+        .collect::<Vec<_>>()
+        .into_iter()
+}
+
+pub(crate) fn package_tool(name: &str) -> Option<PathBuf> {
+    #[cfg(unix)]
+    {
+        process::executable(name)
+    }
+    #[cfg(windows)]
+    {
+        search(name).find(|p| p.is_file())
+    }
+}
+
 pub(super) fn stock(paths: &Paths, patched: bool) -> Result<PathBuf> {
     let mut bins = vec![];
     if patched
@@ -51,11 +86,8 @@ pub(super) fn stock(paths: &Paths, patched: bool) -> Result<PathBuf> {
     {
         bins.push(PathBuf::from(target))
     }
-    let executable = if cfg!(windows) { "codex.exe" } else { "codex" };
-    bins.push(paths.home.join(".local/bin").join(executable));
-    bins.extend(
-        env::split_paths(&env::var_os("PATH").unwrap_or_default()).map(|dir| dir.join(executable)),
-    );
+    bins.extend(candidates(&paths.home.join(".local/bin"), "codex"));
+    bins.extend(search("codex"));
     let legacy = paths
         .home
         .join(".local/libexec/cxstatusline")
@@ -81,7 +113,7 @@ pub(super) fn stock(paths: &Paths, patched: bool) -> Result<PathBuf> {
 }
 
 pub(super) fn undo(paths: &Paths) -> Result<()> {
-    let npx = process::executable("npx").ok_or("npx is required to remove the patched Codex")?;
+    let npx = package_tool("npx").ok_or("npx is required to remove the patched Codex")?;
     paths.backup()?;
     println!("Restoring stock Codex with npx --yes cxstatusline@0.26.0 revert.");
     let mut cmd = Command::new(npx);

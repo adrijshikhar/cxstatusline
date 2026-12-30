@@ -5,6 +5,7 @@ pub(crate) mod import;
 pub use import::preview;
 mod legacy;
 mod registration;
+pub(crate) use legacy::package_tool;
 mod transaction;
 
 use crate::{process, settings, tree};
@@ -293,7 +294,10 @@ fn revert(paths: &Paths) -> Result<()> {
 }
 
 fn active_install(paths: &Paths) -> Result<Option<PathBuf>> {
-    if !paths.config.is_file() || legacy::present(paths) {
+    if legacy::present(paths)
+        || !files::read(&paths.config)?
+            .is_some_and(|bytes| String::from_utf8_lossy(&bytes).contains("cxstatusline"))
+    {
         return Ok(None);
     }
     let bin = legacy::stock(paths, false)?;
@@ -303,13 +307,14 @@ fn active_install(paths: &Paths) -> Result<Option<PathBuf>> {
             && registration::server(v).is_object()
             && registration::server(v)["enabled"] != false
     };
-    Ok((active(&before.effective) && active(&before.user)).then_some(bin))
+    if active(&before.user) != active(&before.effective) {
+        return Err("the effective footer differs from the user configuration. Check managed settings before updating".into());
+    }
+    Ok(active(&before.user).then_some(bin))
 }
 
-pub fn active() -> bool {
-    Paths::load()
-        .and_then(|p| active_install(&p))
-        .is_ok_and(|bin| bin.is_some())
+pub(crate) fn active() -> Result<bool> {
+    Ok(active_install(&Paths::load()?)?.is_some())
 }
 
 fn dispatch(args: &[String]) -> Result<()> {
@@ -317,12 +322,10 @@ fn dispatch(args: &[String]) -> Result<()> {
     ctrlc::set_handler(|| STOP.store(true, Ordering::Relaxed))?;
     match args.first().map(String::as_str) {
         Some("--internal-update-if-active") if args.len() == 1 => {
-            if let Some(bin) = active_install(&paths)? {
-                paths.stage()?;
-                probe(&paths)?;
-                transaction::change(&paths, &bin, true, &registration::ours())?;
-            }
-            Ok(())
+            let bin=active_install(&paths)?.ok_or("the selected footer changed during update. Check Codex and run cxstatusline install if needed")?;
+            paths.stage()?;
+            probe(&paths)?;
+            transaction::change(&paths, &bin, true, &registration::ours())
         }
         Some("import") => {
             let args = &args[1..];

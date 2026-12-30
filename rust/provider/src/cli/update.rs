@@ -35,7 +35,16 @@ fn latest(curl: &Path) -> Option<String> {
 }
 
 fn install(cmd: &str, args: &[&str], error: &str) -> bool {
-    let answer = Command::new(cmd).args(args).output();
+    let program = if matches!(cmd, "npm" | "pnpm" | "bun") {
+        crate::management::package_tool(cmd)
+    } else {
+        process::executable(cmd)
+    };
+    let Some(program) = program else {
+        eprintln!("{error}. {cmd} was not found on PATH.");
+        return false;
+    };
+    let answer = Command::new(program).args(args).output();
     let message = match answer {
         Ok(out) if out.status.success() => return true,
         Ok(out) => String::from_utf8_lossy(if out.stderr.is_empty() {
@@ -161,7 +170,15 @@ pub(super) fn run(flags: &[String]) -> i32 {
         return 0;
     }
     let binary = env::current_exe().unwrap_or_default();
-    let active = crate::management::active();
+    let active = match crate::management::active() {
+        Ok(active) => active,
+        Err(e) => {
+            eprintln!(
+                "Could not check the active footer. {e}. Run cxstatusline doctor before updating."
+            );
+            return 1;
+        }
+    };
     if let Some(dir) = project(&binary) {
         if checkout(dir) != 0 || !verify(&binary, &tag, active) {
             return 1;
@@ -177,6 +194,22 @@ pub(super) fn run(flags: &[String]) -> i32 {
     } else {
         ("npm", "install")
     };
+    // pnpm installs a new package in a different versioned directory and
+    // switches its global shim. Keep the shim path without canonicalizing it.
+    let entry = if cmd == "pnpm" {
+        let Some(entry) = crate::management::package_tool("cxstatusline") else {
+            eprintln!(
+                "Cannot locate the global pnpm launcher. Update manually with pnpm add -g cxstatusline@latest."
+            );
+            return 1;
+        };
+        if !verify(&entry, current, false) {
+            return 1;
+        }
+        entry
+    } else {
+        binary
+    };
     let args = [action, "-g", "cxstatusline@latest"];
     let invocation = format!("{cmd} {}", args.join(" "));
     println!("Updating cxstatusline via {cmd} ({invocation})...");
@@ -184,7 +217,7 @@ pub(super) fn run(flags: &[String]) -> i32 {
         eprintln!("You can try updating manually with: {invocation}");
         return 1;
     }
-    if !verify(&binary, &tag, active) {
+    if !verify(&entry, &tag, active) {
         return 1;
     }
     println!("Successfully updated cxstatusline to {tag}.");
