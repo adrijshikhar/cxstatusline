@@ -41,3 +41,15 @@ jobs:
       - run: cargo test --locked --manifest-path rust/provider/Cargo.toml
       - run: cargo build --release --locked --manifest-path rust/provider/Cargo.toml
       - run: bun run test/native/compare-providers.ts
+      - if: runner.os != 'Windows'
+        run: bun run build
+      - name: Check direct and observed providers in minimum stock Codex
+        if: runner.os != 'Windows'
+        env:
+          CODEX_VERSION: "0.178.0"
+        run: bun test ./test/live/relay.test.ts ./test/live/provider-parity.live.ts
+      - name: Check direct and observed providers in latest stock Codex
+        if: runner.os != 'Windows'
+        env:
+          CODEX_VERSION: latest
+        run: bun test ./test/live/provider-parity.live.ts
