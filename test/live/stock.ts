@@ -1,5 +1,5 @@
 /** The stock Codex the live tests run: installed once per version into a temporary folder. */
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 
@@ -8,16 +8,18 @@ import { windowsProfile } from "./home";
 export const stockCache = join(tmpdir(), "cxstatusline-stock-codex");
 const installs = new Map<string, Promise<string>>();
 
-/** A stock Codex of `version` (a number or `latest`), or `CODEX_BIN`. Never the one on `PATH`. */
-export async function stockCodex(version: string): Promise<string> {
-  const chosen = process.env.CODEX_BIN;
-  if (chosen) {
-    // A bare name would be looked up on PATH, which is the one Codex that must not run.
-    if (!isAbsolute(chosen)) throw new Error(`CODEX_BIN must be an absolute path, got ${chosen}`);
+/** Only the harness self-test asks for CODEX_BIN. CODEX_VERSION always names a stock release. */
+export async function stockCodex(version?: string): Promise<string> {
+  if (version === "CODEX_BIN") {
+    const chosen = process.env.CODEX_BIN;
+    if (!chosen || !isAbsolute(chosen) || !statSync(chosen, { throwIfNoEntry: false })?.isFile()) {
+      throw new Error("CODEX_BIN must be an absolute path to an existing file");
+    }
     return chosen;
   }
-  const running = installs.get(version) ?? install(version);
-  installs.set(version, running);
+  const wanted = version ?? process.env.CODEX_VERSION ?? "latest";
+  const running = installs.get(wanted) ?? install(wanted);
+  installs.set(wanted, running);
   return running;
 }
 

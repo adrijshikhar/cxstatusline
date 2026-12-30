@@ -1,6 +1,6 @@
 /**
- * Our footer in a stock Codex. `CODEX_VERSION` (or `CODEX_BIN`) picks it. Run with
- * `bun run test:live`, which builds the bundle first.
+ * Our footer in stock Codex. `CODEX_VERSION` defaults to `latest`. Run with
+ * `bun run test:live`, which builds the native provider first.
  */
 import { describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
@@ -12,10 +12,8 @@ import { addProvider, comparisonProvider, git, GRADIENT, layout, NORD, separated
 
 // Only this live test chooses the executable. The installed CLI has no backend switch.
 const rust = process.env.CX_TEST_PROVIDER === "rust";
-if (rust) delete process.env.CODEX_BIN;
 const register = (home: Home) => rust ? comparisonProvider(home, "Rust", true) : addProvider(home);
-const VERSION = process.env.CODEX_VERSION ?? "latest";
-const codex = await stockCodex(VERSION);
+const codex = await stockCodex();
 const probe = createHome();
 const version = Bun.spawnSync([codex, "--version"], { cwd: probe.project, env: probe.env }).stdout.toString().trim().replace("codex-cli ", "");
 await probe.remove();

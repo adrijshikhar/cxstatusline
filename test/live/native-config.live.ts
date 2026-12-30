@@ -7,8 +7,7 @@ import { providerPipes } from "../native/provider-pipes";
 import { createHome } from "./home";
 import { stockCodex } from "./stock";
 
-delete process.env.CODEX_BIN;
-const stock = await stockCodex(process.env.CODEX_VERSION ?? "latest");
+const stock = await stockCodex();
 const windows = process.platform === "win32";
 const name = windows ? "cxstatusline.exe" : "cxstatusline";
 const cli = join(import.meta.dir, "../../rust/provider/target/release", name);

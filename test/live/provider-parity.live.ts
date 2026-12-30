@@ -5,8 +5,7 @@ import { colorProblems, footerCells, footerLines, textOf, textProblem } from "./
 import { comparisonProvider, writeSettings } from "./footer-setup";
 import { stockCodex } from "./stock";
 
-delete process.env.CODEX_BIN;
-const codex = await stockCodex(process.env.CODEX_VERSION ?? "latest");
+const codex = await stockCodex();
 const columns = 100;
 
 for (const runtime of ["Node", "Rust"] as const) {
