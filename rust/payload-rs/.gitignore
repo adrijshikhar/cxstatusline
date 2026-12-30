@@ -1,0 +1,16 @@
+target/
+*.node
+pkg/
+.rust-anything/
+*.so
+*.pyd
+__pycache__/
+# rust-anything refresh
+/src/lib.rs
+/src/js.rs
+/src/wire.rs
+/index.cjs
+# Local recordings and generated inputs
+/inputs.jsonl
+/cases.jsonl
+/recorded-from.json
