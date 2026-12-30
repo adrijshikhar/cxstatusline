@@ -1,7 +1,7 @@
 /** Explicit native CLI suite. The only programs on PATH are in the disposable home. */
 import { afterEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { version } from "../../package.json";
 import { resolvePaths } from "../../src/paths";
@@ -22,8 +22,8 @@ function fixture(state: object = {}) {
   linkFakeCodex(join(env.PATH!, "codex"));
   const config = join(paths.codexHome, "config.toml");
   const staged = join(env.XDG_DATA_HOME!, "cxstatusline/bin", version, "cxstatusline");
-  function run(...args: string[]) {
-    const result = spawnSync(binary, args, {
+  function invoke(command: string, ...args: string[]) {
+    const result = spawnSync(command, args, {
       env: { ...env, TMPDIR: root, FAKE_CODEX_STATE: fake, GH_TOKEN: "PRIVATE_TEST_VALUE" },
       cwd: root, encoding: "utf8", timeout: 15_000,
     });
@@ -31,7 +31,8 @@ function fixture(state: object = {}) {
     expect(result.stdout + result.stderr).not.toContain("PRIVATE_TEST_VALUE");
     return result;
   }
-  return { run, env, root, paths, config, staged, load: () => JSON.parse(readFileSync(fake, "utf8")) };
+  const run = (...args: string[]) => invoke(binary, ...args);
+  return { run, invoke, env, root, paths, config, staged, load: () => JSON.parse(readFileSync(fake, "utf8")) };
 }
 
 const other = { server: "other", tool: "statusline" };
@@ -138,3 +139,29 @@ test("an interrupted import retains the previous layout and its recovery copy", 
   expect(readFileSync(previous, "utf8")).toBe("old");
   expect(readFileSync(previous + ".recovery", "utf8")).toBe("older");
 });
+
+test("a native downgrade reuses the original executable and preserves the pre-install selection", () => {
+  const { run, invoke, root, staged, load } = fixture({ config: { tui: { status_line_provider: other } } });
+  const dir = join(root, "build");
+  for (const path of ["rust/provider/src", "rust/provider/build.rs", "rust/provider/Cargo.toml", "rust/provider/Cargo.lock", "src/default-settings.json"]) {
+    cpSync(join(import.meta.dir, "../..", path), join(dir, path), { recursive: true });
+  }
+  // Compile the same sources at a synthetic future version. Keep the two Cargo
+  // target folders independent so neither build can replace the other's binary.
+  writeFileSync(join(dir, "package.json"), '{"version":"999.0.0"}');
+  const target = join(dir, "target");
+  const built = spawnSync("cargo", ["build", "--offline", "--locked", "--manifest-path", "rust/provider/Cargo.toml", "--target-dir", target],
+    { cwd: dir, encoding: "utf8", timeout: 180_000 });
+  if (built.status !== 0) throw new Error(built.stderr || built.error?.message);
+  expect(run("install", "--yes").status).toBe(0);
+  const original = statSync(staged).ino;
+  expect(invoke(join(target, "debug/cxstatusline"), "--internal-update-if-active").status).toBe(0);
+  const newer = load().config.mcp_servers.cxstatusline.command;
+  expect(newer).toContain("/999.0.0/");
+  expect(run("install").status).toBe(0);
+  expect(statSync(staged).ino).toBe(original);
+  expect(load().config.mcp_servers.cxstatusline.command).toBe(staged);
+  expect(invoke(newer, "--version").stdout).toContain("999.0.0");
+  expect(run("revert").status).toBe(0);
+  expect(load().config.tui.status_line_provider).toEqual(other);
+}, 240_000);
