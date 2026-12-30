@@ -184,3 +184,34 @@ test("a stock daemon selected before retry protects both its installation and th
   expect(existsSync(join(patched, "installation.json"))).toBe(true);
   expect(existsSync(join(stock, "installation.json"))).toBe(true);
 });
+
+test("doctor diagnoses a stale JS registration, old daemon and unwritable cache without running configured commands", () => {
+  const { run, paths, root } = fixture({
+    config: {
+      tui: { status_line_provider: { server: "cxstatusline", tool: "statusline" } },
+      mcp_servers: { cxstatusline: { command: "PRIVATE_TEST_VALUE", args: ["PRIVATE_TEST_VALUE.js", "provider"] } },
+    },
+    daemon: { backend: "pid", appServerVersion: "0.154.0" },
+  });
+  mkdirSync(dirname(paths.commandCacheDir), { recursive: true });
+  writeFileSync(paths.commandCacheDir, "blocked");
+  mkdirSync(paths.configDir, { recursive: true });
+  writeFileSync(paths.settingsFile, JSON.stringify({ version: 3, lines: [[{ type: "custom-command", id: "0", commandPath: "/usr/bin/touch ran" }]] }));
+  const result = run("doctor");
+  expect(result.status).toBe(1);
+  expect(result.stdout).toContain("previous JavaScript provider");
+  expect(result.stdout).toContain("background server is older");
+  expect(result.stdout).toContain("Cannot read or write the command cache");
+  expect(result.stdout).toContain("Summary:");
+  expect(existsSync(join(root, "ran"))).toBe(false);
+});
+
+test("doctor refuses a wrong native registration and reports a broken layout separately", () => {
+  const { run, paths } = fixture({ config: { mcp_servers: { cxstatusline: { command: "PRIVATE_TEST_VALUE", args: ["provider"] } } } });
+  mkdirSync(paths.configDir, { recursive: true });
+  writeFileSync(paths.settingsFile, "{broken");
+  const result = run("doctor");
+  expect(result.status).toBe(1);
+  expect(result.stdout).toContain("registered native path");
+  expect(result.stdout).toContain("settings.json");
+});

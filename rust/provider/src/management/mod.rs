@@ -1,5 +1,6 @@
 //! Manage the native footer in stock Codex.
 mod client;
+mod doctor;
 pub(crate) mod files;
 pub(crate) mod import;
 pub use import::preview;
@@ -216,13 +217,15 @@ fn install(paths: &Paths, yes: bool) -> Result<()> {
     if let Err(e) = legacy::cleanup(paths, Some(&bin)) {
         eprintln!("Warning: {e}")
     }
-    if let Err(e) = check_layout(paths, &before.effective) {
-        eprintln!("Warning: {e}")
+    match check_layout(paths, &before.effective) {
+        Ok(Some(note)) => eprintln!("Warning: {note}"),
+        Err(e) => eprintln!("Warning: {e}"),
+        Ok(None) => {}
     }
     Ok(())
 }
 
-fn check_layout(paths: &Paths, config: &Value) -> Result<()> {
+fn check_layout(paths: &Paths, config: &Value) -> Result<Option<String>> {
     let source = fs::read_to_string(&paths.settings).or_else(|e| {
         if e.kind() == io::ErrorKind::NotFound {
             Ok("{}".to_owned())
@@ -239,38 +242,16 @@ fn check_layout(paths: &Paths, config: &Value) -> Result<()> {
         .filter(|v| v.as_array().is_some_and(|a| !a.is_empty()))
         .count();
     if count == 0 {
-        println!("Warning: the layout has no widgets. Add a widget with cxstatusline.")
+        return Ok(Some(
+            "The layout has no widgets. Add a widget with cxstatusline.".into(),
+        ));
     }
     if count > 1 && config["tui"]["alternate_screen"] == "never" {
-        println!("Warning: tui.alternate_screen is never. Only one of {count} rows is visible.")
+        return Ok(Some(format!(
+            "tui.alternate_screen is never. Only one of {count} rows is visible."
+        )));
     }
-    Ok(())
-}
-
-fn doctor(paths: &Paths) -> Result<()> {
-    if legacy::present(paths) || !legacy::copies(paths)?.is_empty() {
-        return Err(
-            "a patched Codex is still installed. Run cxstatusline install to move to stock Codex"
-                .into(),
-        );
-    }
-    let bin = legacy::stock(paths, false)?;
-    let v = version(&bin)?;
-    if v < MIN {
-        return Err(format!("Codex {MIN} or later is required. Run codex update").into());
-    }
-    println!("Codex {v}");
-    let mut client = Client::open(&bin)?;
-    let config = registration::config(&mut client, paths)?;
-    registration::confirm(&mut client, &config.effective, &paths.staged())?;
-    paths.verify_stage()?;
-    probe(paths)?;
-    println!("Codex sees the footer tool. The native provider works.");
-    check_layout(paths, &config.effective)?;
-    if paths.cache.exists() && fs::read_dir(&paths.cache).is_err() {
-        eprintln!("Warning: cannot read the command cache.")
-    }
-    Ok(())
+    Ok(None)
 }
 
 fn revert(paths: &Paths) -> Result<()> {
@@ -342,9 +323,7 @@ fn dispatch(args: &[String]) -> Result<()> {
         {
             install(&paths, args.len() > 1)
         }
-        Some("doctor") if args.len() == 1 => doctor(&paths).map_err(|e| {
-            format!("{e}. Check your Codex installation and run cxstatusline install").into()
-        }),
+        Some("doctor") if args.len() == 1 => doctor::run(&paths),
         Some("revert") if args.len() == 1 => revert(&paths),
         _ => Err("expected install [-y], doctor or revert".into()),
     }

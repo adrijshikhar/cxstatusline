@@ -82,7 +82,7 @@ pub(super) fn entry(existing: &Value, path: &Path) -> Result<Value> {
     Ok(server)
 }
 
-pub(super) fn confirm(client: &mut Client, effective: &Value, path: &Path) -> Result<()> {
+pub(super) fn feature(client: &mut Client) -> Result<()> {
     let mut seen = HashSet::new();
     let mut params = json!({});
     loop {
@@ -104,6 +104,11 @@ pub(super) fn confirm(client: &mut Client, effective: &Value, path: &Path) -> Re
         }
         params = json!({"cursor":next});
     }
+    Ok(())
+}
+
+pub(super) fn confirm(client: &mut Client, effective: &Value, path: &Path) -> Result<()> {
+    feature(client)?;
     if *selection(effective) != ours() {
         return Err(
             "a managed setting or another edit prevents the footer from being selected".into(),
@@ -116,6 +121,10 @@ pub(super) fn confirm(client: &mut Client, effective: &Value, path: &Path) -> Re
     {
         return Err("Codex did not select the staged native provider".into());
     }
+    tool(client)
+}
+
+pub(super) fn tool(client: &mut Client) -> Result<()> {
     let status = client.request(
         "mcpServerStatus/list",
         json!({"serverName":"cxstatusline","detail":"toolsAndAuthOnly"}),

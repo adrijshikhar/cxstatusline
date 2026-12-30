@@ -102,6 +102,9 @@ impl Paths {
 
     pub fn verify_stage(&self) -> Result<()> {
         let path = self.staged();
+        for dir in path.ancestors().skip(1).take(3) {
+            check_dir(dir)?;
+        }
         let meta = fs::symlink_metadata(&path)?;
         if !meta.is_file() {
             return Err("the staged provider is not a regular file".into());
@@ -165,6 +168,10 @@ pub fn private_dir(path: &Path) -> Result<()> {
     #[cfg(unix)]
     builder.mode(0o700);
     builder.recursive(true).create(path)?;
+    check_dir(path)
+}
+
+fn check_dir(path: &Path) -> Result<()> {
     let meta = fs::symlink_metadata(path)?;
     if !meta.is_dir() {
         return Err("refusing redirected directory".into());
