@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { buildBundles, buildFooterBundle } from "../../scripts/bundles";
 import { WIDGET_MANIFEST } from "../../src/utils/widget-manifest";
 import { draw, openEditor } from "./provider-render-cases";
@@ -30,7 +31,7 @@ const bundle = (name: string) => readFileSync(join(buildDir, name), "utf8");
 
 /** Runs a script under Node against the bundle built as the provider is, and reads its JSON. */
 function fromBuild(script: string): any {
-  const cases = JSON.stringify(join(buildDir, "cases.js"));
+  const cases = JSON.stringify(pathToFileURL(join(buildDir, "cases.js")).href);
   const result = spawnSync(NODE, ["--input-type=module", "-e", `import * as cases from ${cases};${script}`], {
     env: { HOME: buildDir },
     encoding: "utf8",
@@ -54,8 +55,11 @@ describe("dist/provider.js", () => {
     const built = fromBuild(
       `console.log(JSON.stringify(cases.draw(${JSON.stringify(join(buildDir, "built"))}, ${JSON.stringify(snapshot)})));`,
     );
-    for (const { type } of WIDGET_MANIFEST) expect(built).toHaveProperty([type]);
-    expect(Object.keys(built)).toHaveLength(WIDGET_MANIFEST.length + 4);
+    for (const { type } of WIDGET_MANIFEST) {
+      expect(built).toHaveProperty([type]);
+      expect(built[type].reads).toHaveLength(2);
+    }
+    expect(Object.keys(built)).toHaveLength(WIDGET_MANIFEST.length + 6);
     expect(built).toEqual(source);
   });
 
