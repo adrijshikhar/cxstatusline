@@ -26,7 +26,7 @@ jobs:
       - name: Verify event tag, package version and source before building
         shell: bash
         run: |
-          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           test "$GITHUB_REF" = "refs/tags/$GITHUB_REF_NAME"
           test "$GITHUB_REF_NAME" = "v$(jq -er '.version | strings' package.json)"
           test "$(git rev-parse HEAD)" = "$(git rev-parse "${GITHUB_SHA}^{commit}")"
@@ -113,7 +113,6 @@ jobs:
   homebrew:
     name: Update Homebrew formula
     needs: publish-npm
-    if: "!contains(github.ref_name, '-') && !contains(github.ref_name, '+')"
     runs-on: ubuntu-latest
     environment: homebrew
     concurrency: homebrew-tap

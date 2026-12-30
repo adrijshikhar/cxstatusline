@@ -51,7 +51,7 @@ export function pack(directory: string) {
   const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
   const manifest = JSON.parse(readFileSync("dist/manifest.json", "utf8"));
   if (manifest.commit !== head || manifest.dirty || manifest.version !== pkg.version ||
-      manifest.binaries.length !== platforms.length || !/^\d+\.\d+\.\d+(-[\w.-]+)?(\+[\w.-]+)?$/.test(pkg.version)) {
+      manifest.binaries.length !== platforms.length || !/^\d+\.\d+\.\d+$/.test(pkg.version)) {
     throw new Error("Expected a complete clean native build at HEAD");
   }
   mkdirSync(out);
