@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { runCodex } from "./live/harness";
-import { stockCache } from "./live/stock";
+import { installedBinary, stockCache } from "./live/stock";
 
 const saved = { PATH: process.env.PATH, TMPDIR: process.env.TMPDIR };
 
@@ -40,21 +40,22 @@ describe("the run's environment", () => {
 
 test("only explicit harness requests use CODEX_BIN, leaving it untouched", () => {
   const chosen = join(sandbox, "chosen");
-  const cached = join(sandbox, "cxstatusline-stock-codex", "0.0.1", "node_modules", ".bin", "codex");
+  const cached = installedBinary(join(sandbox, "cxstatusline-stock-codex", "0.0.1"));
   mkdirSync(dirname(cached), { recursive: true });
   writeFileSync(cached, "");
   writeFileSync(chosen, "");
-  writeFileSync(join(sandbox, "npm"), "#!/bin/sh\necho 0.0.1\n", { mode: 0o700 });
   // A separate module cache and environment keep this offline and out of the shared stock cache.
   const probe = (env: Record<string, string>, source: string) => Bun.spawnSync([
     process.execPath, "-e", `import { stockCodex } from ${JSON.stringify(join(import.meta.dir, "live/stock.ts"))}; ${source}`,
-  ], { cwd: sandbox, env: { HOME: sandbox, TMPDIR: sandbox, PATH: sandbox, ...env } });
+  ], { cwd: sandbox, env: { HOME: sandbox, TMPDIR: sandbox, TMP: sandbox, TEMP: sandbox, PATH: sandbox, ...env } });
   const result = probe({ CODEX_BIN: chosen, CODEX_VERSION: "0.0.1" }, `
-    console.log(JSON.stringify([await stockCodex(), await stockCodex("0.0.1"), await stockCodex("latest"),
+    // No npm or Node is on PATH, so latest must fail rather than pick the override.
+    const offline = await stockCodex("latest").then(() => false, () => true);
+    console.log(JSON.stringify([await stockCodex(), await stockCodex("0.0.1"), offline,
       await stockCodex("CODEX_BIN"), process.env.CODEX_BIN]));
   `);
   expect(result.exitCode, result.stderr.toString()).toBe(0);
-  expect(JSON.parse(result.stdout.toString())).toEqual([cached, cached, cached, chosen, chosen]);
+  expect(JSON.parse(result.stdout.toString())).toEqual([cached, cached, true, chosen, chosen]);
   for (const path of ["", "codex", join(sandbox, "missing")]) {
     const denied = probe(path ? { CODEX_BIN: path } : {}, 'await stockCodex("CODEX_BIN")');
     expect(denied.exitCode).not.toBe(0);

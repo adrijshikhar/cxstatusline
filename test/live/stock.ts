@@ -45,7 +45,7 @@ async function checkRuns(binary: string, version: string, home: string): Promise
   if (status !== 0 || out.trim() !== `codex-cli ${version}`) throw new Error(`the installed Codex ${version} does not run: ${(errors || out).trim()}`);
 }
 
-function installedBinary(root: string): string {
+export function installedBinary(root: string): string {
   if (process.platform !== "win32") return join(root, "node_modules", ".bin", "codex");
   const arch = process.arch === "arm64" ? "aarch64" : "x86_64";
   return join(root, "node_modules", "@openai", `codex-win32-${process.arch}`, "vendor", `${arch}-pc-windows-msvc`, "bin", "codex.exe");
