@@ -8,7 +8,7 @@ description: Every cxstatusline command, and what it changes.
 | `cxstatusline install` | Turns the footer on in Codex. With `-y` it replaces another footer and updates a Codex that is too old without asking. |
 | `cxstatusline import` | Takes over a layout: the text that [Your footer](/docs/your-footer/) gives you, or a file. It shows the footer and asks first. `-y` skips the question, except for a layout that runs commands. `cxstatusline import - -y` reads standard input. |
 | `cxstatusline import --undo` | Brings back the footer from before the import. A second time goes forward again. |
-| `cxstatusline update` | Updates cxstatusline. `--check` only says whether there is a new version. |
+| `cxstatusline update` | Uses your package manager or a verified release for [curl installs](/docs/install/#curl). `--check` only says whether there is a new version. |
 | `cxstatusline doctor` | Says why the footer does not show. It changes nothing. |
 | `cxstatusline revert` | Removes the footer and puts Codex back as it was. Your settings stay. |
 | `cxstatusline render` | For scripts: reads a [JSON payload](https://github.com/adrijshikhar/cxstatusline/blob/main/docs/payload.md) and prints the rows |
@@ -23,5 +23,5 @@ the background, and their output is kept under `~/.cache/cxstatusline/commands/`
 
 ## What goes over the network
 
-Only `update`, `install` and `revert` contact the npm registry, and the editor contacts GitHub when you let it install
-fonts. The pull request widget runs your own `gh`.
+Version checks and recovery of older patched installs contact the npm registry. Updates use your package manager
+or GitHub Releases. The editor contacts GitHub when you let it install fonts. The pull request widget runs your own `gh`.

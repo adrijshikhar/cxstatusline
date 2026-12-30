@@ -17,7 +17,6 @@
 [![Playground](https://img.shields.io/badge/playground-online-purple)](https://cxstatusline.adrijshikhar.dev/#playground)
 [![Discussions](https://img.shields.io/github/discussions/adrijshikhar/cxstatusline)](https://github.com/adrijshikhar/cxstatusline/discussions)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![Node.js 22+](https://img.shields.io/badge/node-%E2%89%A522-green)](https://nodejs.org/)
 
 A customizable footer for [OpenAI's Codex CLI](https://github.com/openai/codex), shown through Codex's own status line feature. Codex stays as you installed it.
 
@@ -26,7 +25,7 @@ npm install -g cxstatusline
 cxstatusline install
 ```
 
-Then start a new Codex conversation. You need Codex 0.178.0 or later and Node.js 22+ for the npm command. See [supported platforms](#-requirements). Using 0.26 or earlier? See [Coming from 0.26 or earlier](#-coming-from-026-or-earlier).
+Then start a new Codex conversation. The CLI and footer run without Node.js. On macOS and Linux you can also [install with curl or Homebrew](#-quick-start). See [requirements](#-requirements). Using 0.26 or earlier? See [Coming from 0.26 or earlier](#-coming-from-026-or-earlier).
 
 ![cxstatusline interactive terminal configuration TUI - customize widgets, colors, and powerline themes](docs/demo.gif)
 
@@ -60,12 +59,25 @@ Try out themes, arrange widgets, and preview your custom OpenAI Codex statusline
 
 - **Codex CLI 0.178.0 or later**, already installed.
 - **macOS or Linux** on x64 or ARM64, or **Windows** on x64.
-- **Node.js 22 or later** for the npm launcher. Codex starts the native footer directly.
+- **Node.js 22 or later** to install or update through npm. Windows requires npm install scripts enabled. On macOS and Linux the npm launcher uses `sha256sum` or `shasum`.
 
 ## 🚀 Quick Start
 
+Choose one install method. Each delivers the same Rust executable for your platform. The curl installer needs a [stable release with native archives](https://github.com/adrijshikhar/cxstatusline/releases/latest). Homebrew becomes available when the [tap](https://github.com/adrijshikhar/homebrew-tap) publishes the formula for that release.
+
+- **npm** on all supported platforms (`npm install -g cxstatusline`)
+- **Homebrew** on macOS or Linux (`brew install adrijshikhar/tap/cxstatusline`)
+- **curl** on macOS or Linux
+
 ```sh
-npm install -g cxstatusline
+curl -fsSL https://cxstatusline.adrijshikhar.dev/install.sh | sh
+```
+
+The [curl installer](https://cxstatusline.adrijshikhar.dev/install.sh) verifies the release archive with `sha256sum` or `shasum` and extracts it with `tar`. It writes to `~/.local/bin`. Add that directory to your `PATH` if needed.
+
+Then enable the footer, including when upgrading from a registration that starts Node.
+
+```sh
 cxstatusline install
 ```
 
@@ -84,7 +96,7 @@ Then start a new Codex conversation. You do not need to open `/statusline`.
 cxstatusline
 ```
 
-Running `cxstatusline` opens the interactive configurator TUI right in your terminal. Select widgets, change colors and Powerline symbols, preview changes live, and press `Ctrl+S` to save. Powerline symbols need a font that has them: on the Powerline screen, `i` installs a set. Settings are stored at `~/.config/cxstatusline/settings.json`.
+Running `cxstatusline` opens the interactive configurator TUI right in your terminal. Select widgets, change colors and Powerline symbols, preview changes live, and press `Ctrl+S` to save. Powerline symbols need a compatible font. On the Powerline screen, `i` offers installation on macOS and Linux or shows manual setup steps on Windows. Settings are stored at `~/.config/cxstatusline/settings.json`.
 
 For automated scripting, `cxstatusline render` reads a [JSON payload](docs/payload.md) on stdin and prints ANSI strings without launching the TUI.
 
@@ -110,13 +122,13 @@ cxstatusline revert
 
 To check for a newer version without installing it, run `cxstatusline update --check`. Both update commands need `curl` on your `PATH`.
 
-`cxstatusline update` updates the active footer for the current Codex home. After a manual upgrade or downgrade, run `cxstatusline install` in each home that should use that version. Older executables stay in place for other homes.
+`cxstatusline update` uses your package manager or downloads a verified release for curl installs. It updates the active footer for the current Codex home. After a manual upgrade or downgrade, run `cxstatusline install` in each home that should use that version. Older executables stay in place for other homes.
 
-`cxstatusline revert` removes the registration and restores your previous selection if cxstatusline is still selected. Your layout settings stay in place. Run it before `npm uninstall -g cxstatusline`.
+`cxstatusline revert` removes the registration and restores your previous selection if cxstatusline is still selected. Your layout settings stay in place. Run it in each Codex home before uninstalling with `npm uninstall -g cxstatusline` or `brew uninstall cxstatusline`. For a curl install, remove `~/.local/bin/cxstatusline` and `~/.local/bin/.cxstatusline.sha256`.
 
 ## 🚚 Coming from 0.26 or earlier
 
-0.26 and earlier installed a patched Codex. 0.27.0 does not need one.
+0.26 and earlier installed a patched Codex. Restoring the original requires Node.js and `npx` once, even if you now install through curl or Homebrew.
 
 ```sh
 cxstatusline update
@@ -149,7 +161,7 @@ Codex has its own status line feature: it asks a "status line provider" for the 
 
 - The model never sees cxstatusline, and it adds nothing to the conversation.
 - Git, pull request and custom commands run in the background, so a slow one never blocks the footer.
-- cxstatusline itself contacts only the npm registry, when you run `cxstatusline update`, or `install` or `revert` on a patched setup, and GitHub, when you let the editor install fonts. The pull request widget runs your own `gh`.
+- Version checks and recovery of older patched installs contact npm. Updates use your package manager or GitHub Releases. The editor downloads fonts from GitHub only with your approval. The pull request widget runs your own `gh`.
 - Settings are in `~/.config/cxstatusline/settings.json`, or under `XDG_CONFIG_HOME`.
 - What was selected before is kept in `~/.local/state/cxstatusline/native-<id>.json`, one file for each Codex home.
 - Codex writes two entries in its `config.toml`: `mcp_servers.cxstatusline` and `tui.status_line_provider`.

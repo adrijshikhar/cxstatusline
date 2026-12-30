@@ -2,10 +2,43 @@
 title: Install
 description: Install cxstatusline and turn the footer on in Codex, update it, or remove it.
 ---
-You need Codex 0.178.0 or later and Node.js 22 or later for the npm launcher. The package supports macOS and Linux on x64 or ARM64, and Windows on x64.
+You need Codex 0.178.0 or later. Choose one method for your platform. Each installs the same native CLI and footer, which run without Node.js.
+
+## Install the CLI
+
+### npm
+
+Use Node.js 22 or later for npm installation and updates on macOS or Linux (x64 or ARM64) and Windows (x64).
+Windows needs npm install scripts enabled to set up the command. On macOS and Linux the launcher checks the binary with `sha256sum` or `shasum`.
 
 ```sh
 npm install -g cxstatusline
+```
+
+### curl
+
+On macOS and Linux (x64 or ARM64), the [installer](/install.sh) checks the release archive with `sha256sum` or `shasum` and extracts it using `tar`.
+
+```sh
+curl -fsSL https://cxstatusline.adrijshikhar.dev/install.sh | sh
+```
+
+This method requires the [latest stable release](https://github.com/adrijshikhar/cxstatusline/releases/latest) to include native archives and `SHA256SUMS`.
+It installs in `~/.local/bin` and leaves your shell settings alone. If the command is missing, add that directory to your `PATH`.
+
+### Homebrew
+
+On macOS or Linux (x64 or ARM64), install from the [project tap](https://github.com/adrijshikhar/homebrew-tap) once it publishes the formula. If the formula is missing or a version behind, use curl for the latest native release.
+
+```sh
+brew install adrijshikhar/tap/cxstatusline
+```
+
+## Enable the footer
+
+Run this after installing the CLI. It also replaces older registrations that start Node.js.
+
+```sh
 cxstatusline install
 ```
 
@@ -24,6 +57,9 @@ Then start a new Codex conversation. The footer is there; you do not have to ope
 cxstatusline update
 ```
 
+Use `cxstatusline update --check` to check the npm registry without installing anything. Both commands need `curl`.
+Updates use your package manager or a verified GitHub release for curl installs. If you manually extracted a release archive, replace the executable manually.
+
 The update switches the active footer in the current Codex home. After a manual upgrade or downgrade,
 run `cxstatusline install` in each home that should use that version. Older copies stay available to other homes.
 
@@ -31,14 +67,16 @@ run `cxstatusline install` in each home that should use that version. Older copi
 
 ```sh
 cxstatusline revert
-npm uninstall -g cxstatusline
 ```
 
 `revert` removes the footer from Codex and restores the previous selection if cxstatusline is still selected. Your settings stay.
 
+After reverting in each Codex home, run `npm uninstall -g cxstatusline` or `brew uninstall cxstatusline`, depending on how you installed.
+For curl, delete `~/.local/bin/cxstatusline` and `~/.local/bin/.cxstatusline.sha256`.
+
 ## Coming from 0.26 or earlier
 
-Those versions installed a patched Codex. That is no longer needed:
+Those versions installed a patched Codex. Restoring the original requires Node.js and `npx` once, even if you use curl or Homebrew now.
 
 ```sh
 cxstatusline update

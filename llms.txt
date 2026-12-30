@@ -1,10 +1,10 @@
 # cxstatusline
 
-> A customizable status line for OpenAI Codex CLI. Renders a configurable terminal status line (model info, git branch/changes, context usage, timers, and custom widgets) via an interactive Ink TUI, with support for Powerline separators and themes.
+> A customizable status line for OpenAI Codex CLI. Renders a configurable terminal status line (model info, git branch/changes, context usage, timers, and custom widgets) via a native terminal editor, with support for Powerline separators and themes.
 
 ## Getting Started
 
-- Requirements: Codex 0.178.0 or later, already installed. macOS or Linux (Windows is not supported yet). Node.js 22 or later.
+- Requirements: Codex 0.178.0 or later, already installed. macOS or Linux on x64 or ARM64, or Windows on x64. The CLI and footer run without Node.js. npm installation and updates need Node.js 22 or later and Windows requires install scripts enabled. macOS and Linux also support curl and Homebrew.
 - Quick Start: `npm install -g cxstatusline`, then `cxstatusline install`, then start a new Codex conversation. Run `cxstatusline` to open the interactive editor.
 - Codex Integration: Uses Codex's own status line feature. It does not change or replace Codex.
 
@@ -15,6 +15,6 @@
 
 ## Development
 
-- Engine: Runs on Node.js 22 or later; built and tested with Bun.
+- Engine: Rust CLI and provider, built with Cargo and packaged with Bun.
 - Checks: `bun test ./test ./src`, `bun run typecheck`, `bun run build`, and `bun run check:package`.
 - License: MIT.

@@ -52,6 +52,20 @@ describe("SEO Artifacts and Discovery Verification", () => {
     expect(content).toContain("OpenAI Codex");
   });
 
+  test("the install guide covers all three native distribution paths", () => {
+    const home = readFileSync(join(distDir, "index.html"), "utf8");
+    expect(home).toContain("for npm installation and updates only");
+    expect(home).toContain("run without Node.js");
+    expect(existsSync(join(distDir, "install.sh"))).toBe(true);
+    let commands = "";
+    new HTMLRewriter().on("pre", { text(chunk) { commands += chunk.text; } })
+      .transform(readFileSync(join(distDir, "docs/install/index.html"), "utf8"));
+    expect(commands).toContain("npm install -g cxstatusline");
+    expect(commands).toContain("brew install adrijshikhar/tap/cxstatusline");
+    expect(commands).toContain("curl -fsSL https://cxstatusline.adrijshikhar.dev/install.sh | sh");
+    expect(commands).toContain("cxstatusline install");
+  });
+
   test("page and llms.txt text describe the native footer only", () => {
     const retired = /patch|prebuilt|pre-built|compil|--codex-version|request-version|patch-fails/i;
     const page = new HTMLRewriter()

@@ -41,6 +41,10 @@ Codex reads the footer about once a second. The model never sees cxstatusline, a
 
 ## 3. Install
 
+npm, curl and Homebrew distribute the same Rust executable for each platform. The npm package includes all five builds. Its Unix shell launcher checks the host and SHA-256 before replacing itself with the matching program. On Windows, npm runs a package-local preinstall script before creating its command links. The resulting batch launcher checks the executable with `certutil`. Only legacy registrations that explicitly call `node dist/cxstatusline.js provider` still use Node at runtime. Run `cxstatusline install` again in those homes.
+
+The release workflow publishes native archives, SHA-256 checksums and `cxstatusline.rb` to GitHub Releases. The curl installer needs those archives and checksums to be public. Homebrew also needs the formula published in `adrijshikhar/homebrew-tap`. For automatic publication, configure `HOMEBREW_TAP_TOKEN` in the `homebrew` environment with contents write access scoped to the tap. Without that token, a maintainer can copy the verified release formula to `Formula/cxstatusline.rb` in the tap.
+
 When you run `cxstatusline install`, the CLI performs these checks and changes.
 
 1. Find stock Codex and check for version 0.178.0 or later. Ask to update an older version or replace another footer.
