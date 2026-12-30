@@ -21,16 +21,20 @@ sha() {
 
 check_existing() {
   if [ -L "$dest" ] || [ -L "$receipt" ]; then fail "Refusing to replace a symlink in $bin"; fi
-  old=
-  if [ -e "$dest" ] || [ -e "$receipt" ]; then
-    if [ -f "$dest" ] && [ -x "$dest" ] && [ -f "$receipt" ] &&
-      old=$(sha "$dest") &&
-      awk -v hash="$old" 'length != 64 || /[^0-9a-f]/ || NR > 2 { exit 1 }
-        ("x" $0) == ("x" hash) { found = 1 } END { if (!found) exit 1 }' "$receipt"; then
-      return
-    fi
-    fail "Unrecognized or incomplete installation at $dest. Move it aside first."
+  old=cxstatusline-initial-install
+  if [ -e "$dest" ]; then
+    [ -f "$dest" ] && [ -x "$dest" ] || fail "Expected an executable at $dest"
+    old=$(sha "$dest")
+  elif [ ! -e "$receipt" ]; then
+    return
   fi
+  [ -f "$receipt" ] || fail "Unmanaged executable at $dest. Move it aside first."
+  awk -v hash="$old" '
+    NR == 1 && $0 == "cxstatusline-initial-install" { initial = 1; next }
+    length != 64 || /[^0-9a-f]/ || NR > 2 { exit 1 }
+    ("x" $0) == ("x" hash) { found = 1 }
+    END { if (!found && !(initial && NR == 2 && hash == "cxstatusline-initial-install")) exit 1 }
+  ' "$receipt" || fail "Unrecognized or incomplete installation at $dest. Move it aside first."
 }
 
 main() {
@@ -75,17 +79,12 @@ main() {
   [ "$version" = "cxstatusline ${tag#v}" ] || fail "Expected cxstatusline $tag"
   sha "$tmp/cli" > "$tmp/receipt"
   check_existing
-  # During an upgrade both binary hashes are valid until the atomic rename.
-  # A retry can finish after interruption on either side of that rename.
-  if [ -n "$old" ]; then
-    { printf '%s\n' "$old"; cat "$tmp/receipt"; } > "$tmp/transition"
-    mv -f "$tmp/transition" "$receipt"
-    mv -f "$tmp/cli" "$dest"
-    mv -f "$tmp/receipt" "$receipt"
-  else
-    mv -f "$tmp/receipt" "$receipt"
-    mv -f "$tmp/cli" "$dest"
-  fi
+  # Until the atomic rename commits, accept both the old state (including
+  # an explicitly marked first install) and the new binary on a retry.
+  { printf '%s\n' "$old"; cat "$tmp/receipt"; } > "$tmp/transition"
+  mv -f "$tmp/transition" "$receipt"
+  mv -f "$tmp/cli" "$dest"
+  mv -f "$tmp/receipt" "$receipt"
   printf 'Installed %s at %s\n' "$version" "$dest"
   case ":${PATH:-}:" in *":$bin:"*) ;; *) printf 'Add %s to your PATH to use cxstatusline.\n' "$bin" ;; esac
 }
