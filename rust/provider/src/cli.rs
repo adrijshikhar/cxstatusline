@@ -38,7 +38,7 @@ pub fn run() -> i32 {
     }
     match name.as_str() {
         "--version" | "-V" => {
-            println!("cxstatusline {}", env!("CARGO_PKG_VERSION"));
+            println!("cxstatusline {}", env!("CXSTATUSLINE_VERSION"));
             0
         }
         "provider" => crate::provider::run(),

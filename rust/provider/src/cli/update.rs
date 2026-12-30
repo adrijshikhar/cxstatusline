@@ -133,7 +133,7 @@ pub(super) fn run(flags: &[String]) -> i32 {
         );
         return 0;
     }
-    let current = env!("CARGO_PKG_VERSION");
+    let current = env!("CXSTATUSLINE_VERSION");
     println!("Checking for cxstatusline updates...");
     let Some(curl) = process::executable("curl") else {
         eprintln!("Failed to check for updates: curl was not found on PATH.");

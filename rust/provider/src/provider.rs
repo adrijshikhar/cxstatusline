@@ -33,7 +33,7 @@ fn answer(line: &str, footer: &mut Footer) -> Option<Value> {
         "initialize" => json!({
             "protocolVersion": "2025-06-18",
             "capabilities": {"tools": {}, "resources": {}},
-            "serverInfo": {"name": SERVER, "version": env!("CARGO_PKG_VERSION")}
+            "serverInfo": {"name": SERVER, "version": env!("CXSTATUSLINE_VERSION")}
         }),
         "tools/list" => json!({"tools": [{
             "name": "statusline",

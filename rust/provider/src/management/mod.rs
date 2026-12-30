@@ -24,7 +24,7 @@ use std::{
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 static STOP: AtomicBool = AtomicBool::new(false);
 const TIMEOUT: Duration = Duration::from_secs(10);
-const VERSION: &str = env!("CARGO_PKG_VERSION");
+const VERSION: &str = env!("CXSTATUSLINE_VERSION");
 const MIN: Version = Version::new(0, 178, 0);
 
 pub fn has_patched_setup() -> bool {
