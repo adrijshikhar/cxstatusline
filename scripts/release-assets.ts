@@ -8,7 +8,7 @@ import { assertExecutable, digest, executable, platforms, relative, verify, type
 export const archive = (platform: string) =>
   `cxstatusline-${pkg.version}-${platform}.${platform === "win32-x64" ? "zip" : "tar.gz"}`;
 
-function formula(checksums: Map<string,string>): string {
+export function formula(checksums: Map<string,string>): string {
   function platform(os: string, cpu: string) {
     const name = archive(`${os}-${cpu}`);
     const sha = checksums.get(name);

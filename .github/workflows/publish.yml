@@ -39,6 +39,9 @@ jobs:
   build-and-verify:
     needs: binaries
     name: Build & Verify Release
+    outputs:
+      upload: ${{ steps.plan.outputs.upload }}
+      publish: ${{ steps.plan.outputs.publish }}
     runs-on: macos-15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -68,11 +71,19 @@ jobs:
           cd "$RUNNER_TEMP/release"
           shasum -a 256 "cxstatusline-${GITHUB_REF_NAME#v}.tgz" >> SHA256SUMS
 
+      - name: Check registry integrity and select the original assets on retry
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir "$RUNNER_TEMP/existing"
+          bun run scripts/publication.ts "$RUNNER_TEMP/release" "$RUNNER_TEMP/existing"
+
       - name: Save verified release assets
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: release-assets
-          path: ${{ runner.temp }}/release/
+          path: ${{ steps.plan.outputs.dir }}/
           if-no-files-found: error
 
   publish-npm:
@@ -93,6 +104,8 @@ jobs:
         working-directory: release
         env:
           GH_TOKEN: ${{ github.token }}
+          UPLOAD: ${{ needs.build-and-verify.outputs.upload }}
+          PUBLISH: ${{ needs.build-and-verify.outputs.publish }}
         run: |
           set -euo pipefail
           tag="$GITHUB_REF_NAME"
@@ -100,15 +113,20 @@ jobs:
           files=("$name.tgz" "$name"-{darwin,linux}-{arm64,x64}.tar.gz "$name-win32-x64.zip" cxstatusline.rb)
           sha256sum "${files[@]}" | sort > "$RUNNER_TEMP/expected"
           sort SHA256SUMS | diff - "$RUNNER_TEMP/expected"
+          [[ "$PUBLISH" == true || "$PUBLISH" == false ]]
+          if [[ "$UPLOAD" == false ]]; then exit 0; fi
+          [[ "$UPLOAD" == true ]]
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
             gh release create "$tag" --repo "$GITHUB_REPOSITORY" --title "cxstatusline $tag" --notes "Standalone binaries, npm package and checksums attached." --verify-tag
-          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" "${files[@]}" SHA256SUMS --clobber
+          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" "${files[@]}" SHA256SUMS
 
       - name: Upgrade npm for native OIDC Trusted Publishing
+        if: needs.build-and-verify.outputs.publish == 'true'
         run: npm install -g npm@latest
 
       - name: Publish to npm (OIDC Trusted Publishing)
-        run: npm publish "./release/cxstatusline-${GITHUB_REF_NAME#v}.tgz" --provenance --access public
+        if: needs.build-and-verify.outputs.publish == 'true'
+        run: npm publish "./release/cxstatusline-${GITHUB_REF_NAME#v}.tgz" --provenance --access public --ignore-scripts
 
   homebrew:
     name: Update Homebrew formula
