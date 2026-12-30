@@ -141,17 +141,20 @@ export function writeSettings(home: Home, content: string): void {
 }
 
 /**
- * Tokens that come in every other read, 2000 in and 1000 out for each second there was: Codex is idle
- * half of the time, so its speed while it works is twice that.
+ * Tokens arrive every other read, so the window includes equal stretches of work and idle time.
+ * The fixture and the provider sample their clocks on opposite sides of a pipe. Aim inside
+ * the 1.0k output range (1000–1049 t/s) so a millisecond of skew cannot change the unit.
+ * Keep the total at 3000 t/s and the formatted input at 2.0k.
  */
 export function halfIdle(): ChangeSnapshot {
-  let started = 0;
+  let started: number | undefined;
   let seconds = 0;
   return async (snapshot, read) => {
     await Bun.sleep(250);
-    started ||= performance.now();
-    if (read % 2 === 1) seconds = (performance.now() - started) / 1000;
-    Object.assign(snapshot.thread.usage.total, { total_input_tokens: Math.round(2000 * seconds), output_tokens: Math.round(1000 * seconds) });
+    const now = performance.now();
+    started ??= now;
+    if (read % 2 === 1) seconds = (now - started) / 1000;
+    Object.assign(snapshot.thread.usage.total, { total_input_tokens: Math.round(1980 * seconds), output_tokens: Math.round(1020 * seconds) });
   };
 }
 

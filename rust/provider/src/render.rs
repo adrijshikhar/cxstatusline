@@ -183,6 +183,22 @@ mod tests {
     }
 
     #[test]
+    fn window_speed_switches_units_at_exactly_one_thousand() {
+        let settings = json!({"lines":[[{"type":"output-speed","metadata":{"windowSeconds":"600"}}]],"colorLevel":2,"flexMode":"full"});
+        for (elapsed, expected) in [(2000, "Out: 1.0k t/s"), (2001, "Out: 999.5 t/s")] {
+            let mut renderer = Renderer::default();
+            let mut sample = |ms, output| {
+                let snapshot = json!({"thread":{"usage":{"total":{"output_tokens":output}}}});
+                let clock = OffsetDateTime::UNIX_EPOCH + time::Duration::milliseconds(ms);
+                let tree = renderer.draw(&settings, &snapshot, &Value::Null, clock);
+                tree["children"][0]["children"][0]["children"][0]["children"][0].clone()
+            };
+            sample(0, 0);
+            assert_eq!(sample(elapsed, 2000), expected);
+        }
+    }
+
+    #[test]
     fn missing_context_falls_back_to_totals_including_zero() {
         let mut renderer = Renderer::default();
         for (input, expected) in [(0, "Ctx: 0"), (2000, "Ctx: 2.5k")] {
