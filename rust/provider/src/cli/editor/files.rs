@@ -12,8 +12,7 @@ fn write(path: &Path, settings: &Value) -> Result<()> {
 
 impl Editor {
     pub(super) fn load() -> Result<Self> {
-        let file = std::env::var_os("XDG_CONFIG_HOME")
-            .map(PathBuf::from)
+        let file = crate::absolute_env("XDG_CONFIG_HOME")
             .unwrap_or(super::super::home()?.join(".config"))
             .join("cxstatusline/settings.json");
         Self::load_file(&file)

@@ -21,8 +21,7 @@ fn now() -> u64 {
 fn folder() -> Option<PathBuf> {
     let home = super::home().ok()?;
     Some(
-        env::var_os("XDG_CACHE_HOME")
-            .map(PathBuf::from)
+        crate::absolute_env("XDG_CACHE_HOME")
             .unwrap_or_else(|| home.join(".cache"))
             .join("cxstatusline/commands"),
     )

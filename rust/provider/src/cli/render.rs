@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use std::{
     env, fs,
     io::{self, Write},
-    path::{Path, PathBuf},
+    path::Path,
     sync::atomic::AtomicBool,
     time::{Duration, Instant},
 };
@@ -70,9 +70,7 @@ fn width() -> Option<usize> {
 fn format(input: &str) -> Result<String, String> {
     let payload = payload::parse_payload(input)?;
     let home = home().map_err(|e| format!("unexpected error: Error: {e}"))?;
-    let dir = env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| home.join(".config"));
+    let dir = crate::absolute_env("XDG_CONFIG_HOME").unwrap_or_else(|| home.join(".config"));
     let settings = load(&dir.join("cxstatusline/settings.json"));
     let needs = |kind: &str| {
         settings["lines"]

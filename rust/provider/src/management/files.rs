@@ -22,10 +22,7 @@ pub(super) struct Paths {
 }
 
 fn location(name: &str, fallback: PathBuf) -> PathBuf {
-    env::var_os(name)
-        .map(PathBuf::from)
-        .filter(|p| p.is_absolute())
-        .unwrap_or(fallback)
+    crate::absolute_env(name).unwrap_or(fallback)
 }
 
 impl Paths {

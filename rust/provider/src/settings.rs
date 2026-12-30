@@ -1,6 +1,6 @@
 //! Read-only settings. An incomplete save must not replace a working layout.
 use serde_json::Value;
-use std::{env, fs, path::PathBuf, time::SystemTime};
+use std::{fs, path::PathBuf, time::SystemTime};
 
 mod schema;
 pub use schema::parse;
@@ -13,8 +13,7 @@ pub(crate) struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        let config = env::var_os("XDG_CONFIG_HOME")
-            .map(PathBuf::from)
+        let config = crate::absolute_env("XDG_CONFIG_HOME")
             .or_else(|| crate::home().map(|p| p.join(".config")));
         Self {
             file: config.map(|p| p.join("cxstatusline/settings.json")),

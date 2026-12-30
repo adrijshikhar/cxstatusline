@@ -6,7 +6,7 @@ use super::{
     files::{Paths, resolve},
 };
 use serde_json::{Value, json};
-use std::{collections::HashSet, env, path::Path};
+use std::{collections::HashSet, path::Path};
 
 pub(super) const SERVER: &str = "mcp_servers.cxstatusline";
 pub(super) const SELECTION: &str = "tui.status_line_provider";
@@ -65,8 +65,11 @@ pub(super) fn entry(existing: &Value, path: &Path) -> Result<Value> {
     let mut settings = existing["env"].as_object().cloned().unwrap_or_default();
     settings.retain(|k, _| !k.starts_with("CXSTATUSLINE_") && !COPIED.contains(&k.as_str()));
     for name in COPIED {
-        if let Ok(value) = env::var(name) {
-            settings.insert(name.into(), Value::String(value));
+        if let Some(value) = crate::absolute_env(name) {
+            settings.insert(
+                name.into(),
+                json!(value.to_str().ok_or("configuration path is not UTF-8")?),
+            );
         }
     }
     let mut vars = existing["env_vars"].as_array().cloned().unwrap_or_default();

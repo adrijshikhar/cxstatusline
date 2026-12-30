@@ -22,16 +22,18 @@ use std::collections::{HashSet, VecDeque};
 use std::io::{self, Write};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-pub(crate) fn home() -> Option<std::path::PathBuf> {
-    let path = std::env::var_os("HOME")
+// Empty or relative XDG paths resolve against the project being inspected.
+// Never let that directory supply settings, command caches, or install paths.
+pub(crate) fn absolute_env(name: &str) -> Option<std::path::PathBuf> {
+    std::env::var_os(name)
         .map(std::path::PathBuf::from)
-        .filter(|p| p.is_absolute());
+        .filter(|p| p.is_absolute())
+}
+
+pub(crate) fn home() -> Option<std::path::PathBuf> {
+    let path = absolute_env("HOME");
     #[cfg(windows)]
-    let path = path.or_else(|| {
-        std::env::var_os("USERPROFILE")
-            .map(std::path::PathBuf::from)
-            .filter(|p| p.is_absolute())
-    });
+    let path = path.or_else(|| absolute_env("USERPROFILE"));
     path
 }
 

@@ -55,6 +55,13 @@ test("asks before replacement, stages once, registers only a native command, and
   expect(run("revert").status).toBe(0);
 });
 
+test("registration ignores empty and relative XDG directories", () => {
+  const { env, run, load } = fixture();
+  Object.assign(env, { XDG_CONFIG_HOME: "", XDG_CACHE_HOME: "." });
+  expect(run("install").status).toBe(0);
+  expect(load().config.mcp_servers.cxstatusline.env).toEqual({ CODEX_HOME: env.CODEX_HOME });
+});
+
 for (const state of [{ interrupt: true }, { managed: { status_line_provider: "default" } }, { unloadable: true }, { status: [] }]) {
   test(`restore exact bytes through config symlink on ${Object.keys(state)[0]}`, () => {
     const { run, root, config, paths } = fixture(state);
