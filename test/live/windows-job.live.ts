@@ -5,6 +5,35 @@ import { windowsJob } from "./windows-job";
 import { createHome } from "./home";
 import { ended, stopRun } from "./processes";
 
+test("home cleanup retries while Windows still holds an exclusive file lock", async () => {
+  const home = createHome();
+  let holder;
+  try {
+    const lock = `
+      $ErrorActionPreference = 'Stop'
+      $file = [IO.File]::Open((Join-Path $env:HOME 'marker'), 'CreateNew', 'Write', 'None')
+      try {
+        [Console]::Write('!')
+        [Console]::Out.Flush()
+        $null = [Console]::ReadLine()
+      } finally { $file.Dispose() }
+    `;
+    holder = Bun.spawn(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", lock], {
+      env: home.env, stdin: "pipe", stdout: "pipe", stderr: "inherit", timeout: 10_000,
+    });
+    const { value } = await holder.stdout.getReader().read();
+    expect(new TextDecoder().decode(value)).toBe("!");
+    // remove() attempts rmSync before yielding. Only then let PowerShell release the lock.
+    await Promise.all([home.remove(), holder.stdin.end()]);
+    expect(await holder.exited).toBe(0);
+    expect(existsSync(home.root)).toBe(false);
+  } finally {
+    if (holder && !ended(holder)) holder.kill();
+    await holder?.exited;
+    await home.remove();
+  }
+}, 15_000);
+
 test("the test job owns a grandchild but leaves an unrelated process alive", async () => {
   const home = createHome();
   const job = windowsJob();
