@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.29.0](https://github.com/adrijshikhar/cxstatusline/compare/v0.28.0...v0.29.0) (2026-12-31)
+
+
+### Features
+
+* run the Codex footer and terminal editor in Rust ([#296](https://github.com/adrijshikhar/cxstatusline/issues/296)) ([d2565d1](https://github.com/adrijshikhar/cxstatusline/commit/d2565d14308006577927badddd29cfcac96fee8e))
+
 ## [0.28.0](https://github.com/adrijshikhar/cxstatusline/compare/v0.27.2...v0.28.0) (2026-12-29)
 
 
