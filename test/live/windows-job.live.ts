@@ -1,38 +1,36 @@
+import { dlopen } from "bun:ffi";
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { windowsJob } from "./windows-job";
 import { createHome } from "./home";
 import { ended, stopRun } from "./processes";
 
 test("home cleanup retries while Windows still holds an exclusive file lock", async () => {
+  const lib = dlopen("kernel32.dll", {
+    CreateFileW: { args: ["ptr", "u32", "u32", "ptr", "u32", "u32", "ptr"], returns: "i64" },
+    CloseHandle: { args: ["i64"], returns: "i32" },
+  });
   const home = createHome();
-  let holder;
   try {
-    const lock = `
-      $ErrorActionPreference = 'Stop'
-      $file = [IO.File]::Open((Join-Path $env:HOME 'marker'), 'CreateNew', 'Write', 'None')
-      try {
-        [Console]::Write('!')
-        [Console]::Out.Flush()
-        $null = [Console]::ReadLine()
-      } finally { $file.Dispose() }
-    `;
-    holder = Bun.spawn(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", lock], {
-      env: home.env, stdin: "pipe", stdout: "pipe", stderr: "inherit", timeout: 10_000,
-    });
-    const { value } = await holder.stdout.getReader().read();
-    expect(new TextDecoder().decode(value)).toBe("!");
-    // remove() attempts rmSync before yielding. Only then let PowerShell release the lock.
-    await Promise.all([home.remove(), holder.stdin.end()]);
-    expect(await holder.exited).toBe(0);
+    const marker = join(home.root, "marker");
+    // CREATE_NEW with GENERIC_WRITE and no sharing. On 64-bit Windows INVALID_HANDLE_VALUE is -1.
+    const handle = lib.symbols.CreateFileW(Buffer.from(marker + "\0", "utf16le"), 0x40000000, 0, null, 1, 0, null);
+    expect(handle).not.toBe(-1n);
+    let removing;
+    try {
+      expect(() => unlinkSync(marker)).toThrow();
+      removing = home.remove(); // The first rmSync runs before the retry yields.
+    } finally {
+      expect(lib.symbols.CloseHandle(handle)).toBe(1);
+    }
+    await removing;
     expect(existsSync(home.root)).toBe(false);
   } finally {
-    if (holder && !ended(holder)) holder.kill();
-    await holder?.exited;
+    lib.close();
     await home.remove();
   }
-}, 15_000);
+});
 
 test("the test job owns a grandchild but leaves an unrelated process alive", async () => {
   const home = createHome();
