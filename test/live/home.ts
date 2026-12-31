@@ -17,16 +17,29 @@ export interface Home {
 export function createHome(options: { readonly short?: boolean } = {}): Home {
   const windows = process.platform === "win32";
   const root = realpathSync(mkdtempSync(join(options.short && !windows ? "/tmp" : tmpdir(), windows ? "cxh space-" : "cxh-")));
-  const remove = async (): Promise<void> => removeFolder(root);
+  const removeFolder = () => rmSync(root, { recursive: true, force: true });
+  const remove = async () => windows ? removeWindowsHome(removeFolder) : removeFolder();
   try {
     return { ...populate(root), remove };
   } catch (error) {
-    removeFolder(root);
+    removeFolder();
     throw error;
   }
 }
 
-const removeFolder = (path: string): void => rmSync(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+// Windows can hold a directory briefly after the job exits. Bun 1.4.0 parses
+// rmSync's maxRetries but returns the first recursive deletion error.
+export async function removeWindowsHome(remove: () => void, sleep: (ms: number) => Promise<void> = Bun.sleep) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return remove();
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException)?.code;
+      if (attempt >= 5 || (code !== "EBUSY" && code !== "EPERM" && code !== "ENOTEMPTY")) throw error;
+      await sleep(100 * (attempt + 1));
+    }
+  }
+}
 
 /** Keep Windows tools, profile lookups and caches inside the disposable home. */
 export function windowsProfile(root: string): Record<string, string> {
