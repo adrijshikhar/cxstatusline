@@ -168,6 +168,27 @@ Codex has its own status line feature: it asks a "status line provider" for the 
 
 👉 For the design and a deeper look, see **[wiki.md](wiki.md)**.
 
+## ⏱️ Provider benchmark
+
+The [comparison harness](test/native/compare-providers.ts) starts each provider with a single Model widget and sends the same recorded session data over pipes. It measures the provider alone. Codex startup and full layouts are outside this test.
+
+These are medians from 21 consecutive pairs at `d2565d1`, with Node first in each pair. The machine was an Apple M5 Pro running macOS 26.7.5, Node 22.23.5 and Bun 1.4.5.
+
+| Measurement | Node reference | Rust release build |
+| --- | ---: | ---: |
+| Process spawn to first parsed footer tree | 55.0 ms | 5.0 ms |
+| Provider resident memory (RSS) at first tree | 57.0 MiB | 8.2 MiB |
+
+The first pair took 54.3 ms for Node and 459.8 ms for Rust. Both observations are included in the medians.
+
+To reproduce from the repository root at that commit, run
+
+```sh
+bun install --frozen-lockfile
+cargo build --release --locked --manifest-path rust/provider/Cargo.toml
+for i in $(seq 1 21); do bun run test/native/compare-providers.ts || break; done
+```
+
 ## 🩺 Troubleshooting
 
 Start with `cxstatusline doctor`.
