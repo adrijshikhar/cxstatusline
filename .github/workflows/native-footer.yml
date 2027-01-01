@@ -18,7 +18,7 @@ permissions: {}
 jobs:
   # Once for the whole run, so that both systems test the same Codex and the issue can name it.
   versions:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, phone]
     if: github.repository == 'adrijshikhar/cxstatusline'
     timeout-minutes: 5
     permissions:
